@@ -139,24 +139,48 @@
          (and (:max-key spec) (num (:max-key spec))) (assoc :max (min (or (:max spec) ##Inf) (num (:max-key spec))))
          (and (:min-key spec) (num (:min-key spec))) (assoc :min (max (or (:min spec) ##-Inf) (num (:min-key spec)))))))))
 
+(defn- env? [x] (instance? musics.domain.context.Envelope x))
+
+(defn- env-times [x] (when (env? x) (keys @(:points-atom x))))
+
+(defn- at [x t] (if (env? x) (c/env-get x t) x))
+
+(defn- other-entry
+  "What input other (a keyword) of voice holds: what overrides says, else its entry in the tctx when
+   that is a curve (an envelope), else its value now."
+  [voice other overrides]
+  (if (contains? overrides (name other))
+    (get overrides (name other))
+    (let [raw (first (raw-values @(:envelopes-atom reg/tctx) voice [(name other)]))]
+      (if (env? raw) raw (value voice other)))))
+
 (defn checked
   "x as input of voice (a keyword) takes it, or an error saying what is wrong when its spec
    refuses it, also against the input it is tied to (onsets: 9 should be at most pulses (8)); x
    as it is when the voice has no spec for input. overrides, {\"input\" value}, are values about
-   to be written beside it, which the others are checked against."
+   to be written beside it, which the others are checked against. x, or the input it is tied
+   to, may be a curve (an envelope of the tctx, :steps 3 5@4): it is checked at every time either
+   has a point, and at 0, so a write that breaks the tie at some beat is refused as a whole."
   ([voice input x] (checked voice input x nil))
   ([voice input x overrides]
    (let [k    (keyword (name input))
-         spec (get (specs voice) k)
-         x    (if spec (coerced k spec x) x)]
-     (when spec
-       (doseq [[kk word cmp] [[:max-key "at most" >] [:min-key "at least" <]]
-               :let [other (get spec kk)]
-               :when other
-               :let [o (other-value voice other overrides)]
-               :when (and (number? o) (number? x) (cmp x o))]
-         (fail (str (name k) ":") (pr-str x) (str "should be " word " " (name other) " (" o ")"))))
-     x)))
+         spec (get (specs voice) k)]
+     (if-not spec
+       x
+       (let [x     (if (env? x)
+                     (c/envelope-from (map (fn [[t [v _]]] {:time t :value (coerced k spec v) :ip :step}) @(:points-atom x)))
+                     (coerced k spec x))
+             ties  (for [[kk word cmp] [[:max-key "at most" >] [:min-key "at least" <]]
+                         :let [other (get spec kk)] :when other] [other word cmp])
+             others (into {} (map (fn [[o _ _]] [o (other-entry voice o overrides)]) ties))]
+         (doseq [[other word cmp] ties
+                 :let [o-entry (get others other)]
+                 t (sort (distinct (conj (concat (env-times x) (env-times o-entry)) 0)))
+                 :let [xv (at x t) o (at o-entry t)]
+                 :when (and (number? o) (number? xv) (cmp xv o))]
+           (fail (str (name k) ":") (pr-str xv) (str "should be " word " " (name other) " (" o ")")
+                 (when (or (env? x) (env? o-entry)) (str "from " t " whole notes on"))))
+         x)))))
 
 (defn put!
   "Make input of voice hold x in its scope, heard on the voice's next note. A value its spec

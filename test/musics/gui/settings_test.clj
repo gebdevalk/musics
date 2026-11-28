@@ -12,9 +12,10 @@
                  (c/tctx! :steps 8) (c/tctx! :lag 3/8) (c/tctx! :width 1.0)
                  (c/tctx! :melody [64 67]) (c/tctx! :name "a")
                  (c/tctx! :wave (fn [t] (* 2 t)))
+                 (c/tctx! :curve (c/envelope-from [{:time 0 :value 3 :ip :step} {:time 4 :value 5 :ip :step}]))
                  (c/tctx-derive :twice (fn [_ get] (* 2 (get :steps))) "'( :steps 2 * )"))
         kinds (into {} (map (fn [[k e]] [k (s/kind-of e)])) @(:envelopes-atom tctx))]
-    (is (= {:steps :int :lag :ratio :width :double :melody :edn :name :edn :wave :function :twice :computed} kinds))))
+    (is (= {:steps :int :lag :ratio :width :double :melody :edn :name :edn :wave :function :twice :computed :curve :curve} kinds))))
 
 (deftest a-slider-starts-on-the-values-own-range-including-zero
   (is (= {:min 0.0 :max 16.0} (s/first-bounds :int 8)))

@@ -437,7 +437,7 @@
     (or (some-> (find-child ramp-children :Direction) second)
         (first (filter directions (filter string? ramp-children))))))
 
-(defn- parse-duration-expr-node
+(defn parse-duration-expr-node
   "Evaluate a DurationExpr parse node to a rational number.
    DurationExpr = DurationAtom (* DurationAtom)*
    Each DurationAtom wraps either an Int or a Ratio."

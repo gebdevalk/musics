@@ -186,7 +186,7 @@
     (doseq [[k x] (:entries settings)]
       (if (v/quotation? x)
         (c/tctx-derive tmp k (e/derived-fn x) (p/show x))
-        (c/tctx! tmp k x)))
+        (c/tctx! tmp k (v/entry-of x))))
     (reset! (:envelopes-atom node) @(:envelopes-atom tmp))
     node))
 
@@ -198,6 +198,7 @@
     (instance? musics.domain.context.Derived entry)
     (when-let [text (:text entry)] (peek (e/run-text [] text)))
     (instance? musics.domain.context.Generator entry) nil
+    (instance? musics.domain.context.Envelope entry) (v/entry->curve entry)
     :else entry))
 
 (defn- nest-pairs

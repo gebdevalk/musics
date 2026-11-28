@@ -984,7 +984,7 @@
       (run "9 :steps T!")
       (is (re-find #":steps 9" (top-of ":tctx R@"))))
     (testing "what it refuses"
-      (is (re-find #"pairs of :key and a value, got 3" (:error (run "@{ :a 1 :b } :tctx R!"))))
+      (is (re-find #":b has no value" (:error (run "@{ :a 1 :b } :tctx R!"))))
       (is (re-find #"a key is a keyword" (:error (run "@{ 1 2 } :tctx R!"))))
       (is (re-find #":a is written twice" (:error (run "@{ :a 1 :a 2 } :tctx R!"))))
       (is (re-find #"store it as :tctx" (:error (run "@{ :a 1 } R!"))))
@@ -1103,3 +1103,50 @@
   (testing "text that is read again keeps every digit"
     (is (= "0.5234" (p/show 0.5234)))
     (is (= "'[0.5234]" (p/show (first (:ok (run "'[0.5234]"))))))))
+
+;; ---- a setting that changes while a voice plays: :steps 3 5@4 ----
+
+(deftest a-key-in-a-block-can-take-points-in-time
+  (testing "a value then points: 3 from the start, 5 from four whole notes on"
+    (let [s (peek (:ok (run "@{ :steps 3 5@4 }")))]
+      (is (= [[:steps (v/->Curve [[0 3] [4 5]])]] (:entries s)))
+      (is (= "@{ :steps 3 5@4 }" (p/show s)) "what is printed reads back the same"))
+    (is (= "@{ :steps 3 5@4 7@9 }" (p/show (peek (:ok (run "@{ :steps 3 5@4 7@9 }")))))))
+  (testing "the time is in whole notes, a ratio or a number"
+    (is (= [0 1/4 30] (map first (:points (second (first (:entries (peek (:ok (run "@{ :k 1 2@1/4 3@120/4 }")))))))))))
+  (testing "a first point written with a time holds before it"
+    (is (= [[4 5]] (:points (second (first (:entries (peek (:ok (run "@{ :k 5@4 }"))))))))))
+  (testing "points must follow each other in time"
+    (is (re-find #"do not follow each other" (:error (run "@{ :steps 3 5@4 6@2 }"))))
+    (is (re-find #"do not follow each other" (:error (run "@{ :steps 3 5@0 }"))))))
+
+(deftest a-curve-is-stored-as-an-envelope-the-voice-reads-at-its-own-onset
+  (run "@{ :steps 3 5@4 } :tctx R!")
+  (let [env (get @(:envelopes-atom (live/tctx-node!)) :steps)]
+    (is (instance? musics.domain.context.Envelope env))
+    (is (= [3 3 5 5] (map #((c/getter [(live/tctx-node!)] %) :steps) [0 3 4 9])) "a step: held until the next point"))
+  (testing "T@ gives it back as written, T@@ the value at the onset asked (0 outside a voice)"
+    (is (= "@{ :steps 3 5@4 }" (p/show (peek (:ok (run ":tctx R@"))))))
+    (is (= "3 5@4" (p/show (peek (:ok (run ":steps T@"))))))
+    (is (= 3 (peek (:ok (run ":steps T@@"))))))
+  (testing "in a voice's scope, in front of the shared one"
+    (run "@{ :steps 1 :bass @{ :steps 9 2@1 } } :tctx R!")
+    (is (= "@{ :steps 1 :bass @{ :steps 9 2@1 } }" (p/show (peek (:ok (run ":tctx R@"))))))
+    (is (= "9 2@1" (p/show (peek (:ok (run ":bass/steps T@"))))))))
+
+(deftest a-block-written-for-a-voice-takes-points-too
+  (run "@{ :steps 5 8@2 } :bass T!")
+  (is (= "9 2@1" (do (run "@{ :steps 9 2@1 } :bass T!") (p/show (peek (:ok (run ":bass/steps T@")))))))
+  (run "7 :bass/steps T!")
+  (is (= 7 (peek (:ok (run ":bass/steps T@")))) "a plain write replaces the whole curve"))
+
+(deftest a-computed-key-follows-a-curve-at-the-onset-of-the-leaf-asking
+  (try
+    (run "@{ :steps 3 5@4 :bass @{ :steps 9 2@1/2 } } :tctx R!")
+    (run "'( :steps 2 * ) :twice T!")
+    (let [at (fn [voice on k] ((c/getter (live/tctx-chain voice) on) k))]
+      (testing "the shared voices: 3 until four whole notes, then 5"
+        (is (= [6 6 10 10] (map #(at :lead % :twice) [0 1/2 4 9]))))
+      (testing "the bass has its own curve, and the shared computed key asks it"
+        (is (= [18 4 4] (map #(at :bass % :twice) [0 1/2 9])))))
+    (finally (clear-tctx!))))

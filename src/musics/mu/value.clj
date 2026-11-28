@@ -60,6 +60,27 @@
 
 (defn settings? [x] (instance? Settings x))
 
+(defrecord Timed [value time])  ; 5@4 inside a @{ }: a value from time (whole notes) on
+(defrecord Curve [points])      ; :steps 3 5@4: [[time value] …] in time order, a setting that changes while a voice plays
+
+(defn timed? [x] (instance? Timed x))
+(defn curve? [x] (instance? Curve x))
+
+(defn curve->entry
+  "The tctx entry of a curve: a step envelope, each value held from its time to the next."
+  [curve]
+  (c/envelope-from (map (fn [[t x]] {:time t :value x :ip :step}) (:points curve))))
+
+(defn entry->curve
+  "The curve a step envelope of the tctx is, for T@ and the printout."
+  [env]
+  (->Curve (mapv (fn [[t [x _]]] [t x]) @(:points-atom env))))
+
+(defn entry-of
+  "x as the tctx keeps it: a curve as its envelope, anything else as it is."
+  [x]
+  (if (curve? x) (curve->entry x) x))
+
 (defn flatten-settings
   "The pairs [[:k x] …] of a @{ } with every value that is itself a @{ } written out as keys of the
    voice (or group) named by its key: :bass @{ :steps 5 } is :bass/steps 5, and a group nests with

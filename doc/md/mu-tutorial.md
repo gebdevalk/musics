@@ -1296,6 +1296,11 @@ The whole table can be written out instead, as `@{ :key value … }`, and made t
 :tctx R@                                 @{ :pass '( :onset 16 * :steps / int ) :steps 8 }
 ```
 
+A setting can change while a voice plays: a key takes points in time after its first value,
+`:steps 3 5@4` is 3 from the start and 5 from four whole notes on (whole notes from the start of the
+voice that reads it, `@1/4` a quarter note). A word voice's input may be written so too, and each point
+is checked against its range and against the input it is tied to.
+
 A context `^{ }` has string keys and `!` instructions, a tctx `@{ }` keyword keys and values, so
 the two are never mixed. A key is written twice, or a pair left without its value, is refused.
 

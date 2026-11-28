@@ -9,6 +9,7 @@
             [musics.mu.eval :as e]
             [musics.mu.inputs :as inputs]
             [musics.mu.live :as live]
+            [musics.mu.print :as p]
             [musics.mu.store]
             [musics.mu.value :as v]
             [musics.repo :as repo]
@@ -207,3 +208,23 @@
   (is (= :two (:algo (:onsets (inputs/specs :v))))
       "several algos read onsets: it stays under the word, not under a guess"))
 
+
+(deftest a-curve-is-checked-at-every-time-either-input-has-a-point
+  (require 'musics.algo.rhythmic.pattern)
+  (run "\"rhythmic.pattern\" reqalgo")
+  (run ": riff ( $onsets $pulses -- l ) $onsets $pulses pattern/euclid drop [c d e f g a b] 4 take ;")
+  (run "3 8 'riff :w ->")
+  (try
+    (testing "each point is checked against the range, and against the other input at its time"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"onsets: 99 should be at most" (run "@{ :onsets 3 99@4 } :w T!")))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"onsets: 9 should be at most pulses \(8\).*from 4 whole notes on" (run "@{ :onsets 3 9@4 } :w T!")))
+      (is (= [3 8] [(inputs/value :w "onsets") (inputs/value :w "pulses")]) "a refused write changes nothing"))
+    (testing "a block of two curves is checked as a whole: pulses falls to 4 at 2, onsets rises to 5 at 3"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"onsets: 5 should be at most pulses \(4\)" (run "@{ :onsets 3 5@3 :pulses 8 4@2 } :w T!")))
+      (run "@{ :onsets 3 4@3 :pulses 8 4@2 } :w T!")
+      (is (= "3 4@3" (p/show (peek (run ":w/onsets T@")))))
+      (is (= "8 4@2" (p/show (peek (run ":w/pulses T@"))))))
+    (testing "a plain value is checked against the other's curve at each of its points"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"onsets: 6 should be at most pulses \(4\)" (run "6 :w/onsets T!")))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"pulses: 3 should be at least onsets \(4\)" (run "3 :w/pulses T!"))))
+    (finally (inputs/clear! :w))))

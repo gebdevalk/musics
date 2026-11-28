@@ -19,6 +19,7 @@
    T!) and a function of time are shown, not edited. A change is heard on the voice's next
    leaf, and one made elsewhere (8 :steps T!) moves the control."
   (:require [clojure.edn :as edn]
+            [clojure.string :as str]
             [musics.domain.context :as c]
             [musics.gui.components :as ui]
             [musics.gui.state :as state]
@@ -36,9 +37,11 @@
 
 (defn kind-of
   "How a tctx entry is shown: :int :ratio :double (a slider), :computed (a quotation given to
-   T!), :function (a function of time), or :edn (any other value, a text field)."
+   T!), :function (a function of time), :curve (points in time, :steps 3 5@4), or :edn (any other
+   value, a text field)."
   [entry]
   (cond
+    (instance? musics.domain.context.Envelope entry)  :curve
     (instance? musics.domain.context.Derived entry)   :computed
     (instance? musics.domain.context.Generator entry) :function
     (integer? entry)                                  :int
@@ -150,6 +153,11 @@
       (ui/label {:text (str shown " = " (or (:text entry) "computed") "   (computed: read, not edited)")})
       :function
       (ui/label {:text (str shown "   (a function of time: read, not edited)")})
+      :curve
+      (ui/label {:text (str shown " = "
+                            (str/join " " (map-indexed (fn [i [t [y _]]] (if (and (zero? i) (zero? t)) (str y) (str y "@" t)))
+                                                       @(:points-atom entry)))
+                            "   (changes over time: read, not edited)")})
       (ui/param-control {:setting key} key entry (cond-> {:type :edn} (and spec (:type spec)) (assoc :type (:type spec) :choices (:choices spec)))))))
 
 (defn- row [st {:keys [key scope input?] :as r}]

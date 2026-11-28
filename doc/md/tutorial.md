@@ -338,6 +338,24 @@ keys nested under its name, and `:tctx R@` prints it back like that:
 Nesting is the path: `:bass @{ :steps 5 }` is `:bass/steps 5`, and `@{ :steps 8 :bass/steps 5 }`, written
 flat, reads as the same thing. A shared key that is called like a voice is the key: `:bass T@` gives it.
 
+### A setting that changes while the voice plays
+
+A key can take points in time, written after its first value: `:steps 3 5@4` is 3 from the start and 5
+from four whole notes on. The time counts whole notes from the start of the voice that reads it (`@4` four
+whole notes, `@1/4` a quarter note, `@30` thirty), the way a context's `@` counts them; each value is held
+until the next point, and the points must follow each other in time:
+
+```
+@{ :steps 3 5@4 :bass @{ :steps 9 2@1/2 } } :tctx R!
+:bass/steps T@                       → 9 2@1/2
+7 :bass/steps T!                     a plain write replaces the whole curve
+```
+
+A computed key that reads it follows it at the onset of the leaf asking, and a word voice's inputs may
+change this way too, each point checked against the range and against the input it is tied to
+(`onsets` at most `pulses` is checked at every time either has a point): a write that breaks it at some
+beat is refused, none of it written.
+
 ### Groups of voices
 
 A voice's name may have parts joined by dots, `:drums.kick`, and then it is in the group `:drums`. A

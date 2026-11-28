@@ -96,7 +96,8 @@ is a name, `name:` an id. `!` is only ever an instruction (`!mf`).
   writes `:ROOT`.
 - **A tctx is written `@{ :onsets 3 :half '( :onsets 2 / ) }`**: pairs of a keyword and a value (a quotation is a
   computed key), run now like a `( … )`. It is a value of its own (a `^{ }` has string keys), and
-  `:tctx R!` makes it the session's tctx, replacing the entries; `:tctx R@` gives them back in this form, keys in order.
+  `:tctx R!` makes it the session's tctx, replacing the entries; `:tctx R@` gives them back in this form, keys in order. A key can take points in time, `:steps 3 5@4`: 3 from the start, 5 from four whole notes on
+  (`@` counts whole notes from the start of the voice that reads it, as a context's `@` does from its own); each value is held until the next point.
 - **`with` on a voice** changes what plays: `:bass !tempo:140 with`,
   `:bass :Tempo 140 with` or `:bass ^{ !mf !tempo:90 } with` write the settings
   in front of the voice's own music and swap it in at the end of its pass, as

@@ -274,6 +274,15 @@ Added beyond the proposal: a voice's name may have dots, `:drums.kick`, and then
 its group's (`:drums`), then the shared ones; a namespace alias may have dots, `'rhythmic.pattern 'r.p
 reqalgo`.
 
+Built afterwards (2026-11-28), a setting that changes over time: `:steps 3 5@4` in a `@{ }`, 3 from the
+start and 5 from four whole notes on. The tctx already read an envelope in a key through the same lookup a
+context uses (`lookup`, at the onset of the leaf asking), so a key holds a step `Envelope` and the work was
+writing one: `TimedValue` in `mu.ebnf`, a `Curve` value, `T!` and the block write storing it, `T@` and `:tctx R@`
+printing it back as `3 5@4`, and `inputs/checked` checking each point, and the tie between two inputs at
+every time either has a point. The time counts whole notes from the start of the voice that reads it, as a
+context's `@` does from its own. Not in it: ramps (a `<` after a value), editing a curve in the settings window
+(it shows the value at the moment it is opened), and a curve on a shared clock.
+
 Not built: a change at a bar or a mark (section 4, way 2); a seed for one key of one voice
 (`:bass/density/seed`, which needs a second slash) and a key-only seed; aliases for keys and voices and
 for a branch of libraries (`'rhythmic 'r reqalgo`); a check of a write made before the voice starts (the

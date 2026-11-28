@@ -308,14 +308,15 @@
 
 ;; one entry into the tctx: a quotation a computed key, an input of a voice that has a spec for it
 ;; through that spec (a value it refuses is an error), any other value as it is
-(defn- write-entry! [k x]
-  (check-seed! k x)
+(defn- write-entry! [k x0]
+  (check-seed! k x0)
+  (let [x (v/entry-of x0)]
   (cond
     (v/quotation? x)
     (c/tctx-derive (live/tctx-node!) k (e/derived-fn x) (p/show x))
     (and (namespace k) (get (inputs/specs (keyword (namespace k))) (keyword (name k))))
     (inputs/put! (keyword (namespace k)) (name k) x)
-    :else (c/tctx! (live/tctx-node!) k x)))
+    :else (c/tctx! (live/tctx-node!) k x))))
 
 ;; the key an entry of a block written for voice gets: :bass/steps, or :bass.kick/steps for one written
 ;; :kick/steps in the block
@@ -324,7 +325,7 @@
     (keyword (str (name voice) "." (namespace k)) (name k))
     (keyword (name voice) (name k))))
 
-(word! "play" "T!" "( x :key -- )  in the tctx a voice that is a function of onset reads, :key is x: a number, a list, any value, or a quotation '( … ), computed when it is asked for, at the onset of the leaf asking (q runs with :onset and every key of the tctx as keyword arguments). A keyword argument of a word such a voice runs, that the tctx holds, is its value: :onsets 8 euclid. :bass/steps is the bass's own :steps, read before the shared one. A key called seed (:seed, :bass/seed) is a seed for the random words of a computed key: a whole number, or :none. With a voice and an @{ … } (the settings of that voice written out) every entry of it is written, none when one is refused: @{ :steps 5 :density 3 } :bass T!"
+(word! "play" "T!" "( x :key -- )  in the tctx a voice that is a function of onset reads, :key is x: a number, a list, any value, or a quotation '( … ), computed when it is asked for, at the onset of the leaf asking (q runs with :onset and every key of the tctx as keyword arguments). A keyword argument of a word such a voice runs, that the tctx holds, is its value: :onsets 8 euclid. :bass/steps is the bass's own :steps, read before the shared one. A key called seed (:seed, :bass/seed) is a seed for the random words of a computed key: a whole number, or :none. With a voice and an @{ … } (the settings of that voice written out) every entry of it is written, none when one is refused: @{ :steps 5 :density 3 } :bass T!. A key that changes while the voice plays is written as points in a block, :steps 3 5@4 (3 from the start, 5 from four whole notes on, counted from the start of the voice that reads it); a later plain write replaces the whole curve"
        (fn [s]
          (need s 2 "T!")
          (let [k (peek s) x (peek (pop s))]
@@ -332,7 +333,7 @@
            (if (v/settings? x)
              (do (when (namespace k)
                    (e/mu-error "T!:" "a block of settings is written for a voice, :bass -- got" (p/show k)))
-                 (let [entries (mapv (fn [[ek ex]] [(block-key k ek) ex]) (:entries x))
+                 (let [entries (mapv (fn [[ek ex]] [(block-key k ek) (v/entry-of ex)]) (:entries x))
                        ;; what each voice's inputs are about to be, so a block that moves two tied
                        ;; inputs together (:onsets 3 :pulses 4) is checked as a whole
                        about (reduce (fn [m [ek ex]] (assoc-in m [(namespace ek) (name ek)] ex)) {} entries)]
@@ -399,6 +400,7 @@
                (if-let [text (:text entry)]
                  (conj (pop s) (peek (e/run-text [] text)))
                  (e/mu-error "T@:" (pr-str k) "was made in Clojure, with no quotation to give -- T@@ gives its value"))
+               (instance? musics.domain.context.Envelope entry) (conj (pop s) (v/entry->curve entry))
                :else (conj (pop s) (tctx-value k)))))))
 
 ;; the value, a computed key run
