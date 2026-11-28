@@ -273,9 +273,15 @@
    function of time too), and any keyword argument of a word it runs the value lookup gives
    for it -- also :onset. A word that leaves [] (a seq with nothing in it) has finished: the
    voice ends there."
-  [word _voice all-names]
+  [word voice all-names]
   (fn [onset lk]
-    (let [args   (mapv (fn [n] (if (= n "onset") onset (lk (keyword n)))) all-names)
+    (let [specs  (inputs/specs voice)
+          ;; a whole-number input that is gliding between two points is read rounded
+          read   (fn [n] (let [x (lk (keyword n))]
+                           (if (and (number? x) (not (integer? x)) (= :int (:type (get specs (keyword n)))))
+                             (Math/round (double x))
+                             x)))
+          args   (mapv (fn [n] (if (= n "onset") onset (read n))) all-names)
           lookup (fn [k] (if (= k :onset) onset (lk k)))]
       (e/with-lookup lookup
         #(let [left (e/run-word args word)]

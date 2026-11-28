@@ -351,6 +351,12 @@ until the next point, and the points must follow each other in time:
 7 :bass/steps T!                     a plain write replaces the whole curve
 ```
 
+A `<` or `>` after a number makes it a ramp: `:steps 3< 9@4` climbs from 3 to 9 over four whole notes
+and `9> 3@8` falls back over the next four, as a context's `!vol:50< !vol:90@2` does. A ramp glides between
+numbers, so it needs a point after it, and a whole-number input of a word is read rounded while it glides
+(3/8 of the way from 0 to 4 is 1.5, read as 2). A word voice that is not a function of the onset reads a
+curve once, at its start.
+
 A computed key that reads it follows it at the onset of the leaf asking, and a word voice's inputs may
 change this way too, each point checked against the range and against the input it is tied to
 (`onsets` at most `pulses` is checked at every time either has a point): a write that breaks it at some

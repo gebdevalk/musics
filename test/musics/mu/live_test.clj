@@ -228,3 +228,24 @@
       (is (thrown-with-msg? clojure.lang.ExceptionInfo #"onsets: 6 should be at most pulses \(4\)" (run "6 :w/onsets T!")))
       (is (thrown-with-msg? clojure.lang.ExceptionInfo #"pulses: 3 should be at least onsets \(4\)" (run "3 :w/pulses T!"))))
     (finally (inputs/clear! :w))))
+
+(deftest a-ramp-is-checked-at-its-points-and-a-whole-number-is-read-rounded
+  (require 'musics.algo.rhythmic.pattern)
+  (run "\"rhythmic.pattern\" reqalgo")
+  (run ": riff ( $onsets $pulses -- l ) $onsets $pulses pattern/euclid drop [c d e f g a b] 4 take ;")
+  (run "3 8 'riff :w ->")
+  (try
+    (testing "a ramp between two curves keeps the tie when it holds at every point of either"
+      (run "@{ :onsets 2< 6@4 :pulses 8< 7@4 } :w T!")
+      (is (= "2< 6@4" (p/show (peek (run ":w/onsets T@")))))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"onsets: 8 should be at most pulses \(7\).*from 4 whole notes on"
+                            (run "@{ :onsets 2< 8@4 :pulses 8< 7@4 } :w T!"))))
+    (testing "each point is in the range, a ramp's end too"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"onsets: 99 should be at most" (run "@{ :onsets 2< 99@4 } :w T!"))))
+    (testing "a whole-number input between two points is rounded when the voice reads it"
+      (let [specs (inputs/specs :w)
+            g     (fn [on] ((requiring-resolve 'musics.domain.context/getter)
+                            (live/tctx-chain :w) on))]
+        (is (= 4 ((g 2) :onsets)) "the lookup gives the point between")
+        (is (= :int (:type (:onsets specs))))))
+    (finally (inputs/clear! :w))))

@@ -40,13 +40,18 @@ Group = <'('> <ws>? (MuItem (<ws> MuItem)*)? <ws>? <')'>
    context (^{ }) string ones, which is why the two have brackets of their own. A key may
    hold more than a value: :steps 3 5@4, the points of a setting that changes over time. *)
 Settings = <'@{'> <ws>? (SettingsItem (<ws> SettingsItem)*)? <ws>? <'}'>
-<SettingsItem> = TimedValue / MuItem
+<SettingsItem> = PointValue / MuItem
 
 (* 5@4 -- a value that takes effect at a time, in whole notes from the start of the voice that
    reads it (@4 four whole notes, @1/4 a quarter note, as a context's @ counts them): after a
    key and its value, the points of a setting that changes while the voice plays, :steps 3 5@4
-   is 3 from the start and 5 from four whole notes on. Only inside a @{ }. *)
-TimedValue = MuNumber <'@'> DurationExpr
+   is 3 from the start and 5 from four whole notes on. A < or > after a number makes it a ramp,
+   gliding to the next point as a context's ! instruction does: :steps 3< 9@4 climbs from 3 to 9
+   over four whole notes, 9> 3@8 falls back over the next four. Only inside a @{ }. *)
+PointValue = MuNumber PointRamp <'@'> DurationExpr
+           | MuNumber PointRamp
+           | MuNumber <'@'> DurationExpr
+PointRamp  = '<' | '>'
 
 <MuNumber>  = SignedRatio / SignedFloat / SignedInt
 

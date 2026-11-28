@@ -168,7 +168,7 @@
      (if-not spec
        x
        (let [x     (if (env? x)
-                     (c/envelope-from (map (fn [[t [v _]]] {:time t :value (coerced k spec v) :ip :step}) @(:points-atom x)))
+                     (c/envelope-from (map (fn [[t [v ip]]] {:time t :value (coerced k spec v) :ip ip}) @(:points-atom x)))
                      (coerced k spec x))
              ties  (for [[kk word cmp] [[:max-key "at most" >] [:min-key "at least" <]]
                          :let [other (get spec kk)] :when other] [other word cmp])

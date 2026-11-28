@@ -1150,3 +1150,33 @@
       (testing "the bass has its own curve, and the shared computed key asks it"
         (is (= [18 4 4] (map #(at :bass % :twice) [0 1/2 9])))))
     (finally (clear-tctx!))))
+
+(deftest a-point-with-a-mark-is-a-ramp-to-the-next-point
+  (testing "< climbs, > falls, the time as for any point"
+    (is (= [[0 3 :up] [4 9 :down] [8 3]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3< 9>@4 3@8 }")))))))))
+    (is (= "@{ :steps 3< 9@4 }" (p/show (peek (:ok (run "@{ :steps 3< 9@4 }"))))) "printed as written")
+    (is (= "@{ :steps 3 5<@1 9@4 }" (p/show (peek (:ok (run "@{ :steps 3 5<@1 9@4 }")))))))
+  (testing "refused: no next point, a later point with no time"
+    (is (re-find #"glides to the next point" (:error (run "@{ :steps 3 5<@4 }"))))
+    (is (re-find #"needs its time" (:error (run "@{ :steps 3< 9< }")))))
+  (testing "stored as an envelope that glides: the value between two points is in between"
+    (run "@{ :steps 3< 9@4 :bass @{ :steps 8> 2@2 } } :tctx R!")
+    (let [at (fn [voice on] ((c/getter (live/tctx-chain voice) on) :steps))]
+      (is (= [3 6 9 9] (map #(at :lead %) [0 2 4 9])))
+      (is (= [8 5 2] (map #(at :bass %) [0 1 3])) "a falling one, in the bass's scope"))
+    (is (= "@{ :steps 3< 9@4 :bass @{ :steps 8> 2@2 } }" (p/show (peek (:ok (run ":tctx R@"))))))
+    (is (= "3< 9@4" (p/show (peek (:ok (run ":steps T@"))))))))
+
+(deftest a-whole-number-input-gliding-between-two-points-is-read-rounded
+  (try
+    (run ": climb ( $onset $steps -- note ) | '[1/4] '[1] 60 $steps + * zip ;")
+    (let [f  (#'live/onset-source "climb" :v ["onset" "steps"])
+          at (fn [onset]
+               (-> (f onset (c/getter (live/tctx-chain :v) onset)) :pitches first))]
+      (inputs/set-inputs! :v [["steps" 0]] {:steps {:type :int :min 0 :max 16}})
+      (run "@{ :steps 0< 4@1 } :v T!")
+      (is (= [60 61 62 64 64] (map at [0 1/4 3/8 1 3])) "1/4 of the way is 1, 3/8 is 1.5 and reads as 2")
+      (testing "a computed key reads it as it is, not rounded"
+        (run "'( :steps 1 * ) :now T!")
+        (is (= 3/2 ((c/getter (live/tctx-chain :v) 3/8) :now)))))
+    (finally (inputs/clear! :v) (clear-tctx!))))

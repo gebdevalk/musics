@@ -337,7 +337,8 @@
 
 (defn- settings-pairs
   "The pairs [[:key x] …] of what a @{ } ran: each key and its value, then the points that follow it
-  (5@4), which make the value a curve, :steps 3 5@4: 3 from the start, 5 from four whole notes on."
+  (5@4), which make the value a curve, :steps 3 5@4: 3 from the start, 5 from four whole notes on.
+  A point with a < or > glides to the next one: :steps 3< 9@4."
   [xs]
   (loop [xs (seq xs) pairs []]
     (if-not xs
@@ -346,11 +347,16 @@
         (when-not (keyword? k) (mu-error "@{ }: a key is a keyword, :reps -- got" (p/show k)))
         (when (empty? more) (mu-error "@{ }:" (pr-str k) "has no value"))
         (let [[x & more] more
-              [pts more] (split-with #(v/timed? %) more)
-              first-pt   (if (v/timed? x) [[(:time x) (:value x)]] [[0 x]])
-              points     (into first-pt (map (fn [t] [(:time t) (:value t)]) pts))]
+              [pts more] (split-with v/timed? more)
+              pt         (fn [t] (let [p [(or (:time t) 0) (:value t)]] (cond-> p (:ramp t) (conj (:ramp t)))))
+              points     (into [(if (v/timed? x) (pt x) [0 x])] (map pt) pts)
+              shown      (fn [[t y r]] (str (p/show y) ({:up "<" :down ">"} r) "@" t))]
+          (when-let [t (first (filter #(nil? (:time %)) pts))]
+            (mu-error "@{ }:" (pr-str k) "a point after the first needs its time, 5@4 -- got" (p/show (:value t))))
           (when-not (apply < (map first points))
-            (mu-error "@{ }:" (pr-str k) "has points that do not follow each other in time:" (str/join " " (map (fn [[t y]] (str (p/show y) "@" t)) points))))
+            (mu-error "@{ }:" (pr-str k) "has points that do not follow each other in time:" (str/join " " (map shown points))))
+          (when-let [[_ y r] (let [l (last points)] (when (nth l 2 nil) l))]
+            (mu-error "@{ }:" (pr-str k) "a ramp glides to the next point, which" (str (p/show y) ({:up "<" :down ">"} r)) "has none"))
           (recur (seq more) (conj pairs [k (if (or (v/timed? x) (seq pts)) (v/->Curve points) x)])))))))
 
 (defn- run-item
@@ -359,9 +365,12 @@
   [stack node env]
   (case (first node)
     (:SignedInt :SignedFloat :SignedRatio) (conj stack (number-value (first node) (second node)))
-    :TimedValue (let [[_ num dur] node]
+    :PointValue (let [[_ num & more] node
+                      ramp (some #(when (= :PointRamp (first %)) (if (= "<" (second %)) :up :down)) more)
+                      dur  (some #(when (= :DurationExpr (first %)) %) more)]
                   (conj stack (v/->Timed (peek (run-item [] num env))
-                                         (rationalize ((requiring-resolve 'musics.input.reader.walker/parse-duration-expr-node) dur)))))
+                                         (when dur (rationalize ((requiring-resolve 'musics.input.reader.walker/parse-duration-expr-node) dur)))
+                                         ramp)))
     :BareDuration (conj stack ((requiring-resolve 'musics.input.reader.walker/duration-value) node))
     :StringLit (conj stack (second node))
     :Mark      (conj stack (v/->Mark (count (second node))))

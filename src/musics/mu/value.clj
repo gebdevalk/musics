@@ -60,21 +60,25 @@
 
 (defn settings? [x] (instance? Settings x))
 
-(defrecord Timed [value time])  ; 5@4 inside a @{ }: a value from time (whole notes) on
-(defrecord Curve [points])      ; :steps 3 5@4: [[time value] …] in time order, a setting that changes while a voice plays
+(defrecord Timed [value time ramp])  ; 5@4, 3<, 3<@1 inside a @{ }: a value from time (nil: the start) on, ramp :up, :down or nil
+(defrecord Curve [points])           ; :steps 3< 5@4: [[time value ramp?] …] in time order, a setting that changes while a voice plays
 
 (defn timed? [x] (instance? Timed x))
 (defn curve? [x] (instance? Curve x))
 
+(def ^:private ramp->ip {nil :step, :up :lin-up, :down :lin-down})
+(def ^:private ip->ramp {:lin-up :up, :lin-down :down})
+
 (defn curve->entry
-  "The tctx entry of a curve: a step envelope, each value held from its time to the next."
+  "The tctx entry of a curve: an envelope, each value held from its time to the next, or gliding
+   to the next one when it is a ramp."
   [curve]
-  (c/envelope-from (map (fn [[t x]] {:time t :value x :ip :step}) (:points curve))))
+  (c/envelope-from (map (fn [[t x r]] {:time t :value x :ip (ramp->ip r)}) (:points curve))))
 
 (defn entry->curve
-  "The curve a step envelope of the tctx is, for T@ and the printout."
+  "The curve an envelope of the tctx is, for T@ and the printout."
   [env]
-  (->Curve (mapv (fn [[t [x _]]] [t x]) @(:points-atom env))))
+  (->Curve (mapv (fn [[t [x ip]]] (if-let [r (ip->ramp ip)] [t x r] [t x])) @(:points-atom env))))
 
 (defn entry-of
   "x as the tctx keeps it: a curve as its envelope, anything else as it is."
