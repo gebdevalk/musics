@@ -353,13 +353,13 @@
                                      ;; a ramp written with its end: the target, held from there
                                      (:span t) (conj [(+ (first p) (first (:span t))) (second (:span t))]))))
               points     (into (if (v/timed? x) (pt x) [[0 x]]) (mapcat pt) pts)
-              shown      (fn [[t y r]] (str (p/show y) ({:up "<" :down ">"} r) "@" t))]
+              shown      (fn [[t y r]] (str (p/show y) "@" t ({:up "<" :down ">"} r)))]
           (when-let [t (first (filter #(nil? (:time %)) pts))]
             (mu-error "@{ }:" (pr-str k) "a point after the first needs its time, 5@4 -- got" (p/show (:value t))))
           (when-not (apply < (map first points))
             (mu-error "@{ }:" (pr-str k) "has points that do not follow each other in time:" (str/join " " (map shown points))))
-          (when-let [[_ y r] (let [l (last points)] (when (nth l 2 nil) l))]
-            (mu-error "@{ }:" (pr-str k) "a ramp glides to the next point, which" (str (p/show y) ({:up "<" :down ">"} r)) "has none"))
+          (when-let [l (let [l (last points)] (when (nth l 2 nil) l))]
+            (mu-error "@{ }:" (pr-str k) "a ramp glides to the next point, which" (shown l) "has none"))
           (recur (seq more) (conj pairs [k (if (or (v/timed? x) (seq pts)) (v/->Curve points) x)])))))))
 
 (defn- run-item

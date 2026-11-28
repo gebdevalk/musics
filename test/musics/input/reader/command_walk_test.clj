@@ -968,3 +968,21 @@
   (let [at (fn [text t] (c/ctx-value-chain [(:context (first-token text)) root-ctx] "volume" t))]
     (is (= [50 70 90] (map #(at "[!vol:50@2< !vol:90@4 c4]" %) [2 3 4])))
     (is (thrown? Exception (first-token "[!vol:50<@2 !vol:90@4 c4]")) "mark then time is not a form")))
+
+(deftest edge-cases-of-a-value-with-its-timed-ramp
+  (let [at (fn [text k t] (c/ctx-value-chain [(:context (first-token text)) root-ctx] k t))]
+    (testing "negative and float values, a falling ramp, a product for the time and the length"
+      (is (= [-1.0 0.0 1.0] (map #(at "[!pan:-1.0<4:1.0 c4]" "panning" %) [0 2 4])))
+      (is (= [0.5 -0.25 -1.0] (map #(at "[!pan:0.5<4:-1.0 c4]" "panning" %) [0 2 4]) ) "a float target below zero")
+      (is (= [45 90] (map #(at "[!vol:45@2*2<2*2:90 c4]" "volume" %) [4 8])) "@2*2 is 4, <2*2 is 4"))
+    (testing "two ramps in a row, and one that starts inside another"
+      (is (= [45 90 45] (map #(at "[!vol:45<4:90 !vol:90@4<4:45 c4]" "volume" %) [0 4 8])))
+      (is (= 20 (at "[!vol:45<4:90 !vol:20@2<2:30 c4]" "volume" 2)) "the second ramp's start replaces the first's point at 2"))
+    (testing "refused: no length, a length divided by 0, a start that is a name but no dynamic mark"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"a ramp needs a length above 0" (first-token "[!vol:45<0:90 c4]")))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"nothing divides by 0" (first-token "[!vol:45<1/0:90 c4]")))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"nothing divides by 0" (first-token "[!vol:45@1/0 c4]")))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"not from violin" (first-token "[!instrument:violin<4:90 c4]"))))
+    (testing "refused by the grammar: a space before the time or the mark, a time after the target, a note's own override"
+      (doseq [t ["[!vol:45 @2<4:90 c4]" "[!vol:45@2 <4:90 c4]" "[!vol:45<4:90@2 c4]" "[!vol:45<4: c4]" "[!vol:45<:90 c4]" "[!key:D.major@2< c4]" "[!key:D.major<4:90 c4]" "[c4\\vol:45<4:90]"]]
+        (is (thrown? Exception (first-token t)) t)))))

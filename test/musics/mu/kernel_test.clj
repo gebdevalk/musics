@@ -1197,3 +1197,35 @@
   (testing "the ramp's end is a point: it must come before the next one"
     (is (re-find #"do not follow each other" (:error (run "@{ :k 3<4:9 5@2 }"))))
     (is (= [[0 3 :up] [4 9] [6 1]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3<4:9 1@6 }")))))))))))
+
+(deftest edge-cases-of-a-curve-in-the-tctx
+  (testing "negative, float and ratio values; the span a ratio"
+    (is (= "@{ :k -3< -9@4 }" (p/show (peek (:ok (run "@{ :k -3<4:-9 }"))))))
+    (is (= "@{ :k 0.5< 1.5@2 }" (p/show (peek (:ok (run "@{ :k 0.5<2:1.5 }"))))))
+    (is (= "@{ :k 1/2< 3/2@4 }" (p/show (peek (:ok (run "@{ :k 1/2<4:3/2 }"))))))
+    (is (= "@{ :k 3< 9@1/4 }" (p/show (peek (:ok (run "@{ :k 3<1/4:9 }")))))))
+  (testing "a ramp of no length, one divided by 0, a gap, two points at one time: refused, naming the points"
+    (is (re-find #"3@0< 9@0" (:error (run "@{ :k 3<0:9 }"))))
+    (is (re-find #"nothing divides by 0" (:error (run "@{ :k 3<1/0:9 }"))))
+    (is (re-find #"3@2 4@2" (:error (run "@{ :k 3@2 4@2 }"))))
+    (is (re-find #"3@0< 9@4 5@4" (:error (run "@{ :k 3<4:9 5@4 }"))) "the end of the ramp is a point of its own")
+    (is (re-find #"which 4@9< has none" (:error (run "@{ :k 3<4:9 4@9< }"))))
+    (is (re-find #"needs its time" (:error (run "@{ :k 1 5<2:7 }")))))
+  (testing "a point after a ramp's end, and one that is itself a ramp"
+    (is (= "@{ :k 3< 9@4 5@5 }" (p/show (peek (:ok (run "@{ :k 3<4:9 5@5 }"))))))
+    (is (= "@{ :k 3< 9@4 6@5< 1@7 }" (p/show (peek (:ok (run "@{ :k 3<4:9 6@5<2:1 }")))))))
+  (testing "nothing else: not a space, a float length, a text or a dynamic mark as the target"
+    (doseq [t ["@{ :k 3 <4:9 }" "@{ :k 3<0.5:9 }" "@{ :k 3<4:\"a\" }" "@{ :k 3<4:mf }" "@{ :k 3<4:9< }"]]
+      (is (re-find #"can't read" (:error (run t))) t))))
+
+(deftest a-curve-whose-first-point-is-later-says-nothing-before-it
+  (try
+    (run "@{ :k 1 :bass @{ :k 3@2<4:9 } } :tctx R!")
+    (let [at (fn [voice on] ((c/getter (live/tctx-chain voice) on) :k))]
+      (testing "the bass reads the shared key until its own curve starts"
+        (is (= [1 3 6 9] (map #(at :bass %) [0 2 4 6]))))
+      (testing "a voice with no curve of its own reads the shared one throughout"
+        (is (= [1 1 1] (map #(at :lead %) [0 2 6])))))
+    (run "@{ :j 3@2<4:9 } :tctx R!")
+    (is (nil? ((c/getter [(live/tctx-node!)] 0) :j)) "a shared key with no earlier value is not there yet")
+    (finally (clear-tctx!))))

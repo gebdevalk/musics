@@ -114,7 +114,7 @@
         (reset! (:envelopes-atom @tctx) {})
         (top ": twice ( $x -- y ) $x 2 * ;" "8 :steps T!" "1/32 :lag T!" "'[64 67] :melody T!"
              "'( :steps twice ) :double T!" "5 :bass/steps T!" "'( :steps 3 + ) :bass/more T!"
-             "@{ :wave 1 4@2 } :lead T!")
+             "@{ :wave 1 4@2 :ramp 1<4:9 } :lead T!")
         (is (= :CONTEXT (:type (repo/current :tctx))) "it is a node of the repo")
         (is (identical? @tctx (:context (repo/current :tctx))))
         (with-out-str (top (str "\"" f "\" save-session")))
@@ -133,7 +133,9 @@
                     [((requiring-resolve 'musics.domain.context/tctx-scope) @tctx :bass) @tctx] :more 0))))
         (testing "a setting that changes over time, its points"
           (is (= "1 4@2" (top ":lead/wave T@")))
-          (is (= [1 1 4] (map #((@(requiring-resolve 'musics.domain.context/getter) [@tctx] %) :lead/wave) [0 1 3]))))
+          (is (= [1 1 4] (map #((@(requiring-resolve 'musics.domain.context/getter) [@tctx] %) :lead/wave) [0 1 3])))
+          (is (= "1< 9@4" (top ":lead/ramp T@")) "a ramp too")
+          (is (= [1 5 9 9] (map #((@(requiring-resolve 'musics.domain.context/getter) [@tctx] %) :lead/ramp) [0 2 4 6])) "and it glides"))
         (testing "the one object the voices hold"
           (is (identical? @tctx (:context (repo/current :tctx)))))
         (reset! (:envelopes-atom @tctx) {})))))

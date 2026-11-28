@@ -359,6 +359,10 @@ numbers, so it needs a point after it, and a whole-number input of a word is rea
 (3/8 of the way from 0 to 4 is 1.5, read as 2). A word voice that is not a function of the onset reads a
 curve once, at its start.
 
+Before its first point a curve says nothing: a voice's own `:bass/k 3@2<4:9` reads the shared `:k` until
+two whole notes, then its own; a shared curve that starts later is simply not there yet. A ramp needs a
+length above 0 (`3<0:9` is refused, as `!vol:45<0:90` is), and no duration may divide by 0.
+
 A computed key that reads it follows it at the onset of the leaf asking, and a word voice's inputs may
 change this way too, each point checked against the range and against the input it is tied to
 (`onsets` at most `pulses` is checked at every time either has a point): a write that breaks it at some

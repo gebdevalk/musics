@@ -1021,11 +1021,18 @@
             curve     (ramp-curve     ramp-kids)
             ip        (if dir (resolve-ip curve dir) :fixed)
             span      (when combined
-                        (when-not (#{:SignedInt :SignedFloat :QualifiedName} val-tag)
-                          (throw (ex-info (str "!" name-val ": a ramp starts from a number or a dynamic mark (!vol:45<4:90), not from " (name val-tag))
+                        (when-not (or (#{:SignedInt :SignedFloat} val-tag)
+                                      (and (= :QualifiedName val-tag)
+                                           (let [names (map second (filter #(tag? % :Name) (rest val-node)))]
+                                             (and (= 1 (count names)) (leaf/resolve-dynamic (first names))))))
+                          (throw (ex-info (str "!" name-val ": a ramp starts from a number or a dynamic mark (!vol:45<4:90), not from "
+                                               (if (= :QualifiedName val-tag) (str/join "." (map second (filter #(tag? % :Name) (rest val-node)))) (name val-tag)))
                                           {:key (keyword name-val)})))
-                        (let [target-node (find-child (rest combined) :Target)]
-                          {:dur    (parse-duration-expr-node (find-child (rest combined) :DurationExpr))
+                        (let [target-node (find-child (rest combined) :Target)
+                              dur         (parse-duration-expr-node (find-child (rest combined) :DurationExpr))]
+                          (when-not (pos? dur)
+                            (throw (ex-info (str "!" name-val ": a ramp needs a length above 0, !vol:45<4:90") {:key (keyword name-val)})))
+                          {:dur    dur
                            :target (ck/conform ctx-key (parse-target-node target-node))
                            :written (second (second target-node))}))
             at-first  (when (at-before-ramp? children) (str "@" (at-time children)))

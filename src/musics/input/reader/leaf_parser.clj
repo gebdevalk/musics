@@ -480,7 +480,9 @@
    Handles integers ('16', '4') and ratios ('3/2', '16/1')."
   [s]
   (if (str/includes? s "/")
-    (let [parts (str/split s #"/")]
-      (/ (Integer/parseInt (first parts))
-         (Integer/parseInt (second parts))))
+    (let [parts (str/split s #"/")
+          den   (Integer/parseInt (second parts))]
+      (when (zero? den)
+        (throw (ex-info (str s " is no duration: nothing divides by 0") {:duration s})))
+      (/ (Integer/parseInt (first parts)) den))
     (Integer/parseInt s)))
