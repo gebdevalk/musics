@@ -359,7 +359,17 @@ KeyName       = 'Key' | 'key' | 'K' | 'k'
    genuinely ambiguous whenever the tonic is letters-only unless this
    exclusion forces KeyAssignment to win. *)
 Assignment    = <'!'> AssignName Ramp
-              | <'!'> AssignName <':'> Value RampMark? At?
+              | <'!'> AssignName <':'> Value At? RampMark
+              | <'!'> AssignName <':'> Value At? CombinedRamp
+              | <'!'> AssignName <':'> Value At?
+
+(* !vol:45@2<14/4:90 -- a value, where it stands, and a timed ramp from it, in one
+   instruction: 45 at two whole notes, then a ramp over 14/4 whole notes to 90, which it
+   holds from there (what !vol:45@2< !vol:90@5.5 says with two points). The time, when there
+   is one, comes right after the value, and the ramp reads on from there: !vol:50@1< for a
+   bare mark too, one order for every form. *)
+CombinedRamp  = Direction DurationExpr <':'> Target
+              | Direction CurvePrefix <':'> DurationExpr <':'> Target
 
 AssignName = #'(?!(?:Key|key|K|k)\b)[a-zA-Z][a-zA-Z0-9_]*'
 

@@ -903,12 +903,20 @@
   [state children]
   (or (at-time children) (duration state)))
 
+(defn- at-before-ramp?
+  "Is the @ of an instruction written before its ramp (!vol:50@1<, !vol:45@2<14/4:90)? The walker then
+   writes it in :raw itself, right after the value."
+  [children]
+  (let [at   (first (keep-indexed (fn [i c] (when (tag? c :At) i)) children))
+        ramp (first (keep-indexed (fn [i c] (when (or (tag? c :CombinedRamp) (#{"<" ">"} c)) i)) children))]
+    (boolean (and at ramp (< at ramp)))))
+
 (defn- with-at
   "walk on an instruction, its written @ kept on what it appends (:raw),
    so the context prints back as written."
   [walk state children]
   (let [s (walk state children)]
-    (if-let [t (at-time children)]
+    (if-let [t (and (not (at-before-ramp? children)) (at-time children))]
       (let [i (dec (count (:stack s)))]
         (update-in s [:stack i :children] (fn [cs] (conj (pop cs) (update (peek cs) :raw str "@" t)))))
       s)))
@@ -1007,11 +1015,24 @@
             chain     (flat/current-context-chain state)
             t         (point-time state children)
             ctx-key   (ck/canonical-key (keyword name-val))
-            dir       (ramp-direction children)
-            curve     (ramp-curve     children)
+            combined  (find-child children :CombinedRamp)
+            ramp-kids (concat children (rest combined))
+            dir       (ramp-direction ramp-kids)
+            curve     (ramp-curve     ramp-kids)
             ip        (if dir (resolve-ip curve dir) :fixed)
-            raw-mark  (when dir (str dir curve))]
-        (case val-tag
+            span      (when combined
+                        (when-not (#{:SignedInt :SignedFloat :QualifiedName} val-tag)
+                          (throw (ex-info (str "!" name-val ": a ramp starts from a number or a dynamic mark (!vol:45<4:90), not from " (name val-tag))
+                                          {:key (keyword name-val)})))
+                        (let [target-node (find-child (rest combined) :Target)]
+                          {:dur    (parse-duration-expr-node (find-child (rest combined) :DurationExpr))
+                           :target (ck/conform ctx-key (parse-target-node target-node))
+                           :written (second (second target-node))}))
+            at-first  (when (at-before-ramp? children) (str "@" (at-time children)))
+            raw-mark  (when dir
+                        (str at-first dir curve
+                             (when span (str (when curve ":") (:dur span) ":" (:written span)))))]
+        (cond-> (case val-tag
           :Ramp
           (let [ramp-children (rest val-node)
                 curve         (ramp-curve      ramp-children)
@@ -1124,7 +1145,9 @@
                                     :raw  (str "!" name-val ":" val)})
 
           (flat/append-child state {:type :assignment :key (keyword name-val)
-                                    :val val :raw (str "!" name-val ":" (pr-str val))})))
+                                    :val val :raw (str "!" name-val ":" (pr-str val))}))
+          ;; a ramp written with its value: where it ends, its target, held from there
+          span (as-> st (do (c/ctx-append ctx (name ctx-key) (+ t (:dur span)) (:target span) :fixed) st))))
       state)))
 
 (defn- walk-key-assignment [state children]

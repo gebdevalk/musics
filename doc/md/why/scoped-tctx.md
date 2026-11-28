@@ -280,7 +280,7 @@ context uses (`lookup`, at the onset of the leaf asking), so a key holds a step 
 writing one: `TimedValue` in `mu.ebnf`, a `Curve` value, `T!` and the block write storing it, `T@` and `:tctx R@`
 printing it back as `3 5@4`, and `inputs/checked` checking each point, and the tie between two inputs at
 every time either has a point. The time counts whole notes from the start of the voice that reads it, as a
-context's `@` does from its own. Ramps too, `:steps 3< 9@4`: `<` or `>` after a number stores the point with a linear interpolation to the next
+context's `@` does from its own. Ramps too, `:steps 3< 9@4` or `3@2<4:9` (as a context's `!vol:45@2<14/4:90`): `<` or `>` after a number stores the point with a linear interpolation to the next
 (`:lin-up`, `:lin-down`), the way `!vol:50<` does in a context. Not in it: editing a curve in the settings window
 (it shows the points, read only), other curve shapes (smooth, ease), and a curve on a shared clock.
 

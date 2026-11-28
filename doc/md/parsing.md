@@ -279,7 +279,13 @@ the key name directly; an optional curve letter follows the direction
 [!vol<16:ff c4 d e f]              // timed: over 16 (whole notes) to ff
 [!vol<s:16:ff c4 d e f]            // timed, with a curve
 [!vol:mf< c4 d !vol:ff e]          // set a value and start a ramp from it
+[!vol:45<4:90 c4 d e f]            // a value and its timed ramp, one instruction: 45, then over 4 to 90
+[!vol:45@2<14/4:90 c4 d e f]       // the same from two whole notes on: time right after the value
 ```
+
+The time of an instruction, `@t` in whole notes, comes right after the value and before the
+mark, in every form: `!vol:50@1<`, `!vol:45@2<14/4:90`. A value with its ramp starts from a number or a
+dynamic mark, for any key written `!key:value` (not `!key:` for a tonic, and not a tempo mark).
 
 The timed form's duration is a whole-note count, a product (`16*4`) or
 a ratio (`16/1`); its target a dynamic mark or a number.

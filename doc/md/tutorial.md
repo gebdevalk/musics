@@ -352,7 +352,9 @@ until the next point, and the points must follow each other in time:
 ```
 
 A `<` or `>` after a number makes it a ramp: `:steps 3< 9@4` climbs from 3 to 9 over four whole notes
-and `9> 3@8` falls back over the next four, as a context's `!vol:50< !vol:90@2` does. A ramp glides between
+and `9> 3@8` falls back over the next four, as a context's `!vol:50< !vol:90@2` does (the time comes
+right after the value, `3@2< 9@6`, and a ramp can be written with its length and target, `3@2<4:9`, as
+`!vol:45@2<4:90` is in a context: 3 at two, climbing over four whole notes to 9, held from there). A ramp glides between
 numbers, so it needs a point after it, and a whole-number input of a word is read rounded while it glides
 (3/8 of the way from 0 to 4 is 1.5, read as 2). A word voice that is not a function of the onset reads a
 curve once, at its start.

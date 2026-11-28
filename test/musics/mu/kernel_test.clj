@@ -1153,11 +1153,12 @@
 
 (deftest a-point-with-a-mark-is-a-ramp-to-the-next-point
   (testing "< climbs, > falls, the time as for any point"
-    (is (= [[0 3 :up] [4 9 :down] [8 3]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3< 9>@4 3@8 }")))))))))
+    (is (= [[0 3 :up] [4 9 :down] [8 3]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3< 9@4> 3@8 }")))))))))
     (is (= "@{ :steps 3< 9@4 }" (p/show (peek (:ok (run "@{ :steps 3< 9@4 }"))))) "printed as written")
-    (is (= "@{ :steps 3 5<@1 9@4 }" (p/show (peek (:ok (run "@{ :steps 3 5<@1 9@4 }")))))))
+    (is (= "@{ :steps 3 5@1< 9@4 }" (p/show (peek (:ok (run "@{ :steps 3 5@1< 9@4 }")))))))
   (testing "refused: no next point, a later point with no time"
-    (is (re-find #"glides to the next point" (:error (run "@{ :steps 3 5<@4 }"))))
+    (is (re-find #"glides to the next point" (:error (run "@{ :steps 3 5@4< }"))))
+    (is (re-find #"can't read" (:error (run "@{ :steps 3 5<@4 }"))) "the mark comes after the time, one order")
     (is (re-find #"needs its time" (:error (run "@{ :steps 3< 9< }")))))
   (testing "stored as an envelope that glides: the value between two points is in between"
     (run "@{ :steps 3< 9@4 :bass @{ :steps 8> 2@2 } } :tctx R!")
@@ -1180,3 +1181,19 @@
         (run "'( :steps 1 * ) :now T!")
         (is (= 3/2 ((c/getter (live/tctx-chain :v) 3/8) :now)))))
     (finally (inputs/clear! :v) (clear-tctx!))))
+
+(deftest an-instruction-with-a-timed-ramp-prints-back-as-written
+  (doseq [t ["^{ !vol:45<7/2:90 }" "^{ !vol:45@2<7/2:90 }" "^{ !vol:mf<s:4:ff }" "^{ !vol:50@1< }" "^{ !vol:50@1 }"]]
+    (is (= t (p/show (peek (:ok (run t))))) t))
+  (is (= "^{ !vol:45<7/2:90 }" (p/show (peek (:ok (run "^{ !vol:45<14/4:90 }"))))) "a duration prints reduced"))
+
+(deftest a-ramp-written-with-its-length-and-target-in-a-curve
+  (testing "3<4:9 is 3 climbing over four whole notes to 9, held from there"
+    (is (= [[0 3 :up] [4 9]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3<4:9 }")))))))))
+    (is (= "@{ :k 3< 9@4 }" (p/show (peek (:ok (run "@{ :k 3<4:9 }"))))) "printed as the two points"))
+  (testing "with a time after the value, 3@2<4:9, and as a later point"
+    (is (= [[2 3 :up] [6 9]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3@2<4:9 }")))))))))
+    (is (= [[0 1] [2 3 :down] [3 1]] (:points (second (first (:entries (peek (:ok (run "@{ :k 1 3@2>1:1 }"))))))))))
+  (testing "the ramp's end is a point: it must come before the next one"
+    (is (re-find #"do not follow each other" (:error (run "@{ :k 3<4:9 5@2 }"))))
+    (is (= [[0 3 :up] [4 9] [6 1]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3<4:9 1@6 }")))))))))))

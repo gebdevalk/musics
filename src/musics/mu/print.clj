@@ -153,7 +153,7 @@
     (v/mark? x)      (apply str (repeat (:count x 1) "|"))
     (v/later? x)     (str (:length x) " later")
     (v/settings? x)  (str "@{" (apply str (map (fn [[k v]] (str " " (pr-str k) " " (show v))) (:entries x))) " }")
-    (v/curve? x)     (str/join " " (map-indexed (fn [i [t y r]] (str (show y) ({:up "<" :down ">"} r) (when-not (and (zero? i) (zero? t)) (str "@" t)))) (:points x)))
+    (v/curve? x)     (str/join " " (map-indexed (fn [i [t y r]] (str (show y) (when-not (and (zero? i) (zero? t)) (str "@" t)) ({:up "<" :down ">"} r))) (:points x)))
     (symbol? x)      (str "'" x)
     (instance? musics.common.music_elements.Key x) (el/key->str x)
     (instance? musics.common.music_elements.Meter x) (el/meter->str x)

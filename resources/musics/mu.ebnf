@@ -47,11 +47,17 @@ Settings = <'@{'> <ws>? (SettingsItem (<ws> SettingsItem)*)? <ws>? <'}'>
    key and its value, the points of a setting that changes while the voice plays, :steps 3 5@4
    is 3 from the start and 5 from four whole notes on. A < or > after a number makes it a ramp,
    gliding to the next point as a context's ! instruction does: :steps 3< 9@4 climbs from 3 to 9
-   over four whole notes, 9> 3@8 falls back over the next four. Only inside a @{ }. *)
-PointValue = MuNumber PointRamp <'@'> DurationExpr
+   over four whole notes, 9> 3@8 falls back over the next four. The time comes right after the
+   value, 3@2< 9@4, and a ramp with its length and target, as a context
+   writes !vol:45@2<14/4:90, is 3@2<4:9: 3 at two, climbing over four whole notes to 9, which
+   it holds. Only inside a @{ }. *)
+PointValue = MuNumber PointAt? PointRamp PointSpan
+           | MuNumber PointAt PointRamp
            | MuNumber PointRamp
-           | MuNumber <'@'> DurationExpr
+           | MuNumber PointAt
+PointAt    = <'@'> DurationExpr
 PointRamp  = '<' | '>'
+PointSpan  = DurationExpr <':'> MuNumber
 
 <MuNumber>  = SignedRatio / SignedFloat / SignedInt
 

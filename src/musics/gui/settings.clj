@@ -155,7 +155,7 @@
       (ui/label {:text (str shown "   (a function of time: read, not edited)")})
       :curve
       (ui/label {:text (str shown " = "
-                            (str/join " " (map-indexed (fn [i [t [y ip]]] (str y ({:lin-up "<" :lin-down ">"} ip) (when-not (and (zero? i) (zero? t)) (str "@" t))))
+                            (str/join " " (map-indexed (fn [i [t [y ip]]] (str y (when-not (and (zero? i) (zero? t)) (str "@" t)) ({:lin-up "<" :lin-down ">"} ip)))
                                                        @(:points-atom entry)))
                             "   (changes over time: read, not edited)")})
       (ui/param-control {:setting key} key entry (cond-> {:type :edn} (and spec (:type spec)) (assoc :type (:type spec) :choices (:choices spec)))))))

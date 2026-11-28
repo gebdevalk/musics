@@ -945,3 +945,26 @@
     "c' d F"             [[72] [74] [77]]
     "C D"                [[60] [62]]
     "C5/1:7 | F:7"       [[72 76 79 82] nil [77 81 84 87]]))
+
+(deftest a-value-with-its-timed-ramp-is-one-instruction
+  (let [at (fn [text t] (c/ctx-value-chain [(:context (first-token text)) root-ctx] "volume" t))]
+    (testing "!vol:45<4:85: 45 at the start, a ramp over four whole notes, 85 held after"
+      (is (= [45 65 85 85] (map #(at "[!vol:45<4:85 c4]" %) [0 2 4 9]))))
+    (testing "its time stands right after the value: 45 at two, ramping from there"
+      (is (= [0.8 45 50 55 65 65] (map #(at "[!vol:45@2<4:65 c4]" %) [0 2 3 4 6 9]))
+          "before its time the context says nothing of it, the root's volume is read")
+      (is (= 85 (at "[!vol:45@2<14/4:85 c4]" 11/2)) "the ramp ends at 2 + 14/4"))
+    (testing "a dynamic mark starts it, a curve letter shapes it"
+      (is (= [60 80] (map #(at "[!vol:mf<4:ff c4]" %) [0 4])))
+      (is (= 60 (at "[!vol:mf<s:4:ff c4]" 0))))
+    (testing "the same as a bare mark and the point it ramps to"
+      (is (= (map #(at "[!vol:45@2< !vol:65@6 c4]" %) [2 3 4 6])
+             (map #(at "[!vol:45@2<4:65 c4]" %) [2 3 4 6]))))
+    (testing "a start that is not a number or a dynamic mark is refused"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"a ramp starts from a number or a dynamic mark"
+                            (first-token "[!tempo:4=120<4:90 c4]"))))))
+
+(deftest a-bare-mark-takes-its-time-before-it-and-only-so
+  (let [at (fn [text t] (c/ctx-value-chain [(:context (first-token text)) root-ctx] "volume" t))]
+    (is (= [50 70 90] (map #(at "[!vol:50@2< !vol:90@4 c4]" %) [2 3 4])))
+    (is (thrown? Exception (first-token "[!vol:50<@2 !vol:90@4 c4]")) "mark then time is not a form")))

@@ -324,7 +324,7 @@ a hypothetical one. A direction is always bare (`<`/`>`, no `\`), since
 `!` already marks "this is an instruction".
 
 A point can carry its time, `@t` (`At`), after a value form --
-`!vol:mf@3/8`, `!vol:50<@1`, `!mf@1`, `!K:D.major@2` -- in whole notes
+`!vol:mf@3/8`, `!vol:50@1<`, `!vol:45@2<14/4:90`, `!mf@1`, `!K:D.major@2` -- in whole notes
 from the start of the container it is written in, as a timed ramp's
 duration counts them (`@4` four whole notes, `@3/8` three eighths): so a
 `^{ }`, which holds no notes and had every point at its start, can hold

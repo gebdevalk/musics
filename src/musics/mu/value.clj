@@ -60,7 +60,7 @@
 
 (defn settings? [x] (instance? Settings x))
 
-(defrecord Timed [value time ramp])  ; 5@4, 3<, 3<@1 inside a @{ }: a value from time (nil: the start) on, ramp :up, :down or nil
+(defrecord Timed [value time ramp span])  ; 5@4, 3<, 3@1<, 3@1<4:9 inside a @{ }: a value from time (nil: the start) on, ramp :up, :down or nil, span [length target] of a ramp written with its end
 (defrecord Curve [points])           ; :steps 3< 5@4: [[time value ramp?] …] in time order, a setting that changes while a voice plays
 
 (defn timed? [x] (instance? Timed x))

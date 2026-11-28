@@ -348,8 +348,11 @@
         (when (empty? more) (mu-error "@{ }:" (pr-str k) "has no value"))
         (let [[x & more] more
               [pts more] (split-with v/timed? more)
-              pt         (fn [t] (let [p [(or (:time t) 0) (:value t)]] (cond-> p (:ramp t) (conj (:ramp t)))))
-              points     (into [(if (v/timed? x) (pt x) [0 x])] (map pt) pts)
+              pt         (fn [t] (let [p [(or (:time t) 0) (:value t)]]
+                                   (cond-> [(cond-> p (:ramp t) (conj (:ramp t)))]
+                                     ;; a ramp written with its end: the target, held from there
+                                     (:span t) (conj [(+ (first p) (first (:span t))) (second (:span t))]))))
+              points     (into (if (v/timed? x) (pt x) [[0 x]]) (mapcat pt) pts)
               shown      (fn [[t y r]] (str (p/show y) ({:up "<" :down ">"} r) "@" t))]
           (when-let [t (first (filter #(nil? (:time %)) pts))]
             (mu-error "@{ }:" (pr-str k) "a point after the first needs its time, 5@4 -- got" (p/show (:value t))))
@@ -366,11 +369,12 @@
   (case (first node)
     (:SignedInt :SignedFloat :SignedRatio) (conj stack (number-value (first node) (second node)))
     :PointValue (let [[_ num & more] node
-                      ramp (some #(when (= :PointRamp (first %)) (if (= "<" (second %)) :up :down)) more)
-                      dur  (some #(when (= :DurationExpr (first %)) %) more)]
-                  (conj stack (v/->Timed (peek (run-item [] num env))
-                                         (when dur (rationalize ((requiring-resolve 'musics.input.reader.walker/parse-duration-expr-node) dur)))
-                                         ramp)))
+                      kid  (fn [tag] (some #(when (= tag (first %)) %) more))
+                      ramp (when-let [r (kid :PointRamp)] (if (= "<" (second r)) :up :down))
+                      dur  (fn [n] (rationalize ((requiring-resolve 'musics.input.reader.walker/parse-duration-expr-node) n)))
+                      at   (some-> (kid :PointAt) (nth 1) dur)
+                      span (when-let [[_ d t] (kid :PointSpan)] [(dur d) (peek (run-item [] t env))])]
+                  (conj stack (v/->Timed (peek (run-item [] num env)) at ramp span)))
     :BareDuration (conj stack ((requiring-resolve 'musics.input.reader.walker/duration-value) node))
     :StringLit (conj stack (second node))
     :Mark      (conj stack (v/->Mark (count (second node))))
