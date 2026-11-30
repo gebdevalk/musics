@@ -1,6 +1,7 @@
 (ns ^:repl musics.gui.popup-test
-  "The rows of the root and context windows are read-only, a click opens a small editor window
-   for the key (musics.gui.core's popup-view); the state keeps which are open."
+  "Every row of the root and context windows is read-only; a click on one opens a small window
+   that edits it (musics.gui.core's popup-view): the slider, or the dropdowns of the row. The
+   state keeps which are open."
   (:require [clojure.test :refer [deftest is testing]]
             [musics.gui.core :as core]
             [musics.gui.state :as gs]
@@ -11,74 +12,77 @@
      (let [saved# @gs/*state]
        (try ~@body (finally (reset! gs/*state saved#))))))
 
-(deftest a-click-opens-the-editor-of-a-key-once-and-close-takes-it-away
+(defn- rows [id] (#'core/param-rows id (get-in @gs/*state [:watched id])))
+(defn- h-boxes [rows] (filter #(= :h-box (:fx/type %)) rows))
+(defn- nodes [x] (tree-seq coll? seq x))
+(defn- opens [rows k] (first (filter #(= k (get-in % [:on-mouse-clicked :key])) (h-boxes rows))))
+
+(deftest a-click-opens-the-editor-of-a-row-once-and-close-takes-it-away
   (with-state
     (gs/watch! "ROOT")
-    (gs/open-popup! :ROOT :Tempo 100 200)
-    (is (= {[:ROOT :Tempo] {:x 100 :y 200}} (:popups @gs/*state)))
-    (gs/open-popup! :ROOT :Tempo 5 5)
-    (is (= {:x 100 :y 200} (get-in @gs/*state [:popups [:ROOT :Tempo]])) "a second click leaves the window where it is")
-    (gs/open-popup! :ROOT :volume 1 1)
-    (is (= 2 (count (:popups @gs/*state))) "one window for each key")
+    (gs/open-popup! :ROOT :Tempo 100 200 [:Tempo])
+    (is (= {[:ROOT :Tempo] {:x 100 :y 200 :keys [:Tempo]}} (:popups @gs/*state)))
+    (gs/open-popup! :ROOT :Tempo 5 5 [:Tempo])
+    (is (= {:x 100 :y 200 :keys [:Tempo]} (get-in @gs/*state [:popups [:ROOT :Tempo]])) "a second click leaves the window where it is")
+    (gs/open-popup! :ROOT :key-tonic 1 1 [:key-tonic :key-scale])
+    (is (= [:key-tonic :key-scale] (get-in @gs/*state [:popups [:ROOT :key-tonic] :keys])) "a row of two has one window for both")
     (gs/close-popup! :ROOT :Tempo)
-    (is (= #{[:ROOT :volume]} (set (keys (:popups @gs/*state)))))))
+    (is (= #{[:ROOT :key-tonic]} (set (keys (:popups @gs/*state)))))))
 
 (deftest the-editors-of-a-window-go-with-it
   (with-state
     (gs/watch! "ROOT")
-    (gs/open-popup! :ROOT :Tempo 0 0)
-    (gs/open-popup! :verse :Tempo 0 0)
+    (gs/open-popup! :ROOT :Tempo 0 0 [:Tempo])
+    (gs/open-popup! :verse :Tempo 0 0 [:Tempo])
     (gs/close-root!)
     (is (= #{[:verse :Tempo]} (set (keys (:popups @gs/*state)))) "closing the root window closes the root's editors")
     (gs/unwatch! :verse)
     (is (empty? (:popups @gs/*state)))))
 
-(deftest a-key-is-a-row-to-read-and-the-popup-edits-it
+(deftest every-row-is-read-only-a-slider-as-a-bar-a-dropdown-as-its-name
   (with-state
     (gs/watch! "ROOT")
     (gs/set-param! :ROOT :Tempo 180.0)
-    (let [rows   (#'core/param-rows :ROOT (get-in @gs/*state [:watched :ROOT]))
-          tempo  (first (filter #(= {:event/type :open-popup :id :ROOT :key :Tempo} (:on-mouse-clicked %)) rows))
-          bar    (last (:children tempo))]
-      (testing "a row of the label, the value and a bar, no buttons"
-        (is (= :h-box (:fx/type tempo)))
-        (is (= ["Tempo" "180"] (map :text (butlast (:children tempo)))) (pr-str (map :text (:children tempo))))
-        (is (= :slider (:fx/type bar)))
-        (is (true? (:mouse-transparent bar)) "the bar takes no mouse, so a click reaches the row")
-        (is (false? (:focus-traversable bar)))
-        (is (not-any? #(= :button (:fx/type %)) (:children tempo))))
-      (testing "no slider of the root window can be dragged"
-        (is (not-any? #(and (= :slider (:fx/type %)) (not (:mouse-transparent %)))
-                      (mapcat :children (filter #(= :h-box (:fx/type %)) rows))))))
-    (testing "the editor window: the slider with its buttons, HOT, default, Close"
-      (let [v ((#'core/popup-view :ROOT :Tempo 10 20) @gs/*state)
-            [slider-row buttons] (get-in v [:desc :scene :root :children])]
-        (is (= [10 20] ((juxt :x :y) (:desc v))))
-        (is (= :close-popup (get-in v [:desc :on-close-request :event/type])))
-        (is (= 3 (count (:children slider-row))) "the slider, z and Z")
-        (is (= ["cold" "default" "Close"] (map :text (:children buttons))))))))
+    (let [rs (rows :ROOT)]
+      (testing "a slider is the label, the value and a bar no mouse can drag"
+        (let [tempo (opens rs :Tempo)
+              bar   (last (:children tempo))]
+          (is (= ["Tempo" "180"] (map :text (butlast (:children tempo)))))
+          (is (= :slider (:fx/type bar)))
+          (is (true? (:mouse-transparent bar)) "so a click reaches the row")
+          (is (false? (:focus-traversable bar)))))
+      (testing "a dropdown or a switch is its label and its current name, with no control of its own"
+        (let [meter (opens rs :Meter)]
+          (is (= 2 (count (:children meter))))
+          (is (= "Meter" (:text (first (:children meter)))))
+          (is (= {:event/type :open-popup :id :ROOT :key :Meter :keys [:Meter]} (:on-mouse-clicked meter)))))
+      (testing "Key is one row for the tonic and the scale, and opens both"
+        (let [key-row (opens rs :key-tonic)]
+          (is (= "Key" (:text (first (:children key-row)))))
+          (is (= [:key-tonic :key-scale] (get-in key-row [:on-mouse-clicked :keys])))))
+      (testing "Instrument and Kit are one row"
+        (is (= [:instrument :kit] (get-in (opens rs :instrument) [:on-mouse-clicked :keys]))))
+      (testing "nothing in the window can be edited in place: no draggable slider, dropdown, toggle or button"
+        (is (not-any? #(and (= :slider (:fx/type %)) (not (:mouse-transparent %))) (nodes rs)))
+        (is (not-any? #(#{:combo-box :toggle-button :button :text-field} (:fx/type %)) (nodes rs)))))))
 
-(deftest the-l-control-shows-a-label-and-the-value-only
+(deftest the-editor-window-has-what-the-row-shows
   (with-state
     (gs/watch! "ROOT")
-    (gs/set-param! :ROOT :Tempo 180.0)
-    (let [rows-of (fn [] (#'core/param-rows :ROOT (get-in @gs/*state [:watched :ROOT])))
-          tempo   (fn [rows] (first (filter #(= {:event/type :open-popup :id :ROOT :key :Tempo} (:on-mouse-clicked %)) rows)))
-          sliders (fn [rows] (count (filter #(= :slider (:fx/type %)) (mapcat :children (filter #(= :h-box (:fx/type %)) rows)))))
-          combos  (fn [rows] (count (filter #(= :combo-box (:fx/type %)) (tree-seq coll? seq rows))))]
-      (testing "by default all of it: label, value, bar; the dropdowns as they are"
-        (is (false? (get-in @gs/*state [:watched :ROOT :compact?])))
-        (is (= 3 (count (:children (tempo (rows-of))))))
-        (is (pos? (sliders (rows-of))))
-        (is (pos? (combos (rows-of)))))
-      (testing "pressed: the label and the current value, no bar, no dropdown"
-        (gs/toggle-compact! :ROOT)
-        (is (true? (get-in @gs/*state [:watched :ROOT :compact?])))
-        (is (= ["Tempo" "180"] (map :text (:children (tempo (rows-of))))))
-        (is (zero? (sliders (rows-of))))
-        (is (zero? (combos (rows-of)))))
-      (testing "a click on a compact row still opens its editor, the L toggle is the window's own"
-        (is (some? (tempo (rows-of)))))
-      (testing "pressed again: all of it"
-        (gs/toggle-compact! :ROOT)
-        (is (= 3 (count (:children (tempo (rows-of))))))))))
+    (let [view (fn [id k ks] ((#'core/popup-view id k ks 10 20) @gs/*state))
+          kids (fn [v] (get-in v [:desc :scene :root :children]))]
+      (testing "a slider: the slider with z and Z, then HOT, default, Close"
+        (let [v (view :ROOT :Tempo [:Tempo])
+              [slider-row buttons] (kids v)]
+          (is (= [10 20] ((juxt :x :y) (:desc v))))
+          (is (= :close-popup (get-in v [:desc :on-close-request :event/type])))
+          (is (= 3 (count (:children slider-row))) "the slider, z and Z")
+          (is (= ["cold" "default" "Close"] (map :text (:children buttons))))))
+      (testing "a dropdown: the dropdown, then HOT and Close, no default"
+        (let [v (view :ROOT :Meter [:Meter])
+              [combo buttons] (kids v)]
+          (is (some #(= :combo-box (:fx/type %)) (nodes combo)))
+          (is (= ["cold" "Close"] (map :text (:children buttons))))))
+      (testing "Key: both dropdowns of the row in one window"
+        (let [v (view :ROOT :key-tonic [:key-tonic :key-scale])]
+          (is (= 2 (count (filter #(some (fn [n] (= :combo-box (:fx/type n))) (nodes %)) (butlast (kids v)))))))))))

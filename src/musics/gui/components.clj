@@ -116,9 +116,8 @@
    `Label  value  ------*------`. The bar is a slider that takes no mouse and no focus, so a click
    anywhere on the row, the bar included, reaches the row, whose on-open event map (merged with
    the click, :fx/event) opens the editor. min/max/value are doubles, fmt a `format` string,
-   scale :log places the marker in equal ratios (min above 0), off a value shown as the word off,
-   compact? true leaves just the label and the value, no bar (the L control)."
-  [{:keys [label value min max fmt on-open compact? scale off tooltip]
+   scale :log places the marker in equal ratios (min above 0), off a value shown as the word off."
+  [{:keys [label value min max fmt on-open scale off tooltip]
     :or {fmt "%.2f"}}]
   (let [log? (= :log scale)
         pos  (if log? #(Math/log (double %)) double)
@@ -134,12 +133,12 @@
               {:fx/type :label :min-width 60
                :text (let [shown (format fmt (double value))]
                        (if (and off (= shown (format fmt (double off)))) "off" shown))}]
-       (not compact?) (conj {:fx/type :slider
-                             :min (pos min) :max (pos max) :value (pos v)
-                             :pref-width 360 :min-width 360
-                             :mouse-transparent true
-                             :focus-traversable false
-                             :show-tick-marks false :show-tick-labels false}))}))
+       true (conj {:fx/type :slider
+                   :min (pos min) :max (pos max) :value (pos v)
+                   :pref-width 360 :min-width 360
+                   :mouse-transparent true
+                   :focus-traversable false
+                   :show-tick-marks false :show-tick-labels false}))}))
 
 (defn slider-value
   "The value a slider event carries -- turned back from log position

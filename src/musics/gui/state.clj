@@ -30,9 +30,8 @@
   ids), so U/S/L here operate across THAT set instead:
     unified?     (U) -- see toggle-unified!/set-param!'s fanout
     collapsed?   (S) -- see toggle-collapsed! (musics.gui.core reads it)
-    compact?     (L) -- see toggle-compact! (musics.gui.core reads it)
   Each is a per-watched-id flag rather than global, so different
-  windows can be ganged/collapsed/compacted independently.
+  windows can be ganged/collapsed independently.
 
   playing-ids/waiting-ids/start-voice-poll! are the other half of this
   turn's work: 'access to the actually playing voices and the
@@ -238,7 +237,7 @@
          ;; (its values are cheap to keep around), this only toggles
          ;; that window's own visibility.
          :root-open? false
-         ;; {[id key] {:x :y}}: the small editor windows open on a key of a watched id, where they
+         ;; {[id key] {:x :y :keys [key …]}}: the small editor windows open on a key of a watched id, where they
          ;; were asked for (screen coordinates). musics.gui.core mounts one window for each.
          :popups {}
          ;; Mirrored from musics.engine/playing-ids by
@@ -355,7 +354,7 @@
                      :preview-text "" :new-id "" :last-result nil :message nil}
          ;; id -> {:params {canonical-key double} :combos {canonical-key display-name}
          ;;        :hot? bool :zoom {key {:min :max}}
-         ;;        :unified? bool :collapsed? bool :compact? bool}
+         ;;        :unified? bool :collapsed? bool}
          ;; :params/:combos kept as two separate maps rather than one,
          ;; even for a key like :volume that appears in BOTH param-specs
          ;; (a raw fader) and combo-specs (a named-dynamic picker) -- a
@@ -431,7 +430,6 @@
                                 :zoom {}
                                 :unified? false
                                 :collapsed? false
-                                :compact? false
                                 :params (into {} (for [[k _] param-specs] [k (read-value id k)]))
                                 :combos (into {} (for [[k spec] combo-specs] [k (read-combo id k spec)]))})
                      (assoc :new-id ""))))
@@ -447,9 +445,9 @@
 
 (defn open-popup!
   "Open the small editor of key on id, at screen position x y (a window already open for it stays
-   where it is)."
-  [id key x y]
-  (swap! *state update :popups #(if (contains? % [id key]) % (assoc % [id key] {:x x :y y})))
+   where it is). ks are the keys of the row it was opened from, [key] for a row of one."
+  [id key x y ks]
+  (swap! *state update :popups #(if (contains? % [id key]) % (assoc % [id key] {:x x :y y :keys (vec (or (seq ks) [key]))})))
   nil)
 
 (defn close-popup! [id key]
@@ -624,13 +622,6 @@
    title bar and hot/unified controls."
   [id]
   (swap! *state update-in [:watched id :collapsed?] not)
-  nil)
-
-(defn toggle-compact!
-  "Flip id's compact? ('L') flag -- musics.gui.core reads this to show each of id's rows as just
-   its label and its current value, read-only, instead of the bar (a slider) or the dropdown."
-  [id]
-  (swap! *state update-in [:watched id :compact?] not)
   nil)
 
 (defn zoom!

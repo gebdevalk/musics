@@ -226,26 +226,19 @@
         (ui/button {:text "Z" :tooltip "zoom out" :on-action {:event/type :zoom-out :id id :key key}})]})))
 
 (defn- choice-control
-  "A combo-specs control: a switch (a toggle between its two names, its
-   text the current one), or a dropdown, editable where a value can be typed (the meter)."
-  [id key {:keys [lookup items switch editable?] :as spec} value compact? & [{:keys [label-width pref-width] :as opts}]]
+  "A combo-specs control, as the editor window shows it: a switch (a toggle between its two names,
+   its text the current one), or a dropdown, editable where a value can be typed (the meter)."
+  [id key {:keys [lookup items switch editable?] :as spec} value & [{:keys [label-width pref-width] :as opts}]]
   (let [label (or (:label opts) (:label spec))]
-  (cond
-    compact?
-    (ui/button-row
-      {:children [{:fx/type :label :text label :min-width (or label-width 90)}
-                  {:fx/type :label :text (str (if (and switch (not= value switch)) "implicit" value))}]})
-    switch
+  (if switch
     (ui/button-row
       {:children
-       (cond-> []
-         true (conj {:fx/type :label :text label :min-width 90})
-         true (conj (ui/toggle-button
-                      {:text (str (if (= value switch) switch "implicit") " " (str/lower-case label))
-                       :selected? (= value switch)
-                       :on-action {:event/type :set-combo :id id :key key
-                                   :value (if (= value switch) (first items) switch)}})))})
-    :else
+       [{:fx/type :label :text label :min-width 90}
+        (ui/toggle-button
+          {:text (str (if (= value switch) switch "implicit") " " (str/lower-case label))
+           :selected? (= value switch)
+           :on-action {:event/type :set-combo :id id :key key
+                       :value (if (= value switch) (first items) switch)}})]})
     (ui/combo-box
       {:label label
        :items (or items (:items lookup))
@@ -257,54 +250,62 @@
 
 (defn- readonly-slider
   "A key of id as a row to read, `Label  value  ----*----`; a click opens its editor (popup-view)."
-  [id key spec value compact?]
+  [id key spec value]
   (ui/value-row
     (assoc (select-keys spec [:min :max :fmt :scale :off])
            :label (:label spec (name key))
            :value value
-           :compact? compact?
-           :on-open {:event/type :open-popup :id id :key key})))
+           :on-open {:event/type :open-popup :id id :key key :keys [key]})))
 
-(defn- control-row
-  "One control of id: a slider to read (a click edits it in a window of its own), or a
-   dropdown/switch."
-  [id k {:keys [params combos compact?]} & [opts]]
-  (if-let [spec (get state/param-specs k)]
-    (readonly-slider id k spec (get params k 0.0) compact?)
-    (choice-control id k (get state/combo-specs k) (get combos k) compact? opts)))
+(defn- choice-text
+  "The current name of a dropdown or switch key, as a row shows it."
+  [k combos]
+  (let [{:keys [switch]} (get state/combo-specs k)
+        v (get combos k)]
+    (str (if (and switch (not= v switch)) "implicit" v))))
 
-(defn- controls-line
-  "Several controls on one line, [\"Name\"? key ...]: the first control's
-   label (Name, when given, in place of its own) is 90 wide, as a
-   slider's is, so its dropdown starts where a Meter dropdown does. The
-   other labels are as short as they are, set off by a wider gap, and the
-   dropdowns narrower."
-  [id items entry]
-  (let [[name ks] (if (string? (first items)) [(first items) (rest items)] [nil items])]
-    (ui/button-row
-      {:children
-       (vec (map-indexed (fn [i k]
-                           (cond-> (control-row id k entry
-                                                (cond-> {:label-width (if (zero? i) 90 0)
-                                                         :pref-width 150}
-                                                  (and name (zero? i)) (assoc :label name)))
-                             ;; the gap before a further control
-                             (pos? i) (assoc :padding {:left 18})))
-                         ks))})))
+(defn- read-row
+  "One row of id's window, to read: items is a key, or [\"Name\"? key ...] for several on one line.
+   A slider is `Label  value  ----*----`; a dropdown or switch, or several, are the label and the
+   current names, `Meter  4/4`, `Key  C  major`, `Instrument  piano   Kit  standard`, the first
+   label 90 wide as a slider's is (Name, when given, in place of its own). A click on the row opens
+   the window that edits them (popup-view)."
+  [id items {:keys [params combos]}]
+  (let [items   (if (vector? items) items [items])
+        [name ks] (if (string? (first items)) [(first items) (rest items)] [nil items])
+        ks      (vec ks)
+        spec    (get state/param-specs (first ks))]
+    (if (and spec (= 1 (count ks)))
+      (readonly-slider id (first ks) spec (get params (first ks) 0.0))
+      {:fx/type :h-box
+       :spacing 6
+       :alignment :center-left
+       :style "-fx-cursor: hand;"
+       :on-mouse-clicked {:event/type :open-popup :id id :key (first ks) :keys ks}
+       :children
+       (vec (mapcat (fn [i k]
+                      (let [label (cond (and name (zero? i)) name
+                                        (get state/param-specs k) (:label (get state/param-specs k) (clojure.core/name k))
+                                        :else (:label (get state/combo-specs k)))
+                            text  (if-let [sp (get state/param-specs k)]
+                                    (format (or (:fmt sp) "%.2f") (double (get params k 0.0)))
+                                    (choice-text k combos))]
+                        [(cond-> {:fx/type :label :text label :min-width (if (zero? i) 90 0)}
+                           (pos? i) (assoc :padding {:left 12}))
+                         {:fx/type :label :text text}]))
+                    (range) ks))})))
 
 (defn- param-rows
   "Empty when collapsed? (the 'S' show/hide control) -- otherwise id's
    controls by importance (musics.gui.state/control-groups), a heading
-   over each group, honoring compact? (the 'L' control) throughout."
+   over each group, each a row to read."
   [id {:keys [collapsed?] :as entry}]
   (if collapsed?
     []
     (vec (for [[heading items] state/control-groups
                row (cons (ui/label {:text heading :style "-fx-font-weight: bold; -fx-padding: 6 0 0 0;"})
                          (for [item items]
-                           (if (vector? item)
-                             (controls-line id item entry)
-                             (control-row id item entry))))]
+                           (read-row id item entry)))]
            row))))
 
 (defn- hot-toggle
@@ -317,22 +318,18 @@
      :on-action {:event/type :toggle-hot :id id}}))
 
 (defn- group-controls
-  "The HOT/U/L row for a container window, ported from the original
+  "The HOT/U row for a container window, ported from the original
    JavaFX GUI's per-voice-array controls but reinterpreted for this
    app's :PAR-shaped tree (see musics.gui.state's own docstring): U gangs
    id's slider/combo writes onto every other unified? watched id
-   sharing that key, L hides id's own
-   labels. hot-toggle rides along in the same row since all three are
+   sharing that key. hot-toggle rides along in the same row since both are
    'how does this container's own window behave' controls."
-  [id {:keys [hot? unified? compact?]}]
+  [id {:keys [hot? unified?]}]
   (ui/button-row
     {:children
      [(hot-toggle id hot?)
       (ui/toggle-button {:text "U" :selected? (boolean unified?)
-                         :on-action {:event/type :toggle-unified :id id}})
-      (ui/toggle-button {:text "L" :selected? (boolean compact?)
-                         :tooltip "pressed: only the label and the value, read-only"
-                         :on-action {:event/type :toggle-compact :id id}})]}))
+                         :on-action {:event/type :toggle-unified :id id}})]}))
 
 ;; ============================================================
 ;; State window -- transport + watch control. Always open.
@@ -567,7 +564,7 @@
 ;; ============================================================
 
 (def ^:private default-entry
-  {:params {} :combos {} :hot? false :unified? false :collapsed? false :compact? false})
+  {:params {} :combos {} :hot? false :unified? false :collapsed? false})
 
 (defn- scrollable-param-rows
   "param-rows for id/entry, wrapped in a scroll pane that grows to fill
@@ -579,18 +576,22 @@
          :v-box/vgrow :always))
 
 (defn- popup-view
-  "The small window that edits one key of id: the slider with its z and Z buttons and the bounds,
-   the window's HOT/cold arm, a button to take the key back to its default, and Close (Esc too).
-   What it changes is what the row it was opened from shows. It opens at screen position x y and
-   does not look at :popups again, so it is not asked to move while it is being closed."
-  [id key x y]
+  "The small window that edits what a row shows: for a slider key, the slider with its z and Z
+   buttons and the bounds; for dropdowns and switches (a row of several, Key's tonic and scale,
+   has them all), each as a dropdown or a toggle. Beside them the window's HOT/cold arm, a button
+   to take a slider key back to its default, and Close (Esc too). What it changes is what the row
+   it was opened from shows. It opens at screen position x y and does not look at :popups again,
+   so it is not asked to move while it is being closed. ks are the keys of the row."
+  [id key ks x y]
   (fn [{:keys [watched theme]}]
-    (let [spec  (get state/param-specs key)
-          entry (get watched id default-entry)]
+    (let [entry (get watched id default-entry)
+          ks    (or (seq ks) [key])
+          slider? (some state/param-specs ks)]
       (show-on-top
         {:fx/type :stage
          :showing true
-         :title (str (if (= id :ROOT) "Root" (name id)) " — " (:label spec (name key)))
+         :title (str (if (= id :ROOT) "Root" (name id)) " — "
+                     (str/join ", " (map #(or (:label (get state/param-specs %)) (:label (get state/combo-specs %)) (name %)) ks)))
          ;; as wide and high as its controls, no more
          :x x :y y
          :on-close-request {:event/type :close-popup :id id :key key}
@@ -603,13 +604,17 @@
            :spacing 8
            :style "-fx-padding: 10;"
            :children
-           [(zoomable-slider id key spec (get-in entry [:params key] 0.0) (get-in entry [:zoom key]))
-            (ui/button-row
-              {:children
-               [(hot-toggle id (:hot? entry))
-                (ui/button {:text "default" :tooltip "back to the default"
-                            :on-action {:event/type :reset-param :id id :key key}})
-                (ui/button {:text "Close" :on-action {:event/type :close-popup :id id :key key}})]})]}}}))))
+           (vec (concat
+                  (for [k ks]
+                    (if-let [spec (get state/param-specs k)]
+                      (zoomable-slider id k spec (get-in entry [:params k] 0.0) (get-in entry [:zoom k]))
+                      (choice-control id k (get state/combo-specs k) (get-in entry [:combos k]))))
+                  [(ui/button-row
+                     {:children
+                      (cond-> [(hot-toggle id (:hot? entry))]
+                        slider? (conj (ui/button {:text "default" :tooltip "back to the default"
+                                                  :on-action {:event/type :reset-param :id id :key (first (filter state/param-specs ks))}}))
+                        true    (conj (ui/button {:text "Close" :on-action {:event/type :close-popup :id id :key key}})))})]))}}}))))
 
 (defn- root-view
   [{:keys [root-open? watched theme]}]
@@ -1144,7 +1149,8 @@
     :open-popup     (let [e (:fx/event event)]
                       (when (instance? MouseEvent e)
                         (state/open-popup! (:id event) (:key event)
-                                           (- (.getScreenX ^MouseEvent e) 60) (+ (.getScreenY ^MouseEvent e) 14))))
+                                           (- (.getScreenX ^MouseEvent e) 60) (+ (.getScreenY ^MouseEvent e) 14)
+                                           (:keys event))))
     :close-popup    (state/close-popup! (:id event) (:key event))
     :popup-key      (when (= KeyCode/ESCAPE (.getCode ^KeyEvent (:fx/event event)))
                       (state/close-popup! (:id event) (:key event)))
@@ -1155,7 +1161,6 @@
     :toggle-hot     (state/toggle-hot! (:id event))
     :toggle-unified (state/toggle-unified! (:id event))
     :toggle-collapsed (state/toggle-collapsed! (:id event))
-    :toggle-compact (state/toggle-compact! (:id event))
     :toggle-theme   (state/toggle-theme!)
     :set-new-id     (state/set-new-id! (:fx/event event))
     :watch          (state/watch! (:new-id @state/*state))
@@ -1303,8 +1308,8 @@
   (let [old-ks (set (keys (:popups old-state)))
         new-ks (set (keys (:popups new-state)))]
     (doseq [[id key :as k] (set/difference new-ks old-ks)]
-      (let [{:keys [x y]} (get-in new-state [:popups k])
-            r (mk-renderer (popup-view id key x y))]
+      (let [{:keys [x y keys]} (get-in new-state [:popups k])
+            r (mk-renderer (popup-view id key keys x y))]
         (swap! popup-renderers assoc k r)
         (fx/mount-renderer state/*state r)))
     (doseq [k (set/difference old-ks new-ks)]
