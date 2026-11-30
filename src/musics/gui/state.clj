@@ -30,9 +30,9 @@
   ids), so U/S/L here operate across THAT set instead:
     unified?     (U) -- see toggle-unified!/set-param!'s fanout
     collapsed?   (S) -- see toggle-collapsed! (musics.gui.core reads it)
-    show-labels? (L) -- see toggle-labels! (musics.gui.core reads it)
+    compact?     (L) -- see toggle-compact! (musics.gui.core reads it)
   Each is a per-watched-id flag rather than global, so different
-  windows can be ganged/collapsed/labeled independently.
+  windows can be ganged/collapsed/compacted independently.
 
   playing-ids/waiting-ids/start-voice-poll! are the other half of this
   turn's work: 'access to the actually playing voices and the
@@ -355,7 +355,7 @@
                      :preview-text "" :new-id "" :last-result nil :message nil}
          ;; id -> {:params {canonical-key double} :combos {canonical-key display-name}
          ;;        :hot? bool :zoom {key {:min :max}}
-         ;;        :unified? bool :collapsed? bool :show-labels? bool}
+         ;;        :unified? bool :collapsed? bool :compact? bool}
          ;; :params/:combos kept as two separate maps rather than one,
          ;; even for a key like :volume that appears in BOTH param-specs
          ;; (a raw fader) and combo-specs (a named-dynamic picker) -- a
@@ -431,7 +431,7 @@
                                 :zoom {}
                                 :unified? false
                                 :collapsed? false
-                                :show-labels? true
+                                :compact? false
                                 :params (into {} (for [[k _] param-specs] [k (read-value id k)]))
                                 :combos (into {} (for [[k spec] combo-specs] [k (read-combo id k spec)]))})
                      (assoc :new-id ""))))
@@ -626,12 +626,11 @@
   (swap! *state update-in [:watched id :collapsed?] not)
   nil)
 
-(defn toggle-labels!
-  "Flip id's show-labels? ('L') flag -- musics.gui.core reads this to
-   hide/show the descriptive + readout labels next to id's own
-   sliders/combos, leaving just the bare controls."
+(defn toggle-compact!
+  "Flip id's compact? ('L') flag -- musics.gui.core reads this to show each of id's rows as just
+   its label and its current value, read-only, instead of the bar (a slider) or the dropdown."
   [id]
-  (swap! *state update-in [:watched id :show-labels?] not)
+  (swap! *state update-in [:watched id :compact?] not)
   nil)
 
 (defn zoom!

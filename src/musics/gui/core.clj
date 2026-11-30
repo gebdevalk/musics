@@ -208,7 +208,7 @@
    doesn't reliably redraw when :min/:max change on an already-showing
    control, in or out, so every zoom step gets a genuinely fresh
    Slider instance instead of trusting an in-place update to render."
-  [id key spec value bounds show-labels?]
+  [id key spec value bounds]
   (let [lo (get bounds :min (:min spec))
         hi (get bounds :max (:max spec))]
     (ui/button-row
@@ -220,7 +220,6 @@
                         :min lo
                         :max hi
                         :value value
-                        :show-label? show-labels?
                         :on-change {:event/type :set-param :id id :key key}
                         :on-reset {:event/type :reset-param :id id :key key}))}
         (ui/button {:text "z" :tooltip "zoom in" :on-action {:event/type :zoom :id id :key key}})
@@ -229,45 +228,50 @@
 (defn- choice-control
   "A combo-specs control: a switch (a toggle between its two names, its
    text the current one), or a dropdown, editable where a value can be typed (the meter)."
-  [id key {:keys [lookup items switch editable?] :as spec} value show-labels? & [{:keys [label-width pref-width] :as opts}]]
+  [id key {:keys [lookup items switch editable?] :as spec} value compact? & [{:keys [label-width pref-width] :as opts}]]
   (let [label (or (:label opts) (:label spec))]
-  (if switch
+  (cond
+    compact?
+    (ui/button-row
+      {:children [{:fx/type :label :text label :min-width (or label-width 90)}
+                  {:fx/type :label :text (str (if (and switch (not= value switch)) "implicit" value))}]})
+    switch
     (ui/button-row
       {:children
        (cond-> []
-         show-labels? (conj {:fx/type :label :text label :min-width 90})
+         true (conj {:fx/type :label :text label :min-width 90})
          true (conj (ui/toggle-button
                       {:text (str (if (= value switch) switch "implicit") " " (str/lower-case label))
                        :selected? (= value switch)
                        :on-action {:event/type :set-combo :id id :key key
                                    :value (if (= value switch) (first items) switch)}})))})
+    :else
     (ui/combo-box
       {:label label
        :items (or items (:items lookup))
        :value value
        :editable? editable?
-       :show-label? show-labels?
        :label-width label-width
        :pref-width (or pref-width 150)
        :on-change {:event/type :set-combo :id id :key key}}))))
 
 (defn- readonly-slider
   "A key of id as a row to read, `Label  value  ----*----`; a click opens its editor (popup-view)."
-  [id key spec value show-labels?]
+  [id key spec value compact?]
   (ui/value-row
     (assoc (select-keys spec [:min :max :fmt :scale :off])
            :label (:label spec (name key))
            :value value
-           :show-label? show-labels?
+           :compact? compact?
            :on-open {:event/type :open-popup :id id :key key})))
 
 (defn- control-row
   "One control of id: a slider to read (a click edits it in a window of its own), or a
    dropdown/switch."
-  [id k {:keys [params combos show-labels?]} & [opts]]
+  [id k {:keys [params combos compact?]} & [opts]]
   (if-let [spec (get state/param-specs k)]
-    (readonly-slider id k spec (get params k 0.0) show-labels?)
-    (choice-control id k (get state/combo-specs k) (get combos k) show-labels? opts)))
+    (readonly-slider id k spec (get params k 0.0) compact?)
+    (choice-control id k (get state/combo-specs k) (get combos k) compact? opts)))
 
 (defn- controls-line
   "Several controls on one line, [\"Name\"? key ...]: the first control's
@@ -291,7 +295,7 @@
 (defn- param-rows
   "Empty when collapsed? (the 'S' show/hide control) -- otherwise id's
    controls by importance (musics.gui.state/control-groups), a heading
-   over each group, honoring show-labels? (the 'L' control) throughout."
+   over each group, honoring compact? (the 'L' control) throughout."
   [id {:keys [collapsed?] :as entry}]
   (if collapsed?
     []
@@ -320,14 +324,15 @@
    sharing that key, L hides id's own
    labels. hot-toggle rides along in the same row since all three are
    'how does this container's own window behave' controls."
-  [id {:keys [hot? unified? show-labels?]}]
+  [id {:keys [hot? unified? compact?]}]
   (ui/button-row
     {:children
      [(hot-toggle id hot?)
       (ui/toggle-button {:text "U" :selected? (boolean unified?)
                          :on-action {:event/type :toggle-unified :id id}})
-      (ui/toggle-button {:text "L" :selected? (not show-labels?)
-                         :on-action {:event/type :toggle-labels :id id}})]}))
+      (ui/toggle-button {:text "L" :selected? (boolean compact?)
+                         :tooltip "pressed: only the label and the value, read-only"
+                         :on-action {:event/type :toggle-compact :id id}})]}))
 
 ;; ============================================================
 ;; State window -- transport + watch control. Always open.
@@ -562,7 +567,7 @@
 ;; ============================================================
 
 (def ^:private default-entry
-  {:params {} :combos {} :hot? false :unified? false :collapsed? false :show-labels? true})
+  {:params {} :combos {} :hot? false :unified? false :collapsed? false :compact? false})
 
 (defn- scrollable-param-rows
   "param-rows for id/entry, wrapped in a scroll pane that grows to fill
@@ -598,7 +603,7 @@
            :spacing 8
            :style "-fx-padding: 10;"
            :children
-           [(zoomable-slider id key spec (get-in entry [:params key] 0.0) (get-in entry [:zoom key]) true)
+           [(zoomable-slider id key spec (get-in entry [:params key] 0.0) (get-in entry [:zoom key]))
             (ui/button-row
               {:children
                [(hot-toggle id (:hot? entry))
@@ -1150,7 +1155,7 @@
     :toggle-hot     (state/toggle-hot! (:id event))
     :toggle-unified (state/toggle-unified! (:id event))
     :toggle-collapsed (state/toggle-collapsed! (:id event))
-    :toggle-labels  (state/toggle-labels! (:id event))
+    :toggle-compact (state/toggle-compact! (:id event))
     :toggle-theme   (state/toggle-theme!)
     :set-new-id     (state/set-new-id! (:fx/event event))
     :watch          (state/watch! (:new-id @state/*state))

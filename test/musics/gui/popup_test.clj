@@ -57,3 +57,28 @@
         (is (= :close-popup (get-in v [:desc :on-close-request :event/type])))
         (is (= 3 (count (:children slider-row))) "the slider, z and Z")
         (is (= ["cold" "default" "Close"] (map :text (:children buttons))))))))
+
+(deftest the-l-control-shows-a-label-and-the-value-only
+  (with-state
+    (gs/watch! "ROOT")
+    (gs/set-param! :ROOT :Tempo 180.0)
+    (let [rows-of (fn [] (#'core/param-rows :ROOT (get-in @gs/*state [:watched :ROOT])))
+          tempo   (fn [rows] (first (filter #(= {:event/type :open-popup :id :ROOT :key :Tempo} (:on-mouse-clicked %)) rows)))
+          sliders (fn [rows] (count (filter #(= :slider (:fx/type %)) (mapcat :children (filter #(= :h-box (:fx/type %)) rows)))))
+          combos  (fn [rows] (count (filter #(= :combo-box (:fx/type %)) (tree-seq coll? seq rows))))]
+      (testing "by default all of it: label, value, bar; the dropdowns as they are"
+        (is (false? (get-in @gs/*state [:watched :ROOT :compact?])))
+        (is (= 3 (count (:children (tempo (rows-of))))))
+        (is (pos? (sliders (rows-of))))
+        (is (pos? (combos (rows-of)))))
+      (testing "pressed: the label and the current value, no bar, no dropdown"
+        (gs/toggle-compact! :ROOT)
+        (is (true? (get-in @gs/*state [:watched :ROOT :compact?])))
+        (is (= ["Tempo" "180"] (map :text (:children (tempo (rows-of))))))
+        (is (zero? (sliders (rows-of))))
+        (is (zero? (combos (rows-of)))))
+      (testing "a click on a compact row still opens its editor, the L toggle is the window's own"
+        (is (some? (tempo (rows-of)))))
+      (testing "pressed again: all of it"
+        (gs/toggle-compact! :ROOT)
+        (is (= 3 (count (:children (tempo (rows-of))))))))))

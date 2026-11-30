@@ -117,9 +117,9 @@
    anywhere on the row, the bar included, reaches the row, whose on-open event map (merged with
    the click, :fx/event) opens the editor. min/max/value are doubles, fmt a `format` string,
    scale :log places the marker in equal ratios (min above 0), off a value shown as the word off,
-   show-label? false leaves just the bar."
-  [{:keys [label value min max fmt on-open show-label? scale off tooltip]
-    :or {fmt "%.2f" show-label? true}}]
+   compact? true leaves just the label and the value, no bar (the L control)."
+  [{:keys [label value min max fmt on-open compact? scale off tooltip]
+    :or {fmt "%.2f"}}]
   (let [log? (= :log scale)
         pos  (if log? #(Math/log (double %)) double)
         v    (double (clojure.core/max (double min) (clojure.core/min (double max) (double value))))]
@@ -129,18 +129,17 @@
      :style "-fx-cursor: hand;"
      :on-mouse-clicked on-open
      :children
-     (cond-> []
-       show-label? (conj {:fx/type :label :min-width 90 :text (str label)
-                          :tooltip {:fx/type :tooltip :text (or tooltip "click to edit")}}
-                         {:fx/type :label :min-width 60
-                          :text (let [shown (format fmt (double value))]
-                                  (if (and off (= shown (format fmt (double off)))) "off" shown))})
-       true (conj {:fx/type :slider
-                   :min (pos min) :max (pos max) :value (pos v)
-                   :pref-width 360 :min-width 360
-                   :mouse-transparent true
-                   :focus-traversable false
-                   :show-tick-marks false :show-tick-labels false}))}))
+     (cond-> [{:fx/type :label :min-width 90 :text (str label)
+               :tooltip {:fx/type :tooltip :text (or tooltip "click to edit")}}
+              {:fx/type :label :min-width 60
+               :text (let [shown (format fmt (double value))]
+                       (if (and off (= shown (format fmt (double off)))) "off" shown))}]
+       (not compact?) (conj {:fx/type :slider
+                             :min (pos min) :max (pos max) :value (pos v)
+                             :pref-width 360 :min-width 360
+                             :mouse-transparent true
+                             :focus-traversable false
+                             :show-tick-marks false :show-tick-labels false}))}))
 
 (defn slider-value
   "The value a slider event carries -- turned back from log position
