@@ -3,8 +3,10 @@
    that edits it (musics.gui.core's popup-view): the slider, or the dropdowns of the row. The
    state keeps which are open."
   (:require [clojure.test :refer [deftest is testing]]
+            [musics.domain.resolve :as resolve]
             [musics.gui.core :as core]
             [musics.gui.state :as gs]
+            [musics.mu.store :as store]
             [musics.test-support :refer [with-fresh-session]]))
 
 (defmacro ^:private with-state [& body]
@@ -106,7 +108,7 @@
     (gs/watch! "ROOT")
     (is (not (get-in @gs/*state [:watched :ROOT :hot?])) "nothing arms it")
     (gs/set-param! :ROOT :Tempo 150.0)
-    (is (= 150 (long (musics.domain.resolve/ctx-value :ROOT :Tempo 0))) "and what is moved is written to the real defaults")
+    (is (= 150 (long (resolve/ctx-value :ROOT :Tempo 0))) "and what is moved is written to the real defaults")
     (is (= ["U"] (map :text (:children (#'core/group-controls :ROOT (get-in @gs/*state [:watched :ROOT])))))
         "the root's buttons: U only")
     (is (= ["cold" "U"] (map :text (:children (#'core/group-controls :verse {:hot? false}))))
@@ -114,7 +116,7 @@
 
 (deftest u-gangs-a-write-onto-the-other-unified-windows
   (with-state
-    (musics.mu.store/read! "[verse: c4 d4 e4]")
+    (store/read! "[verse: c4 d4 e4]")
     (gs/watch! "ROOT")
     (gs/watch! "verse")
     (gs/toggle-hot! :verse)
@@ -127,7 +129,7 @@
       (gs/toggle-unified! :verse)
       (gs/set-param! :ROOT :Tempo 90.0)
       (is (= 90.0 (get-in @gs/*state [:watched :verse :params :Tempo])))
-      (is (= 90 (long (musics.domain.resolve/ctx-value :verse :Tempo 0)))))
+      (is (= 90 (long (resolve/ctx-value :verse :Tempo 0)))))
     (testing "a window that is not unified is left alone"
       (gs/toggle-unified! :verse)
       (gs/set-param! :ROOT :Tempo 70.0)
