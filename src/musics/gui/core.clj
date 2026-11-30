@@ -327,9 +327,10 @@
   [id {:keys [hot? unified?]}]
   (ui/button-row
     {:children
-     [(hot-toggle id hot?)
-      (ui/toggle-button {:text "U" :selected? (boolean unified?)
-                         :on-action {:event/type :toggle-unified :id id}})]}))
+     (cond-> []
+       (not= id :ROOT) (conj (hot-toggle id hot?))
+       true (conj (ui/toggle-button {:text "U" :selected? (boolean unified?)
+                                     :on-action {:event/type :toggle-unified :id id}})))}))
 
 ;; ============================================================
 ;; State window -- transport + watch control. Always open.
@@ -579,7 +580,7 @@
   "The small window that edits what a row shows: for a slider key, the slider with its z and Z
    buttons and the bounds; for dropdowns and switches (a row of several, Key's tonic and scale,
    has them all), each as a dropdown or a toggle. Beside them the window's HOT/cold arm, a button
-   to take a slider key back to its default, and Close (Esc too). What it changes is what the row
+   to take a slider key back to its default, and Close (Esc too); the root's has no HOT, it is always hot. What it changes is what the row
    it was opened from shows. It opens at screen position x y, which it keeps, and it is showing
    only while :popups has it: closing sets that false, so the window hides itself even if it is
    rendered once more after its renderer was unmounted (the state's watches run in no order, and a
@@ -613,7 +614,7 @@
                       (choice-control id k (get state/combo-specs k) (get-in entry [:combos k]))))
                   [(ui/button-row
                      {:children
-                      (cond-> [(hot-toggle id (:hot? entry))]
+                      (cond-> (if (= id :ROOT) [] [(hot-toggle id (:hot? entry))])
                         slider? (conj (ui/button {:text "default" :tooltip "back to the default"
                                                   :on-action {:event/type :reset-param :id id :key (first (filter state/param-specs ks))}}))
                         true    (conj (ui/button {:text "Close" :on-action {:event/type :close-popup :id id :key key}})))})]))}}}))))

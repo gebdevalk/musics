@@ -77,12 +77,16 @@
           (is (= [10 20] ((juxt :x :y) (:desc v))))
           (is (= :close-popup (get-in v [:desc :on-close-request :event/type])))
           (is (= 3 (count (:children slider-row))) "the slider, z and Z")
+          (is (= ["default" "Close"] (map :text (:children buttons))) "the root has no HOT: it is always hot")))
+      (testing "a part keeps its HOT"
+        (let [v (view :verse :Tempo [:Tempo])
+              [_ buttons] (kids v)]
           (is (= ["cold" "default" "Close"] (map :text (:children buttons))))))
       (testing "a dropdown: the dropdown, then HOT and Close, no default"
         (let [v (view :ROOT :Meter [:Meter])
               [combo buttons] (kids v)]
           (is (some #(= :combo-box (:fx/type %)) (nodes combo)))
-          (is (= ["cold" "Close"] (map :text (:children buttons))))))
+          (is (= ["Close"] (map :text (:children buttons))))))
       (testing "Key: both dropdowns of the row in one window"
         (let [v (view :ROOT :key-tonic [:key-tonic :key-scale])]
           (is (= 2 (count (filter #(some (fn [n] (= :combo-box (:fx/type n))) (nodes %)) (butlast (kids v)))))))))))
@@ -96,3 +100,35 @@
       (gs/close-popup! :ROOT :Tempo)
       (is (false? (:showing (:desc (render @gs/*state))))
           "rendered once more after it was closed, the window is not showing, whatever the order of the watches"))))
+
+(deftest the-root-is-always-hot-and-has-no-hot-button
+  (with-state
+    (gs/watch! "ROOT")
+    (is (not (get-in @gs/*state [:watched :ROOT :hot?])) "nothing arms it")
+    (gs/set-param! :ROOT :Tempo 150.0)
+    (is (= 150 (long (musics.domain.resolve/ctx-value :ROOT :Tempo 0))) "and what is moved is written to the real defaults")
+    (is (= ["U"] (map :text (:children (#'core/group-controls :ROOT (get-in @gs/*state [:watched :ROOT])))))
+        "the root's buttons: U only")
+    (is (= ["cold" "U"] (map :text (:children (#'core/group-controls :verse {:hot? false}))))
+        "a part's: HOT and U")))
+
+(deftest u-gangs-a-write-onto-the-other-unified-windows
+  (with-state
+    (musics.mu.store/read! "[verse: c4 d4 e4]")
+    (gs/watch! "ROOT")
+    (gs/watch! "verse")
+    (gs/toggle-hot! :verse)
+    (testing "not unified: only the window written"
+      (gs/set-param! :ROOT :Tempo 150.0)
+      (is (= 150.0 (get-in @gs/*state [:watched :ROOT :params :Tempo])))
+      (is (not= 150.0 (get-in @gs/*state [:watched :verse :params :Tempo]))))
+    (testing "unified, both: the other window's preview follows, and its part when it is hot"
+      (gs/toggle-unified! :ROOT)
+      (gs/toggle-unified! :verse)
+      (gs/set-param! :ROOT :Tempo 90.0)
+      (is (= 90.0 (get-in @gs/*state [:watched :verse :params :Tempo])))
+      (is (= 90 (long (musics.domain.resolve/ctx-value :verse :Tempo 0)))))
+    (testing "a window that is not unified is left alone"
+      (gs/toggle-unified! :verse)
+      (gs/set-param! :ROOT :Tempo 70.0)
+      (is (= 90.0 (get-in @gs/*state [:watched :verse :params :Tempo]))))))

@@ -489,8 +489,10 @@
   (set-theme! (if (= :dark (:theme @*state)) :light :dark)))
 
 (defn- hot?
+  "Is id armed: a watched part when its HOT button says so, :ROOT always (the root panel has no
+   such button: what is moved there is heard)."
   [id]
-  (boolean (get-in @*state [:watched id :hot?])))
+  (or (= id :ROOT) (boolean (get-in @*state [:watched id :hot?]))))
 
 (defn- apply-param!
   "The actual per-id write: *state preview always, real Context only
