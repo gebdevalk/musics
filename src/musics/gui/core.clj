@@ -45,6 +45,7 @@
     [musics.gui.state :as state]
     [musics.gui.theme :as theme])
   (:import (javafx.application Platform)
+           (javafx.scene.input KeyCode KeyEvent MouseEvent)
            (javafx.stage Stage FileChooser FileChooser$ExtensionFilter)))
 
 ;; ============================================================
@@ -250,11 +251,22 @@
        :pref-width (or pref-width 150)
        :on-change {:event/type :set-combo :id id :key key}}))))
 
+(defn- readonly-slider
+  "A key of id as a row to read, `Label  value  ----*----`; a click opens its editor (popup-view)."
+  [id key spec value show-labels?]
+  (ui/value-row
+    (assoc (select-keys spec [:min :max :fmt :scale :off])
+           :label (:label spec (name key))
+           :value value
+           :show-label? show-labels?
+           :on-open {:event/type :open-popup :id id :key key})))
+
 (defn- control-row
-  "One control of id: a slider, or a dropdown/switch."
-  [id k {:keys [params combos zoom show-labels?]} & [opts]]
+  "One control of id: a slider to read (a click edits it in a window of its own), or a
+   dropdown/switch."
+  [id k {:keys [params combos show-labels?]} & [opts]]
   (if-let [spec (get state/param-specs k)]
-    (zoomable-slider id k spec (get params k 0.0) (get zoom k) show-labels?)
+    (readonly-slider id k spec (get params k 0.0) show-labels?)
     (choice-control id k (get state/combo-specs k) (get combos k) show-labels? opts)))
 
 (defn- controls-line
@@ -560,6 +572,40 @@
   (assoc (ui/scroll-pane
            {:content {:fx/type :v-box :spacing 8 :children (vec (param-rows id entry))}})
          :v-box/vgrow :always))
+
+(defn- popup-view
+  "The small window that edits one key of id: the slider with its z and Z buttons and the bounds,
+   the window's HOT/cold arm, a button to take the key back to its default, and Close (Esc too).
+   What it changes is what the row it was opened from shows. It opens at screen position x y and
+   does not look at :popups again, so it is not asked to move while it is being closed."
+  [id key x y]
+  (fn [{:keys [watched theme]}]
+    (let [spec  (get state/param-specs key)
+          entry (get watched id default-entry)]
+      (show-on-top
+        {:fx/type :stage
+         :showing true
+         :title (str (if (= id :ROOT) "Root" (name id)) " — " (:label spec (name key)))
+         :width 760
+         :height 130
+         :x x :y y
+         :on-close-request {:event/type :close-popup :id id :key key}
+         :scene
+         {:fx/type :scene
+          :stylesheets [(theme/stylesheet theme)]
+          :on-key-pressed {:event/type :popup-key :id id :key key}
+          :root
+          {:fx/type :v-box
+           :spacing 8
+           :style "-fx-padding: 10;"
+           :children
+           [(zoomable-slider id key spec (get-in entry [:params key] 0.0) (get-in entry [:zoom key]) true)
+            (ui/button-row
+              {:children
+               [(hot-toggle id (:hot? entry))
+                (ui/button {:text "default" :tooltip "back to the default"
+                            :on-action {:event/type :reset-param :id id :key key}})
+                (ui/button {:text "Close" :on-action {:event/type :close-popup :id id :key key}})]})]}}}))))
 
 (defn- root-view
   [{:keys [root-open? watched theme]}]
@@ -1091,6 +1137,13 @@
   [{:keys [event/type] :as event}]
   (case type
     :reset-param    (state/reset-param! (:id event) (:key event))
+    :open-popup     (let [e (:fx/event event)]
+                      (when (instance? MouseEvent e)
+                        (state/open-popup! (:id event) (:key event)
+                                           (- (.getScreenX ^MouseEvent e) 60) (+ (.getScreenY ^MouseEvent e) 14))))
+    :close-popup    (state/close-popup! (:id event) (:key event))
+    :popup-key      (when (= KeyCode/ESCAPE (.getCode ^KeyEvent (:fx/event event)))
+                      (state/close-popup! (:id event) (:key event)))
     :set-param      (state/set-param! (:id event) (:key event) (ui/slider-value event))
     :set-combo      (state/set-combo! (:id event) (:key event) (or (:value event) (:fx/event event)))
     :zoom           (state/zoom! (:id event) (:key event))
@@ -1238,6 +1291,23 @@
         (fx/unmount-renderer state/*state r)
         (swap! context-renderers dissoc id)))))
 
+;; [id key] -> mounted renderer of that key's editor window, as context-renderers are.
+(defonce ^:private popup-renderers (atom {}))
+
+(defn- sync-popup-windows!
+  [_key _ref old-state new-state]
+  (let [old-ks (set (keys (:popups old-state)))
+        new-ks (set (keys (:popups new-state)))]
+    (doseq [[id key :as k] (set/difference new-ks old-ks)]
+      (let [{:keys [x y]} (get-in new-state [:popups k])
+            r (mk-renderer (popup-view id key x y))]
+        (swap! popup-renderers assoc k r)
+        (fx/mount-renderer state/*state r)))
+    (doseq [k (set/difference old-ks new-ks)]
+      (when-let [r (get @popup-renderers k)]
+        (fx/unmount-renderer state/*state r)
+        (swap! popup-renderers dissoc k)))))
+
 (defn launch!
   "Start the GUI: the state window (always open), watch for
    :open-root/:watch/:unwatch to open/close the root and per-container
@@ -1261,6 +1331,7 @@
    (fx/mount-renderer state/*state persistence-renderer)
    (fx/mount-renderer state/*state transform-renderer)
    (add-watch state/*state ::context-windows sync-context-windows!)
+   (add-watch state/*state ::popup-windows sync-popup-windows!)
    (sync-context-windows! ::context-windows state/*state {:watched {}} @state/*state)
    (state/start-voice-poll!)
    (state/start-browser-sync!)

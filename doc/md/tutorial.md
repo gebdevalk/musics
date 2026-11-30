@@ -434,10 +434,12 @@ anything you type can go in one.
 `gui` opens the GUI beside mu, on what mu plays, and closing it leaves
 mu running. Its main window holds the transport, a field to watch a
 stored part and the buttons that open the other windows:
-- **A watched part** gets a window of its own, its contexts as sliders
+- **A watched part** gets a window of its own, its contexts as rows
   that change what plays (`Root panel...` does the same for the
-  defaults).
-  Beside a slider, `z` narrows its range around the value (again and again, and
+  defaults). A row is read-only, `Label  value  ----*----`: a click on it opens a small
+  window with the slider, `HOT`, `default` (the key's default again) and `Close` (Esc too),
+  and the row follows what the window changes; dropdowns stay in the row.
+  Beside a slider in that window, `z` narrows its range around the value (again and again, and
   it wraps back to the whole range) and `Z` widens it: symmetrical around the
   value, so a slider at 8 goes to 0..16, then -8..24, never past a range the
   parameter has.

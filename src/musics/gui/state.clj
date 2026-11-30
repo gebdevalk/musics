@@ -238,6 +238,9 @@
          ;; (its values are cheap to keep around), this only toggles
          ;; that window's own visibility.
          :root-open? false
+         ;; {[id key] {:x :y}}: the small editor windows open on a key of a watched id, where they
+         ;; were asked for (screen coordinates). musics.gui.core mounts one window for each.
+         :popups {}
          ;; Mirrored from musics.engine/playing-ids by
          ;; start-voice-poll! -- see ns docstring.
          :playing-ids #{}
@@ -437,9 +440,25 @@
         (println "[gui] Not a watchable container:" id-str))))
   nil)
 
+(defn- drop-popups
+  "s without the editor windows of id."
+  [s id]
+  (update s :popups #(into {} (remove (fn [[[pid _] _]] (= pid id))) %)))
+
+(defn open-popup!
+  "Open the small editor of key on id, at screen position x y (a window already open for it stays
+   where it is)."
+  [id key x y]
+  (swap! *state update :popups #(if (contains? % [id key]) % (assoc % [id key] {:x x :y y})))
+  nil)
+
+(defn close-popup! [id key]
+  (swap! *state update :popups dissoc [id key])
+  nil)
+
 (defn unwatch!
   [id]
-  (swap! *state update :watched dissoc id)
+  (swap! *state #(-> % (update :watched dissoc id) (drop-popups id)))
   nil)
 
 (defn open-root!
@@ -452,7 +471,7 @@
 
 (defn close-root!
   []
-  (swap! *state assoc :root-open? false)
+  (swap! *state #(-> % (assoc :root-open? false) (drop-popups :ROOT)))
   nil)
 
 (defn set-new-id!
