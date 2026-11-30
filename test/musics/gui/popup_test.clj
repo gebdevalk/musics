@@ -69,7 +69,7 @@
 (deftest the-editor-window-has-what-the-row-shows
   (with-state
     (gs/watch! "ROOT")
-    (let [view (fn [id k ks] ((#'core/popup-view id k ks 10 20) @gs/*state))
+    (let [view (fn [id k ks] ((#'core/popup-view id k ks 10 20) (assoc @gs/*state :popups {[id k] {}})))
           kids (fn [v] (get-in v [:desc :scene :root :children]))]
       (testing "a slider: the slider with z and Z, then HOT, default, Close"
         (let [v (view :ROOT :Tempo [:Tempo])
@@ -86,3 +86,13 @@
       (testing "Key: both dropdowns of the row in one window"
         (let [v (view :ROOT :key-tonic [:key-tonic :key-scale])]
           (is (= 2 (count (filter #(some (fn [n] (= :combo-box (:fx/type n))) (nodes %)) (butlast (kids v)))))))))))
+
+(deftest the-editor-window-hides-itself-when-it-is-closed
+  (with-state
+    (gs/watch! "ROOT")
+    (let [render (#'core/popup-view :ROOT :Tempo [:Tempo] 10 20)]
+      (gs/open-popup! :ROOT :Tempo 10 20 [:Tempo])
+      (is (true? (:showing (:desc (render @gs/*state)))))
+      (gs/close-popup! :ROOT :Tempo)
+      (is (false? (:showing (:desc (render @gs/*state))))
+          "rendered once more after it was closed, the window is not showing, whatever the order of the watches"))))

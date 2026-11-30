@@ -580,16 +580,18 @@
    buttons and the bounds; for dropdowns and switches (a row of several, Key's tonic and scale,
    has them all), each as a dropdown or a toggle. Beside them the window's HOT/cold arm, a button
    to take a slider key back to its default, and Close (Esc too). What it changes is what the row
-   it was opened from shows. It opens at screen position x y and does not look at :popups again,
-   so it is not asked to move while it is being closed. ks are the keys of the row."
+   it was opened from shows. It opens at screen position x y, which it keeps, and it is showing
+   only while :popups has it: closing sets that false, so the window hides itself even if it is
+   rendered once more after its renderer was unmounted (the state's watches run in no order, and a
+   render that came after the unmount would show it again). ks are the keys of the row."
   [id key ks x y]
-  (fn [{:keys [watched theme]}]
+  (fn [{:keys [watched theme popups]}]
     (let [entry (get watched id default-entry)
           ks    (or (seq ks) [key])
           slider? (some state/param-specs ks)]
       (show-on-top
         {:fx/type :stage
-         :showing true
+         :showing (contains? popups [id key])
          :title (str (if (= id :ROOT) "Root" (name id)) " — "
                      (str/join ", " (map #(or (:label (get state/param-specs %)) (:label (get state/combo-specs %)) (name %)) ks)))
          ;; as wide and high as its controls, no more

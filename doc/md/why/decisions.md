@@ -4042,3 +4042,6 @@ Replaces the compact view of the entry above (it was one way to read the window,
 
 **2026-11-30 — The bar of a read-only row is 180 wide, the editor's slider stays 360.**
 A bar only shows where a value stands, and with half the width the root and context windows are about 340 px plus padding and the scroll bar; the slider of the editor window is what a value is set with, so it keeps its 360 for precision.
+
+**2026-11-30 — An editor window is showing only while `:popups` has it; the Close button hides it through the state, not only by unmounting its renderer.**
+Close removed the entry from `:popups`, and `sync-popup-windows!`, a watch on the state, unmounted the window's renderer, which hides the stage. But the renderer of the window is a watch on the same state too, and the watches of an atom run in no particular order: one that ran after the unmount rendered the window again, a new stage that showed itself, so the window seemed not to close. Now the description is `:showing (contains? popups [id key])`, so a render after the close hides it whatever the order. The same ordering can happen for a context window on `unwatch`; it is not changed here.
