@@ -630,7 +630,7 @@
       {:fx/type :stage
        :showing (boolean root-open?)
        :title "Musics — Root (session defaults)"
-       ;; no :width: the window is as wide as its widest row (a read-only row is 90 + 60 + a 360 bar,
+       ;; no :width: the window is as wide as its widest row (a read-only row is 90 + 60 + a 180 bar,
        ;; see ui/value-row, and the window's padding and scroll bar), and no wider
        ;; tall enough for most of the groups at once -- the scroll pane
        ;; (see scrollable-param-rows) makes the rest reachable.

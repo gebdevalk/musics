@@ -135,7 +135,7 @@
                        (if (and off (= shown (format fmt (double off)))) "off" shown))}]
        true (conj {:fx/type :slider
                    :min (pos min) :max (pos max) :value (pos v)
-                   :pref-width 360 :min-width 360
+                   :pref-width 180 :min-width 180
                    :mouse-transparent true
                    :focus-traversable false
                    :show-tick-marks false :show-tick-labels false}))}))
