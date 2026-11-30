@@ -586,8 +586,7 @@
         {:fx/type :stage
          :showing true
          :title (str (if (= id :ROOT) "Root" (name id)) " — " (:label spec (name key)))
-         :width 760
-         :height 130
+         ;; as wide and high as its controls, no more
          :x x :y y
          :on-close-request {:event/type :close-popup :id id :key key}
          :scene
@@ -621,9 +620,8 @@
       {:fx/type :stage
        :showing (boolean root-open?)
        :title "Musics — Root (session defaults)"
-       ;; a read-only row is 90 + 60 + a 360 bar (see ui/value-row) with its gaps, 522; the rest is
-       ;; the window's padding and the scroll bar
-       :width 600
+       ;; no :width: the window is as wide as its widest row (a read-only row is 90 + 60 + a 360 bar,
+       ;; see ui/value-row, and the window's padding and scroll bar), and no wider
        ;; tall enough for most of the groups at once -- the scroll pane
        ;; (see scrollable-param-rows) makes the rest reachable.
        :height 760
@@ -654,8 +652,7 @@
         {:fx/type :stage
          :showing true
          :title (str "Musics — " (name id) " (" status ")")
-         :width 600
-         ;; 4 slider-rows shorter -- see root-view's own comment on this.
+         ;; no :width, as the root window; the height 4 slider-rows shorter
          :height 760
          :on-close-request {:event/type :unwatch :id id}
          :scene
