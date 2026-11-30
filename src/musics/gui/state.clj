@@ -488,11 +488,18 @@
   []
   (set-theme! (if (= :dark (:theme @*state)) :light :dark)))
 
+(defn- popup-override
+  "The HOT of an open editor window of id that has key, true or false, or nil when no such window
+   has been set (its button follows the window of id)."
+  [id key]
+  (some (fn [[[pid _] p]] (when (and (= pid id) (some #{key} (:keys p)) (some? (:hot? p))) (:hot? p)))
+        (:popups @*state)))
+
 (defn- hot?
-  "Is id armed: a watched part when its HOT button says so, :ROOT always (the root panel has no
-   such button: what is moved there is heard)."
-  [id]
-  (or (= id :ROOT) (boolean (get-in @*state [:watched id :hot?]))))
+  "Is id armed, for key: what the HOT button of an editor window open on key says, else what that
+   of id's own window says (the root panel's too). A write is heard when it is."
+  ([id] (boolean (get-in @*state [:watched id :hot?])))
+  ([id key] (let [o (popup-override id key)] (if (some? o) o (hot? id)))))
 
 (defn- apply-param!
   "The actual per-id write: *state preview always, real Context only
@@ -501,7 +508,7 @@
    than recursing back through set-param! itself, to avoid a unified
    member's own fanout cascading into every other member repeatedly."
   [id key value]
-  (when (hot? id)
+  (when (hot? id key)
     (when-let [ctx (container-context id)]
       (write-value! ctx (= id :ROOT) (ck/canonical-key key) value)))
   (swap! *state assoc-in [:watched id :params key] value))
@@ -518,7 +525,7 @@
                    (write display-name combos)
                    (get (:name->value lookup) display-name ::none))]
       (when-not (or (nil? display-name) (= ::none value) (and write (nil? value)))
-        (when (hot? id)
+        (when (hot? id key)
           (when-let [ctx (container-context id)]
             (write-value! ctx (= id :ROOT) (ck/canonical-key (or ctx-key key)) value)))
         (swap! *state assoc-in [:watched id :combos key] display-name)))))
@@ -601,6 +608,24 @@
             (when-let [{:keys [lookup]} (get combo-specs key)]
               (when-let [value (get (:name->value lookup) display-name)]
                 (write-value! ctx (= id :ROOT) (ck/canonical-key key) value))))))))
+  nil)
+
+(defn toggle-popup-hot!
+  "Flip the HOT button of the editor window open on key of id: hot, what is moved there is written
+   at once whatever the window of id says; cold, it is kept as a preview, to be written when the
+   window or this button is armed. It starts as the window's, and the first press is the opposite.
+   Arming it writes the previewed values of the keys of the window. The window's override goes
+   when the window closes."
+  [id key]
+  (when (contains? (:popups @*state) [id key])
+    (let [now-hot? (not (hot? id key))
+          {:keys [params combos]} (get-in @*state [:watched id])]
+      (swap! *state assoc-in [:popups [id key] :hot?] now-hot?)
+      (when now-hot?
+        (doseq [k (get-in @*state [:popups [id key] :keys])]
+          (if (contains? param-specs k)
+            (apply-param! id k (get params k))
+            (apply-combo! id k (get combos k)))))))
   nil)
 
 (defn reset-param!

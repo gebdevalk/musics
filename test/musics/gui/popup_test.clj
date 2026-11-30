@@ -79,16 +79,12 @@
           (is (= [10 20] ((juxt :x :y) (:desc v))))
           (is (= :close-popup (get-in v [:desc :on-close-request :event/type])))
           (is (= 3 (count (:children slider-row))) "the slider, z and Z")
-          (is (= ["default" "Close"] (map :text (:children buttons))) "the root has no HOT: it is always hot")))
-      (testing "a part keeps its HOT"
-        (let [v (view :verse :Tempo [:Tempo])
-              [_ buttons] (kids v)]
           (is (= ["cold" "default" "Close"] (map :text (:children buttons))))))
       (testing "a dropdown: the dropdown, then HOT and Close, no default"
         (let [v (view :ROOT :Meter [:Meter])
               [combo buttons] (kids v)]
           (is (some #(= :combo-box (:fx/type %)) (nodes combo)))
-          (is (= ["Close"] (map :text (:children buttons))))))
+          (is (= ["cold" "Close"] (map :text (:children buttons))))))
       (testing "Key: both dropdowns of the row in one window"
         (let [v (view :ROOT :key-tonic [:key-tonic :key-scale])]
           (is (= 2 (count (filter #(some (fn [n] (= :combo-box (:fx/type n))) (nodes %)) (butlast (kids v)))))))))))
@@ -103,16 +99,55 @@
       (is (false? (:showing (:desc (render @gs/*state))))
           "rendered once more after it was closed, the window is not showing, whatever the order of the watches"))))
 
-(deftest the-root-is-always-hot-and-has-no-hot-button
+(defn- real [id k] (long (resolve/ctx-value id k 0)))
+
+(deftest the-root-collects-its-changes-until-it-is-armed
   (with-state
     (gs/watch! "ROOT")
-    (is (not (get-in @gs/*state [:watched :ROOT :hot?])) "nothing arms it")
-    (gs/set-param! :ROOT :Tempo 150.0)
-    (is (= 150 (long (resolve/ctx-value :ROOT :Tempo 0))) "and what is moved is written to the real defaults")
-    (is (= ["U"] (map :text (:children (#'core/group-controls :ROOT (get-in @gs/*state [:watched :ROOT])))))
-        "the root's buttons: U only")
-    (is (= ["cold" "U"] (map :text (:children (#'core/group-controls :verse {:hot? false}))))
-        "a part's: HOT and U")))
+    (let [before (real :ROOT :Tempo)]
+      (is (not (get-in @gs/*state [:watched :ROOT :hot?])) "cold at first")
+      (is (= ["cold" "U"] (map :text (:children (#'core/group-controls :ROOT (get-in @gs/*state [:watched :ROOT]))))))
+      (gs/set-param! :ROOT :Tempo 150.0)
+      (gs/set-param! :ROOT :volume 70.0)
+      (is (= 150.0 (get-in @gs/*state [:watched :ROOT :params :Tempo])) "the preview moves")
+      (is (= before (real :ROOT :Tempo)) "the defaults do not")
+      (gs/toggle-hot! :ROOT)
+      (is (= 150 (real :ROOT :Tempo)) "armed, every change is written in one go")
+      (is (= 70 (real :ROOT :volume))))))
+
+(deftest the-editor-windows-hot-overrides-the-windows-for-the-keys-it-edits
+  (with-state
+    (gs/watch! "ROOT")
+    (let [tempo (real :ROOT :Tempo) vol (real :ROOT :volume)]
+      (gs/open-popup! :ROOT :volume 0 0 [:volume])
+      (testing "the window cold, the editor's HOT pressed: that key is heard at once, the others are not"
+        (gs/toggle-popup-hot! :ROOT :volume)
+        (gs/set-param! :ROOT :volume 55.0)
+        (gs/set-param! :ROOT :Tempo 150.0)
+        (is (= 55 (real :ROOT :volume)))
+        (is (= tempo (real :ROOT :Tempo)) "the window is still cold for the rest"))
+      (testing "its button shows its own state, and the window's before it is pressed"
+        (let [btn (fn [] (first (:children (second (get-in ((#'core/popup-view :ROOT :volume [:volume] 0 0) @gs/*state)
+                                                           [:desc :scene :root :children])))))]
+          (is (= "HOT" (:text (btn))))
+          (gs/open-popup! :ROOT :Tempo 0 0 [:Tempo])
+          (is (= "cold" (:text (first (:children (second (get-in ((#'core/popup-view :ROOT :Tempo [:Tempo] 0 0) @gs/*state)
+                                                                  [:desc :scene :root :children])))))))))
+      (testing "pressed again it goes cold: moved, kept as a preview, written when it is armed again"
+        (gs/toggle-popup-hot! :ROOT :volume)
+        (gs/set-param! :ROOT :volume 65.0)
+        (is (= 55 (real :ROOT :volume)))
+        (gs/toggle-popup-hot! :ROOT :volume)
+        (is (= 65 (real :ROOT :volume)) "arming it writes what was previewed"))
+      (testing "an override on a hot window: cold keeps the key back"
+        (gs/toggle-hot! :ROOT)
+        (is (= 150 (real :ROOT :Tempo)) "the window armed: the rest is written")
+        (gs/toggle-popup-hot! :ROOT :volume)
+        (gs/toggle-popup-hot! :ROOT :volume)
+        (gs/close-popup! :ROOT :volume)
+        (gs/set-param! :ROOT :volume 40.0)
+        (is (= 40 (real :ROOT :volume)) "closed, the key follows the window again, which is hot"))
+      (is (not= vol (real :ROOT :volume))))))
 
 (deftest u-gangs-a-write-onto-the-other-unified-windows
   (with-state
