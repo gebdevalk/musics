@@ -621,7 +621,9 @@
       {:fx/type :stage
        :showing (boolean root-open?)
        :title "Musics — Root (session defaults)"
-       :width 780
+       ;; a read-only row is 90 + 60 + a 360 bar (see ui/value-row) with its gaps, 522; the rest is
+       ;; the window's padding and the scroll bar
+       :width 600
        ;; tall enough for most of the groups at once -- the scroll pane
        ;; (see scrollable-param-rows) makes the rest reachable.
        :height 760
@@ -652,7 +654,7 @@
         {:fx/type :stage
          :showing true
          :title (str "Musics — " (name id) " (" status ")")
-         :width 780
+         :width 600
          ;; 4 slider-rows shorter -- see root-view's own comment on this.
          :height 760
          :on-close-request {:event/type :unwatch :id id}
