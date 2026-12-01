@@ -46,9 +46,7 @@
     [musics.gui.state :as state]
     [musics.gui.theme :as theme])
   (:import (javafx.application Platform)
-           (javafx.scene Node)
            (javafx.scene.input KeyCode KeyEvent MouseEvent)
-           (javafx.scene.shape Circle)
            (javafx.stage Stage FileChooser FileChooser$ExtensionFilter)))
 
 ;; ============================================================
@@ -596,32 +594,17 @@
 (def ^:private editor-geometry {:width 600 :height 240 :margin 12})
 
 (defn- envelope-editor
-  "The editor of a key that changes over time: the large drawing with its dots to drag (a double click
-   on the empty pane adds a point), the shape of the line that leaves the selected point, a button
-   to take that point away, and what it is."
+  "The editor of a key that changes over time in a part's window: ui/envelope-panel with the five
+   shapes of a context's line."
   [id key pts {:keys [selected]}]
-  (let [sel (when (and selected (< selected (count pts))) selected)
-        [t v ip] (when sel (nth pts sel))
-        ev  (fn [type] {:event/type type :id id :key key})
-        fmt (or (:fmt (get state/param-specs key)) "%.2f")]
-    {:fx/type :v-box
-     :spacing 6
-     :children
-     [(ui/label {:text (str (:label (get state/param-specs key) (name key)) "   "
-                            (if sel
-                              (str "point " (inc sel) ": " (format fmt (double v)) " at " (format "%.3f" (double t)) " whole notes")
-                              "drag a point; double click to add one"))})
-      (ui/envelope-editor {:pts pts :selected sel :geometry editor-geometry
-                           :bounds (state/envelope-bounds id key)
-                           :select-event (ev :env-select) :drag-event (ev :env-drag) :add-event (ev :env-add)})
-      (ui/button-row
-        {:children
-         (-> (vec (for [[shape label] envelope/shapes]
-                    (ui/toggle-button {:text label
-                                       :selected? (boolean (and sel (or (= ip shape) (and (= shape :lin-up) (= ip :lin-down)))))
-                                       :on-action (assoc (ev :env-shape) :ip shape)})))
-             (conj (ui/button {:text "delete point" :tooltip "take the selected point away"
-                               :on-action (ev :env-remove)})))})]}))
+  (let [ev (fn [type] {:event/type type :id id :key key})]
+    (ui/envelope-panel {:pts pts :selected selected :geometry editor-geometry
+                        :bounds (state/envelope-bounds id key)
+                        :title (:label (get state/param-specs key) (name key))
+                        :fmt (:fmt (get state/param-specs key))
+                        :shapes envelope/shapes
+                        :events {:select (ev :env-select) :drag (ev :env-drag) :add (ev :env-add)
+                                 :shape (ev :env-shape) :remove (ev :env-remove)}})))
 
 (defn- popup-view
   "The small window that edits what a row shows: for a slider key, the slider with its z and Z
@@ -1202,13 +1185,6 @@
 ;; Controller
 ;; ============================================================
 
-(defn- pointer-in-parent
-  "[x y] of a mouse event in the coordinates of the parent of the node it happened to (the pane a dot is
-   in): a drag is reported to the dot it began on, wherever the pointer is."
-  [^MouseEvent e]
-  (let [p (.sceneToLocal (.getParent ^Node (.getSource e)) (.getSceneX e) (.getSceneY e))]
-    [(.getX p) (.getY p)]))
-
 (defn- handle-event
   [{:keys [event/type] :as event}]
   (case type
@@ -1220,10 +1196,10 @@
                                            (:keys event))))
     :close-popup    (state/close-popup! (:id event) (:key event))
     :env-select     (state/env-select! (:id event) (:key event) (:idx event))
-    :env-drag       (let [[x y] (pointer-in-parent (:fx/event event))]
+    :env-drag       (let [[x y] (ui/pointer-in-parent (:fx/event event))]
                       (state/env-move! (:id event) (:key event) (:idx event) (:geometry event) x y))
     :env-add        (let [^MouseEvent e (:fx/event event)]
-                      (when (and (= 2 (.getClickCount e)) (not (instance? Circle (.getTarget e))))
+                      (when (ui/add-click? e)
                         (state/env-add! (:id event) (:key event) editor-geometry (.getX e) (.getY e))))
     :env-remove     (state/env-remove! (:id event) (:key event))
     :env-shape      (state/env-shape! (:id event) (:key event) (:ip event))

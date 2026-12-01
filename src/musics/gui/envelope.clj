@@ -74,6 +74,21 @@
   "The shapes of the line that leaves a point, [ip name]: what the editor offers."
   [[:fixed "step"] [:lin-up "linear"] [:smooth "smooth"] [:ease-in "ease in"] [:ease-out "ease out"]])
 
+(def tctx-shapes
+  "The shapes a curve of the tctx can have, which the mu text can write: a step, or a ramp (< >)."
+  [[:step "step"] [:lin-up "linear"]])
+
+(defn free-range
+  "[v-min v-max] for the editor of a curve whose key has no range of its own: the values of pts with
+   half their spread to spare each way, not below 0 when none of them is."
+  [pts]
+  (let [vs   (map second pts)
+        lo   (double (apply min vs))
+        hi   (double (apply max vs))
+        span (max (- hi lo) 1.0)
+        v-min (- lo (* 0.5 span))]
+    [(if (>= lo 0) (max 0.0 v-min) v-min) (+ hi (* 0.5 span))]))
+
 (defn unlayout
   "The time and the value at pixel px py of a box laid out as `layout` lays it out: the inverse of
    it, [t v], not clamped to anything."

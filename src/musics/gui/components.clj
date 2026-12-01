@@ -192,7 +192,7 @@
                 :style "-fx-stroke: -fx-accent; -fx-stroke-width: 1.5;"})
          (into (map-indexed
                  (fn [i [x y]]
-                   {:fx/type :circle :center-x x :center-y y :radius (if (= i selected) 6 5)
+                   {:fx/type :circle :id "env-dot" :center-x x :center-y y :radius (if (= i selected) 6 5)
                     :style (str "-fx-cursor: hand; -fx-stroke: -fx-accent; -fx-fill: "
                                 (if (= i selected) "-fx-accent;" "-fx-base;"))
                     :on-mouse-pressed (assoc select-event :idx i :geometry geometry)
@@ -450,3 +450,42 @@
         x)
       (let [t (if (string? x) x (.getText ^javafx.scene.control.TextField (.getSource ^javafx.event.Event x)))]
         (if (:string? event) (pr-str t) t)))))
+
+(defn pointer-in-parent
+  "[x y] of a mouse event in the coordinates of the parent of the node it happened to (the pane a dot
+   is in): a drag is reported to the dot it began on, wherever the pointer is."
+  [e]
+  (let [p (.sceneToLocal (.getParent (.getSource e)) (.getSceneX e) (.getSceneY e))]
+    [(.getX p) (.getY p)]))
+
+(defn add-click?
+  "Is mouse event e a double click on the empty pane of an envelope editor, not on one of its dots?"
+  [e]
+  (and (= 2 (.getClickCount e)) (not= "env-dot" (.getId (.getTarget e)))))
+
+(defn envelope-panel
+  "The whole editor of a curve: a line saying what is selected, the drawing to drag (envelope-editor),
+   the shapes the line that leaves the selected point can take, and a button to take the point away.
+   title names the key, fmt formats a value, shapes is [[ip name] …]; events are the maps the
+   controls send: {:select :drag :add :shape :remove} (:shape gets :ip)."
+  [{:keys [pts selected bounds geometry title fmt shapes events]}]
+  (let [sel      (when (and selected (< selected (count pts))) selected)
+        [t v ip] (when sel (nth pts sel))
+        fmt      (or fmt "%.2f")]
+    {:fx/type :v-box
+     :spacing 6
+     :children
+     [(label {:text (str title "   "
+                         (if sel
+                           (str "point " (inc sel) ": " (format fmt (double v)) " at " (format "%.3f" (double t)) " whole notes")
+                           "drag a point; double click to add one"))})
+      (envelope-editor {:pts pts :selected sel :geometry geometry :bounds bounds
+                        :select-event (:select events) :drag-event (:drag events) :add-event (:add events)})
+      (button-row
+        {:children
+         (-> (vec (for [[shape name] shapes]
+                    (toggle-button {:text name
+                                    :selected? (boolean (and sel (or (= ip shape) (and (= shape :lin-up) (= ip :lin-down)))))
+                                    :on-action (assoc (:shape events) :ip shape)})))
+             (conj (button {:text "delete point" :tooltip "take the selected point away"
+                            :on-action (:remove events)})))})]}))

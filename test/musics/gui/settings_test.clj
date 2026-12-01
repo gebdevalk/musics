@@ -3,6 +3,7 @@
    its zoom. The window itself is the user's to look at."
   (:require [clojure.test :refer [deftest is testing]]
             [musics.domain.context :as c]
+            [musics.gui.envelope :as envelope]
             [musics.gui.settings :as s]
             [musics.mu.inputs :as inputs]
             [musics.registries :as reg]))
@@ -93,3 +94,101 @@
            (is (= 6 (count (get-in (first panels) [:children]))) "the title and a row each in the shared section")
            (is (= 4 (count (get-in (second panels) [:children]))) "and in the bass's")
            (is (some? (:vvalue (get-in v [:scene :root :children 0]))) "scrolled to the voice asked for")))))
+
+;; ---- editing a curve of the tctx ----
+
+(defn- curve! [k & pts]
+  (c/tctx! reg/tctx k (c/envelope-from (map (fn [[t v ip]] {:time t :value v :ip (or ip :step)}) pts))))
+
+(defn- pts-of [k]
+  (mapv (fn [[t [v ip]]] [t v ip]) @(:points-atom (get @(:envelopes-atom reg/tctx) k))))
+
+(defn- two [pts] (mapv (fn [[t v]] [t v]) pts))
+
+(def ^:private box {:width 600 :height 240 :margin 12})
+
+(defn- pixel [ed t v]
+  (first (:dots (envelope/layout [[t v :step]] box (:bounds ed)))))
+
+(defn- with-editor [k f]
+  (let [st (atom (s/initial-state-for-test))
+        h  (#'s/handler st)]
+    (h {:event/type ::s/edit-curve :key k})
+    (f st h (:editing @st))))
+
+(defmacro ^:private in-tctx [entries & body]
+  `(with-tctx ~entries (fn [] ~@body)))
+
+(deftest a-curve-opens-an-editor-with-a-span-and-a-range-of-its-own
+  (in-tctx []
+    (curve! :steps [0 3] [4 9])
+    (with-editor :steps
+      (fn [st h ed]
+        (is (= :steps (:key ed)))
+        (is (true? (:integral? ed)) "whole numbers, as its values are")
+        (is (= 8 (get-in ed [:bounds :t-max])) "twice the last point, four at least")
+        (is (<= (get-in ed [:bounds :v-min]) 3))
+        (is (>= (get-in ed [:bounds :v-max]) 9))
+        (is (>= (get-in ed [:bounds :v-min]) 0) "no negative range for values that are not")
+        (let [nodes (tree-seq coll? seq (s/view @st))]
+          (is (= 2 (count (filter #(= "env-dot" (:id %)) nodes))) "a dot to drag for each point, in the editor under the row")
+          (is (= 4 (count (filter #(= :circle (:fx/type %)) nodes))) "besides the two of the row's own small drawing")
+          (is (= ["step" "linear" "delete point"]
+                 (map :text (filter #(#{:toggle-button :button} (:fx/type %)) (remove #(= "Close" (:text %)) nodes))))
+              "the two shapes mu can write, and delete"))
+        (h {:event/type ::s/edit-curve :key :steps})
+        (is (nil? (:editing @st)) "the same click closes it")))))
+
+(deftest dragging-a-point-of-the-tctx-writes-it
+  (in-tctx []
+    (curve! :steps [0 3] [4 9])
+    (with-editor :steps
+      (fn [st h ed]
+        (let [[px py] (pixel ed 2 6)]
+          (h {:event/type ::s/env-select :key :steps :idx 1})
+          (h {:event/type ::s/env-drag :key :steps :idx 1 :geometry box :at [px py]})
+          (is (= [[0 3] [2 6]] (two (pts-of :steps))) "the point moved, on the grid, to a whole number")
+          (is (= 1 (get-in @st [:editing :selected]))))))))
+
+(deftest a-double-click-adds-a-point-and-delete-takes-it-away-and-the-shape-is-a-step-or-a-ramp
+  (in-tctx []
+    (curve! :steps [0 3] [4 9])
+    (with-editor :steps
+      (fn [st h ed]
+        (let [[px py] (pixel ed 2 6)]
+          (h {:event/type ::s/env-add :key :steps :geometry box :at [px py]})
+          (is (= [[0 3] [2 6] [4 9]] (two (pts-of :steps))))
+          (is (= 1 (get-in @st [:editing :selected])) "selected")
+          (h {:event/type ::s/env-shape :key :steps :ip :lin-up})
+          (is (= :lin-up (nth (second (pts-of :steps)) 2)) "a ramp to the next, which is higher")
+          (h {:event/type ::s/env-remove :key :steps})
+          (is (= 2 (count (pts-of :steps))))
+          (is (nil? (get-in @st [:editing :selected])))
+          (h {:event/type ::s/env-select :key :steps :idx 0})
+          (h {:event/type ::s/env-remove :key :steps})
+          (is (= 2 (count (pts-of :steps))) "never down to one"))))))
+
+(deftest a-write-the-ties-refuse-is-not-made-and-says-why
+  (in-tctx [[:bass/pulses 8]]
+    (inputs/set-inputs! :bass [["onsets" 3] ["pulses" 8]]
+                        {:onsets {:type :int :min 0 :max 32 :max-key :pulses}
+                         :pulses {:type :int :min 1 :max 32 :min-key :onsets}})
+    (curve! :bass/onsets [0 3] [4 5])
+    (with-editor :bass/onsets
+      (fn [st h ed]
+        (is (= 0 (get-in ed [:bounds :v-min])) "the range is the input's")
+        (is (= 32 (get-in ed [:bounds :v-max])))
+        (let [[px py] (pixel ed 4 20)]
+          (h {:event/type ::s/env-drag :key :bass/onsets :idx 1 :geometry box :at [px py]})
+          (is (= [[0 3] [4 5]] (two (pts-of :bass/onsets))) "not written: 20 is more than the pulses, 8")
+          (is (re-find #"should be at most pulses" (:message @st))))
+        (let [[px py] (pixel ed 4 7)]
+          (h {:event/type ::s/env-drag :key :bass/onsets :idx 1 :geometry box :at [px py]})
+          (is (= [4 7] (take 2 (second (pts-of :bass/onsets)))) "within the tie: written")
+          (is (nil? (:message @st))))))))
+
+(deftest the-shapes-a-tctx-curve-offers-are-the-ones-mu-text-can-write
+  (is (= [:step :lin-up] (map first envelope/tctx-shapes)))
+  (let [[lo hi] (envelope/free-range [[0 3 :step] [4 9 :step]])]
+    (is (and (>= lo 0.0) (< lo 3) (> hi 9)) "room each way, not below 0 for values that are not"))
+  (is (< (first (envelope/free-range [[0 -5 :step] [4 5 :step]])) -5) "below, for values that are"))
