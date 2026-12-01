@@ -595,7 +595,10 @@
          :showing (contains? popups [id key])
          :title (str (if (= id :ROOT) "Root" (name id)) " — "
                      (str/join ", " (map #(or (:label (get state/param-specs %)) (:label (get state/combo-specs %)) (name %)) ks)))
-         ;; as wide and high as its controls, no more
+         ;; as wide and high as its controls, no more; a utility window has a close button and no
+         ;; minimize or maximize (a window manager may still draw what it likes), and it is not resizable
+         :style :utility
+         :resizable false
          :x x :y y
          :on-close-request {:event/type :close-popup :id id :key key}
          :scene

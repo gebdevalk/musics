@@ -4054,3 +4054,6 @@ Replaces the entry above that made the root always hot: HOT was how changes were
 
 **2026-11-30 — The editor windows have no HOT/cold button; they follow the window they belong to.**
 Replaces the override of the entry above (`toggle-popup-hot!` and the per-window `:hot?` in `:popups` are gone, `hot?` is the window's flag again). A second arm on every small window made the state of a key depend on two buttons, and the one that mattered was the window's, where the user collects and applies changes. What is moved in an editor window is written when its window is hot and kept as a preview while it is cold, as before the editor windows existed; arming the window writes it with the rest.
+
+**2026-12-01 — The editor windows are utility stages that cannot be resized: no hide and no resize buttons.**
+A small window that holds one row's controls has nothing to hide or enlarge; it is closed with `Close`, Esc or its close button. `:style :utility` (JavaFX's utility decoration: a close button only) and `:resizable false` on its stage. The style is fixed when the stage is created, which is when the window opens; how a window manager draws a utility window is its own business (some still draw a minimize button), the code asks for the least.

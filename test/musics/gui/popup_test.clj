@@ -77,6 +77,7 @@
         (let [v (view :ROOT :Tempo [:Tempo])
               [slider-row buttons] (kids v)]
           (is (= [10 20] ((juxt :x :y) (:desc v))))
+          (is (= [:utility false] ((juxt :style :resizable) (:desc v))) "a close button only, and no resizing")
           (is (= :close-popup (get-in v [:desc :on-close-request :event/type])))
           (is (= 3 (count (:children slider-row))) "the slider, z and Z")
           (is (= ["default" "Close"] (map :text (:children buttons))) "no HOT: the window's decides")))
