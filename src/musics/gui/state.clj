@@ -70,6 +70,7 @@
     [musics.common.context-keys :as ck]
     [musics.common.music-elements :as el]
     [musics.gui.data :as data]
+    [musics.gui.envelope :as envelope]
     [musics.input.midi-record :as rec]
     [musics.input.midi :as midi-in]
     [musics.mu.store :as store]
@@ -373,6 +374,16 @@
   (let [v (resolve/ctx-value id key 0)]
     (if (number? v) (double v) v)))
 
+(defn- read-envelope
+  "The points of id's own envelope of key, [[time value ip] …], when it has two or more points of
+   numbers (a value that changes over time), else nil. The root's values are bare, never a curve."
+  [id key]
+  (when-let [ctx (container-context id)]
+    (let [e (get @(:envelopes-atom ctx) (name (ck/canonical-key key)))]
+      (when (instance? musics.domain.context.Envelope e)
+        (let [pts (envelope/points e)]
+          (when (and (> (count pts) 1) (envelope/numeric? pts)) pts))))))
+
 (defn- read-combo
   "The display name for id's current value of key, per lookup's own
    :value->name -- falls back to lookup's first item if the raw value
@@ -430,6 +441,8 @@
                                 :zoom {}
                                 :unified? false
                                 :collapsed? false
+                                ;; key -> [[time value ip] …] of the keys that change over time, to draw
+                                :envelopes (into {} (keep (fn [[k _]] (when-let [p (read-envelope id k)] [k p])) param-specs))
                                 :params (into {} (for [[k _] param-specs] [k (read-value id k)]))
                                 :combos (into {} (for [[k spec] combo-specs] [k (read-combo id k spec)]))})
                      (assoc :new-id ""))))

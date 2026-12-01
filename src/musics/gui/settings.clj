@@ -20,6 +20,7 @@
    leaf, and one made elsewhere (8 :steps T!) moves the control."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
+            [musics.gui.envelope :as envelope]
             [musics.domain.context :as c]
             [musics.gui.components :as ui]
             [musics.gui.state :as state]
@@ -154,10 +155,12 @@
       :function
       (ui/label {:text (str shown "   (a function of time: read, not edited)")})
       :curve
-      (ui/label {:text (str shown " = "
-                            (str/join " " (map-indexed (fn [i [t [y ip]]] (str y (when-not (and (zero? i) (zero? t)) (str "@" t)) ({:lin-up "<" :lin-down ">"} ip)))
-                                                       @(:points-atom entry)))
-                            "   (changes over time: read, not edited)")})
+      (let [pts (envelope/points entry)]
+        (ui/button-row
+          {:children (cond-> [(ui/label {:text (str shown " = "
+                                                    (str/join " " (map-indexed (fn [i [t y ip]] (str y (when-not (and (zero? i) (zero? t)) (str "@" t)) ({:lin-up "<" :lin-down ">"} ip)))
+                                                                               pts)))})]
+                       (envelope/numeric? pts) (conj (ui/envelope-view {:pts pts})))}))
       (ui/param-control {:setting key} key entry (cond-> {:type :edn} (and spec (:type spec)) (assoc :type (:type spec) :choices (:choices spec)))))))
 
 (defn- row [st {:keys [key scope input?] :as r}]

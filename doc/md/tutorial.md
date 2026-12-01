@@ -439,7 +439,10 @@ stored part and the buttons that open the other windows:
   defaults). Every row is read-only: a number is `Label  value  ----*----`, a dropdown or a switch
   its label and its current name (`Meter  4/4`, `Key  C  major`, `Instrument  piano  Kit  standard`).
   A click on a row opens a small window with the slider, or the dropdowns of the row, `default` (for a slider, the key's default again) and `Close` (Esc too), and the row follows what
-  the window changes. The window is as wide as its widest row.
+  the window changes. The window is as wide as its widest row. A key of a watched part that changes
+  over time (`!vol:50< c4 !vol:90 d4`) is a drawing in the row in place of the bar, a line from point
+  to point with a dot on each (steps flat then a jump, ramps straight or curved), as wide as the bar;
+  the Settings window draws a tctx curve (`3< 9@4`) the same way. The drawings are read-only for now.
   `HOT`/`cold` is the window's (the root panel's too): cold, a change moves the preview only,
   and arming it writes all of them in one go. The small windows have no button of their own: what
   is moved in one is written when the window it belongs to is hot.

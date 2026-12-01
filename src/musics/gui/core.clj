@@ -256,6 +256,20 @@
            :value value
            :on-open {:event/type :open-popup :id id :key key :keys [key]})))
 
+(defn- readonly-envelope
+  "A key of id that changes over time as a row to read: `Label  first→last  <drawing>`, the line from
+   point to point as the bar's width. A click opens the editor of the key, as the bar's does."
+  [id key spec pts]
+  (let [fmt   #(format (or (:fmt spec) "%.2f") (double %))]
+    {:fx/type :h-box
+     :spacing 6
+     :alignment :center-left
+     :style "-fx-cursor: hand;"
+     :on-mouse-clicked {:event/type :open-popup :id id :key key :keys [key]}
+     :children [{:fx/type :label :min-width 90 :text (str (:label spec (name key)))}
+                {:fx/type :label :min-width 60 :text (str (fmt (second (first pts))) "→" (fmt (second (peek pts))))}
+                (ui/envelope-view {:pts pts :v-lo (:min spec) :v-hi (:max spec)})]}))
+
 (defn- choice-text
   "The current name of a dropdown or switch key, as a row shows it."
   [k combos]
@@ -269,13 +283,15 @@
    current names, `Meter  4/4`, `Key  C  major`, `Instrument  piano   Kit  standard`, the first
    label 90 wide as a slider's is (Name, when given, in place of its own). A click on the row opens
    the window that edits them (popup-view)."
-  [id items {:keys [params combos]}]
+  [id items {:keys [params combos envelopes]}]
   (let [items   (if (vector? items) items [items])
         [name ks] (if (string? (first items)) [(first items) (rest items)] [nil items])
         ks      (vec ks)
         spec    (get state/param-specs (first ks))]
     (if (and spec (= 1 (count ks)))
-      (readonly-slider id (first ks) spec (get params (first ks) 0.0))
+      (if-let [pts (get envelopes (first ks))]
+        (readonly-envelope id (first ks) spec pts)
+        (readonly-slider id (first ks) spec (get params (first ks) 0.0)))
       {:fx/type :h-box
        :spacing 6
        :alignment :center-left

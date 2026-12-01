@@ -18,6 +18,7 @@
   transport bar / context-editor panels."
   (:require [cljfx.lifecycle :as lifecycle]
             [cljfx.component :as component]
+            [musics.gui.envelope :as env]
             [musics.mu.inputs :as inputs]))
 
 (def recreate-on-key-changed
@@ -139,6 +140,23 @@
                    :mouse-transparent true
                    :focus-traversable false
                    :show-tick-marks false :show-tick-labels false}))}))
+
+(defn envelope-view
+  "A read-only drawing of an envelope, a line from point to point with a dot on each (musics.gui.
+   envelope): pts [[time value ip] …], width and height in pixels, v-lo and v-hi the range of the key
+   when it has one. The colour is the theme's accent."
+  [{:keys [pts width height v-lo v-hi] :or {width 180 height 34}}]
+  (let [{:keys [line dots]} (env/layout pts {:width width :height height} (env/bounds pts v-lo v-hi))]
+    {:fx/type :pane
+     :pref-width width :min-width width :max-width width
+     :pref-height height :min-height height :max-height height
+     :style "-fx-border-color: -fx-box-border; -fx-border-width: 1;"
+     :mouse-transparent true
+     :children (into [{:fx/type :polyline :points line :fill :transparent
+                       :style "-fx-stroke: -fx-accent; -fx-stroke-width: 1.5;"}]
+                     (for [[x y] dots]
+                       {:fx/type :circle :center-x x :center-y y :radius 2.5
+                        :style "-fx-fill: -fx-accent; -fx-stroke: -fx-accent;"}))}))
 
 (defn slider-value
   "The value a slider event carries -- turned back from log position
