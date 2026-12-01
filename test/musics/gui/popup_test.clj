@@ -4,7 +4,7 @@
    state keeps which are open."
   (:require [clojure.test :refer [deftest is testing]]
             [musics.domain.resolve :as resolve]
-            [musics.gui.core :as core]
+            [musics.gui.views :as views]
             [musics.gui.state :as gs]
             [musics.mu.store :as store]
             [musics.test-support :refer [with-fresh-session]]))
@@ -14,7 +14,7 @@
      (let [saved# @gs/*state]
        (try ~@body (finally (reset! gs/*state saved#))))))
 
-(defn- rows [id] (#'core/param-rows id (get-in @gs/*state [:watched id])))
+(defn- rows [id] (views/param-rows id (get-in @gs/*state [:watched id])))
 (defn- h-boxes [rows] (filter #(= :h-box (:fx/type %)) rows))
 (defn- nodes [x] (tree-seq coll? seq x))
 (defn- opens [rows k] (first (filter #(= k (get-in % [:on-mouse-clicked :key])) (h-boxes rows))))
@@ -71,14 +71,14 @@
 (deftest the-editor-window-has-what-the-row-shows
   (with-state
     (gs/watch! "ROOT")
-    (let [view (fn [id k ks] ((#'core/popup-view id k ks 10 20) (assoc @gs/*state :popups {[id k] {}})))
-          kids (fn [v] (get-in v [:desc :scene :root :children]))]
+    (let [view (fn [id k ks] ((views/popup-stage id k ks 10 20) (assoc @gs/*state :popups {[id k] {}})))
+          kids (fn [v] (get-in v [:scene :root :children]))]
       (testing "a slider: the slider with z and Z, then HOT, default, Close"
         (let [v (view :ROOT :Tempo [:Tempo])
               [slider-row buttons] (kids v)]
-          (is (= [10 20] ((juxt :x :y) (:desc v))))
-          (is (= [:utility false] ((juxt :style :resizable) (:desc v))) "a close button only, and no resizing")
-          (is (= :close-popup (get-in v [:desc :on-close-request :event/type])))
+          (is (= [10 20] ((juxt :x :y) v)))
+          (is (= [:utility false] ((juxt :style :resizable) v)) "a close button only, and no resizing")
+          (is (= :close-popup (get-in v [:on-close-request :event/type])))
           (is (= 2 (count (:children slider-row))) "the slider and its one Z")
           (is (= ["default" "Close"] (map :text (:children buttons))) "no HOT: the window's decides")))
       (testing "a dropdown: the dropdown, then HOT and Close, no default"
@@ -93,11 +93,11 @@
 (deftest the-editor-window-hides-itself-when-it-is-closed
   (with-state
     (gs/watch! "ROOT")
-    (let [render (#'core/popup-view :ROOT :Tempo [:Tempo] 10 20)]
+    (let [render (views/popup-stage :ROOT :Tempo [:Tempo] 10 20)]
       (gs/open-popup! :ROOT :Tempo 10 20 [:Tempo])
-      (is (true? (:showing (:desc (render @gs/*state)))))
+      (is (true? (:showing (render @gs/*state))))
       (gs/close-popup! :ROOT :Tempo)
-      (is (false? (:showing (:desc (render @gs/*state))))
+      (is (false? (:showing (render @gs/*state)))
           "rendered once more after it was closed, the window is not showing, whatever the order of the watches"))))
 
 (defn- real [id k] (long (resolve/ctx-value id k 0)))
@@ -107,7 +107,7 @@
     (gs/watch! "ROOT")
     (let [before (real :ROOT :Tempo)]
       (is (not (get-in @gs/*state [:watched :ROOT :hot?])) "cold at first")
-      (is (= ["cold" "U"] (map :text (:children (#'core/group-controls :ROOT (get-in @gs/*state [:watched :ROOT]))))))
+      (is (= ["cold" "U"] (map :text (:children (views/group-controls :ROOT (get-in @gs/*state [:watched :ROOT]))))))
       (gs/set-param! :ROOT :Tempo 150.0)
       (gs/set-param! :ROOT :volume 70.0)
       (is (= 150.0 (get-in @gs/*state [:watched :ROOT :params :Tempo])) "the preview moves")
