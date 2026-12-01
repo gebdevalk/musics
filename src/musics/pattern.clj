@@ -1,0 +1,238 @@
+(ns musics.pattern
+  "Drum patterns as data: a grid of cells, one row of cells for each drum, so a pattern can be made,
+   changed, stored and played without a window.
+
+   A **pattern** has a meter, a number of measures and **tracks**. Its cells are sixteenth notes: 4 to
+   a beat, `16 * num/den` to a measure (16 in 4/4, 12 in 3/4 and in 6/8, 14 in 7/8), so a pattern of
+   4 measures of 4/4 is 64 cells wide. A **track** is one drum, its MIDI key (35..81, a name from
+   musics.common.music-data/drums or its key), and its **values**: a string with one character for
+   each cell of the pattern,
+
+       .  off        x  a hit        >  an accent        ^  marcato        -  a ghost note
+
+   `>` `^` `-` are the volume offsets of the articulations of the same name (+5, +10, -20) on top of
+   the track's level; the string is the grid as it is written, `\"x...x...x...x...\"` is four on the
+   floor. A track is `{:kind :drum :program 36 :values \"…\"}`; only drums so far.
+
+   Everything here is a value: a function returns the pattern changed, never changes it, and `=`
+   compares patterns by what they hold. The rows of a grid are shown from the top by family and
+   pitch (`ordered`), and a track's hits can be had as a number, one bit for each cell, the first
+   cell the highest bit, so a measure of 4/4 is 4 hex digits, one for each beat (`hits-plane`, `hex`)."
+  (:require [musics.common.music-data :as data]
+            [musics.common.music-elements :as el]))
+
+;; ---------------------------------------------------------------------------
+;; the cells
+;; ---------------------------------------------------------------------------
+
+(def cell-order
+  "The characters a cell can be, in the order a click goes through them: off, hit, accent, marcato,
+   ghost, and off again."
+  [\. \x \> \^ \-])
+
+(def cell-names
+  {\. :off \x :hit \> :accent \^ :marcato \- :ghost})
+
+(defn cell? [c] (contains? cell-names c))
+
+(defn next-cell
+  "The cell after c in cell-order, round."
+  [c]
+  (let [i (.indexOf ^java.util.List cell-order c)]
+    (when (neg? i) (throw (ex-info (str (pr-str c) " is no cell: . x > ^ or -") {:cell c})))
+    (nth cell-order (mod (inc i) (count cell-order)))))
+
+(def cells-per-whole-note 16)
+
+;; ---------------------------------------------------------------------------
+;; the meter and the width
+;; ---------------------------------------------------------------------------
+
+(defn meter-of
+  "A Meter from a Meter, a string (\"4/4\", \"7/8\", the factors \"223\"), or a {:num :den} map."
+  [m]
+  (cond
+    (instance? musics.common.music_elements.Meter m) m
+    (string? m) (el/parse-meter-str m)
+    (and (map? m) (:num m) (:den m)) (el/->Meter (:num m) (:den m) (:subdivisions m))
+    :else (throw (ex-info (str "no meter: " (pr-str m)) {:meter m}))))
+
+(defn cells-per-measure
+  "How many sixteenths a measure of meter has, 16 * num/den. A meter that does not fall on a sixteenth
+   (3/32) is an error."
+  [meter]
+  (let [{:keys [num den]} (meter-of meter)
+        n (* cells-per-whole-note (/ num den))]
+    (when-not (integer? n)
+      (throw (ex-info (str num "/" den " does not divide into sixteenths") {:meter [num den]})))
+    (long n)))
+
+;; ---------------------------------------------------------------------------
+;; the drums
+;; ---------------------------------------------------------------------------
+
+(def family-order
+  "The families of the drums, from the top of a grid down: the high sounds first."
+  ["Cymbals" "Hi-Hats" "Percussion" "Toms" "Snares" "Kicks"])
+
+(defn drum-key
+  "The MIDI key of a drum given as a key (36), a name or short name (\"kick\", \"bd1\", \"Bass Drum 1\"),
+   a keyword (:kick) or the start of a name that can only mean one; an error for a name that is none."
+  [d]
+  (let [k (cond (integer? d) d
+                (or (string? d) (keyword? d)) (data/resolve-drum (name d))
+                :else nil)]
+    (when-not (contains? data/drums k)
+      (throw (ex-info (str (pr-str d) " is no drum: a key 35..81 or a name such as kick, snare, hhc") {:drum d})))
+    k))
+
+(defn drum-name [k] (get-in data/drums [k :name]))
+(defn drum-abbr [k] (get-in data/drums [k :abbr]))
+
+(defn- row-rank
+  "The place of drum key k in a grid: the family from the top, then the higher key first."
+  [k]
+  [(.indexOf ^java.util.List family-order (get-in data/drums [k :group])) (- k)])
+
+;; ---------------------------------------------------------------------------
+;; tracks
+;; ---------------------------------------------------------------------------
+
+(defn track
+  "A track of drum d (see drum-key) with length cells, all off."
+  [d length]
+  {:kind :drum :program (drum-key d) :values (apply str (repeat length \.))})
+
+(defn length
+  "How many cells a track has."
+  [t]
+  (count (:values t)))
+
+(defn cell
+  "The cell of track t at index i, a character."
+  [t i]
+  (when-not (< -1 i (length t))
+    (throw (ex-info (str "cell " i " is outside the track, 0.." (dec (length t))) {:index i})))
+  (nth (:values t) i))
+
+(defn set-cell
+  "t with cell i set to c (. x > ^ or -)."
+  [t i c]
+  (when-not (cell? c)
+    (throw (ex-info (str (pr-str c) " is no cell: . x > ^ or -") {:cell c})))
+  (cell t i)
+  (let [^String v (:values t)]
+    (assoc t :values (str (subs v 0 i) c (subs v (inc i))))))
+
+(defn cycle-cell
+  "t with cell i the next of its states: off, hit, accent, marcato, ghost, off."
+  [t i]
+  (set-cell t i (next-cell (cell t i))))
+
+(defn used?
+  "Does track t have a cell that sounds?"
+  [t]
+  (boolean (some #(not= \. %) (:values t))))
+
+;; ---------------------------------------------------------------------------
+;; patterns
+;; ---------------------------------------------------------------------------
+
+(defn pattern
+  "An empty pattern of meter (a Meter, \"4/4\" or {:num :den}) and measures (4 for a pattern of four
+   measures), no tracks. :length is its width in cells."
+  ([meter] (pattern meter 4))
+  ([meter measures]
+   (when-not (pos-int? measures)
+     (throw (ex-info (str "a pattern has a whole number of measures, 1 or more, not " (pr-str measures)) {:measures measures})))
+   (let [m (meter-of meter)]
+     {:meter m :measures measures :length (* measures (cells-per-measure m)) :tracks {}})))
+
+(defn add-track
+  "p with a track of drum d, all off; as it is when p has one of that drum already."
+  [p d]
+  (let [k (drum-key d)]
+    (if (contains? (:tracks p) k)
+      p
+      (assoc-in p [:tracks k] (track k (:length p))))))
+
+(defn remove-track
+  "p without the track of drum d."
+  [p d]
+  (update p :tracks dissoc (drum-key d)))
+
+(defn track-of
+  "The track of drum d in p, or nil."
+  [p d]
+  (get-in p [:tracks (drum-key d)]))
+
+(defn ordered
+  "The tracks of p as a grid shows them, from the top: by family (cymbals, hi-hats, percussion, toms,
+   snares, kicks), the higher key first within a family."
+  [p]
+  (vec (sort-by (comp row-rank :program) (vals (:tracks p)))))
+
+(defn pattern-cell
+  "The cell of drum d at index i of p; an error when p has no such track."
+  [p d i]
+  (if-let [t (track-of p d)]
+    (cell t i)
+    (throw (ex-info (str "no track for " (pr-str d)) {:drum d}))))
+
+(defn set-pattern-cell
+  "p with cell i of drum d's track set to c; the track is added when p has none."
+  [p d i c]
+  (let [p (add-track p d)
+        k (drum-key d)]
+    (update-in p [:tracks k] set-cell i c)))
+
+(defn cycle-pattern-cell
+  "p with cell i of drum d's track the next state, the track added when p has none."
+  [p d i]
+  (let [p (add-track p d)
+        k (drum-key d)]
+    (update-in p [:tracks k] cycle-cell i)))
+
+(defn measure-cells
+  "The cells of track t in measure m (from 0) of p, a string."
+  [p t m]
+  (let [n (cells-per-measure (:meter p))]
+    (subs (:values t) (* m n) (* (inc m) n))))
+
+(defn valid?
+  "Does every track of p have exactly the cells its measures need?"
+  [p]
+  (every? #(and (= (:length p) (length %)) (every? cell? (:values %))) (vals (:tracks p))))
+
+;; ---------------------------------------------------------------------------
+;; bits: a view of a track as numbers
+;; ---------------------------------------------------------------------------
+
+(defn plane
+  "The cells of track t that are one of chars (a set of characters), as a BigInteger of one bit for
+   each cell, the first cell the highest bit, so what is written reads as the number."
+  ^java.math.BigInteger [t chars]
+  (let [v (:values t) n (count v)]
+    (reduce (fn [^java.math.BigInteger acc i]
+              (if (contains? chars (nth v i)) (.setBit acc (- n 1 i)) acc))
+            java.math.BigInteger/ZERO
+            (range n))))
+
+(defn hits-plane "Every cell that sounds, of any kind." [t] (plane t #{\x \> \^ \-}))
+(defn accents-plane [t] (plane t #{\>}))
+(defn marcatos-plane [t] (plane t #{\^}))
+(defn ghosts-plane [t] (plane t #{\-}))
+
+(defn hex
+  "The number of a plane of n cells as hex digits, one for each four cells (padded with zeros to the
+   width): 16 cells are 4 digits, 64 are 16."
+  [^java.math.BigInteger b n]
+  (let [digits (long (Math/ceil (/ n 4.0)))
+        s      (.toUpperCase (.toString b 16))]
+    (str (apply str (repeat (max 0 (- digits (count s))) \0)) s)))
+
+(defn plane->cells
+  "The cells of a plane of n bits as a string of c and \\. (the first cell the highest bit), the other way
+   of plane: (plane->cells (BigInteger. \"8888\" 16) 16 \\x) is \"x...x...x...x...\"."
+  [^java.math.BigInteger b n c]
+  (apply str (for [i (range n)] (if (.testBit b (- n 1 i)) c \.))))
