@@ -17,7 +17,7 @@
   cold, set-param!/set-combo! still update *state's preview (so the
   slider/dropdown itself is responsive) but never touch the real
   Context, letting you rehearse values before committing them live.
-  zoom! is the other ported feature, a per-slider display-range-only
+  zoom-cycle! is the other ported feature, a per-slider display-range-only
   concern with no Context interaction at all -- see its own docstring.
 
   Three more features ported from the same original JavaFX GUI, U/S/L,
@@ -625,46 +625,27 @@
   (swap! *state update-in [:watched id :collapsed?] not)
   nil)
 
-(defn zoom!
-  "Narrow key's visible slider range on id, centered on its current
-   value (zoom-cycle!'s clicks): each call halves the smaller of (distance to current
-   max) / (distance to current min) around the current value, up to
-   four steps -- a range that would go under key's own :zoom-floor
-   stays as it is, it does not wrap. Each step is remembered, and
-   zoom-cycle! takes them all back. Purely a display-range concern -- never
-   touches the real Context, only [:watched id :zoom key], which
-   param-rows reads instead of the static spec bounds when it's
-   present."
-  [id key]
-  (let [{:keys [min max zoom-floor] :or {zoom-floor 1.0}} (get param-specs key)
-        cur   (get-in @*state [:watched id :zoom key])
-        {cmin :min cmax :max} (or cur {:min min :max max})
-        value (get-in @*state [:watched id :params key] min)
-        delta (/ (clojure.core/min (- cmax value) (- value cmin)) 2.0)
-        new-min (- value delta)
-        new-max (+ value delta)]
-    (when (>= (- new-max new-min) zoom-floor)
-      (swap! *state
-             #(-> %
-                  (update-in [:watched id :zoom-steps key] (fnil conj []) cur)
-                  (assoc-in [:watched id :zoom key] {:min new-min :max new-max})))))
-  nil)
-
 (defn zoom-cycle!
-  "The one zoom button ('Z') of an editor window: three clicks narrow key's visible range on id, each
-   as zoom! does, and the fourth takes it back to the whole range, where the next click starts again.
-   A range already as narrow as it can go (zoom!'s floor) is taken back at once rather than
-   left as it is, so a click always does something. Display range only."
+  "The one zoom button ('Z') of an editor window, a cycle of four views of key's slider on id: the
+   whole range, then a half, a quarter and an eighth of it, each around the value the slider has
+   now, and the whole range again; each click is the next. A window of the range that would run past
+   its end is slid back inside, so a value at an end (or outside the range) zooms as well as one in
+   the middle, and every click changes the view. Display range only, never the real Context: it is
+   [:watched id :zoom key] that the window reads instead of the spec's bounds when it is there."
   [id key]
-  (let [steps (count (get-in @*state [:watched id :zoom-steps key]))
-        before (get-in @*state [:watched id :zoom key])]
-    (if (< steps 3)
-      (do (zoom! id key)
-          (when (= before (get-in @*state [:watched id :zoom key]))
-            (swap! *state #(-> % (update-in [:watched id :zoom] dissoc key)
-                               (update-in [:watched id :zoom-steps] dissoc key)))))
-      (swap! *state #(-> % (update-in [:watched id :zoom] dissoc key)
-                         (update-in [:watched id :zoom-steps] dissoc key)))))
+  (let [{:keys [min max]} (get param-specs key)]
+    (swap! *state
+           (fn [s]
+             (let [level (mod (inc (get-in s [:watched id :zoom-level key] 0)) 4)]
+               (if (zero? level)
+                 (-> s (update-in [:watched id :zoom] dissoc key)
+                       (update-in [:watched id :zoom-level] dissoc key))
+                 (let [value (get-in s [:watched id :params key] min)
+                       width (/ (- max min) (Math/pow 2 level))
+                       v     (clojure.core/max min (clojure.core/min max value))
+                       lo    (clojure.core/max min (clojure.core/min (- v (/ width 2)) (- max width)))]
+                   (-> s (assoc-in [:watched id :zoom key] {:min lo :max (+ lo width)})
+                         (assoc-in [:watched id :zoom-level key] level))))))))
   nil)
 
 ;; ============================================================

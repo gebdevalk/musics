@@ -443,9 +443,9 @@ stored part and the buttons that open the other windows:
   `HOT`/`cold` is the window's (the root panel's too): cold, a change moves the preview only,
   and arming it writes all of them in one go. The small windows have no button of their own: what
   is moved in one is written when the window it belongs to is hot.
-  Beside a slider in that window, `Z` narrows its range around the value: three clicks go in,
-  each halving the range around the value, and the fourth is back at the whole range, where the
-  next click starts again; a range is never wider than the parameter has.
+  Beside a slider in that window, `Z` cycles the view of the slider: a half of its range around the value,
+  a quarter, an eighth, then the whole range again, and so on round; a view slides to stay inside
+  the parameter's range, so a value at an end zooms too.
 - **Editor...**: text read as mu reads a file.
 - **Browser...**: the stored parts and their structure.
 - **Play Builder...**: what to play, and how, built by hand.

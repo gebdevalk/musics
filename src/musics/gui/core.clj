@@ -199,8 +199,8 @@
 ;; ============================================================
 
 (defn- zoomable-slider
-  "A param slider paired with one 'Z' button: three clicks zoom in, the fourth is the whole range
-   again -- see musics.gui.state/zoom-cycle!. bounds is id's own [:zoom key] entry, or nil to
+  "A param slider paired with one 'Z' button, a cycle: a half, a quarter, an eighth of the range, then
+   the whole range again -- see musics.gui.state/zoom-cycle!. bounds is id's own [:zoom key] entry, or nil to
    use spec's full :min/:max (the un-zoomed default).
    The slider itself is wrapped in ui/recreate-on-key-changed, keyed by
    [lo hi] -- see that component's own docstring: JavaFX's Slider skin
@@ -221,7 +221,7 @@
                         :value value
                         :on-change {:event/type :set-param :id id :key key}
                         :on-reset {:event/type :reset-param :id id :key key}))}
-        (ui/button {:text "Z" :tooltip "zoom in, three clicks, then back to the whole range"
+        (ui/button {:text "Z" :tooltip "zoom: a half, a quarter, an eighth, the whole range, and again"
                     :on-action {:event/type :zoom-cycle :id id :key key}})]})))
 
 (defn- choice-control
