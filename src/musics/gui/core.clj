@@ -309,15 +309,13 @@
            row))))
 
 (defn- hot-toggle
-  "The HOT/cold button: of a window (event :toggle-hot) or of an editor window (event
-   :toggle-popup-hot, which overrides the window's for the keys it edits)."
-  [id hot? & [event]]
+  [id hot?]
   (ui/toggle-button
     {:text (if hot? "HOT" "cold")
      :selected? (boolean hot?)
      :style (str "-fx-font-weight: bold; -fx-background-color: "
                  (if hot? "red;" "green;"))
-     :on-action (or event {:event/type :toggle-hot :id id})}))
+     :on-action {:event/type :toggle-hot :id id}}))
 
 (defn- group-controls
   "The HOT/U row for a container window, ported from the original
@@ -580,9 +578,9 @@
 (defn- popup-view
   "The small window that edits what a row shows: for a slider key, the slider with its z and Z
    buttons and the bounds; for dropdowns and switches (a row of several, Key's tonic and scale,
-   has them all), each as a dropdown or a toggle. Beside them the window's HOT/cold arm, a button
-   to take a slider key back to its default, and Close (Esc too). Its HOT overrides the window's for the
-   keys it edits: pressed, what is moved here is heard at once whatever the window says. What it changes is what the row
+   has them all), each as a dropdown or a toggle. Beside them a button to take a slider key back to
+   its default, and Close (Esc too). It has no HOT of its own: what is moved here is written when
+   the window it belongs to is hot, else it is kept as a preview. What it changes is what the row
    it was opened from shows. It opens at screen position x y, which it keeps, and it is showing
    only while :popups has it: closing sets that false, so the window hides itself even if it is
    rendered once more after its renderer was unmounted (the state's watches run in no order, and a
@@ -591,9 +589,7 @@
   (fn [{:keys [watched theme popups]}]
     (let [entry (get watched id default-entry)
           ks    (or (seq ks) [key])
-          slider? (some state/param-specs ks)
-          ;; the button of this window: its own once pressed, else the window's
-          hot-now? (let [o (get-in popups [[id key] :hot?])] (if (some? o) o (:hot? entry)))]
+          slider? (some state/param-specs ks)]
       (show-on-top
         {:fx/type :stage
          :showing (contains? popups [id key])
@@ -618,7 +614,7 @@
                       (choice-control id k (get state/combo-specs k) (get-in entry [:combos k]))))
                   [(ui/button-row
                      {:children
-                      (cond-> [(hot-toggle id hot-now? {:event/type :toggle-popup-hot :id id :key key})]
+                      (cond-> []
                         slider? (conj (ui/button {:text "default" :tooltip "back to the default"
                                                   :on-action {:event/type :reset-param :id id :key (first (filter state/param-specs ks))}}))
                         true    (conj (ui/button {:text "Close" :on-action {:event/type :close-popup :id id :key key}})))})]))}}}))))
@@ -1166,7 +1162,6 @@
     :zoom           (state/zoom! (:id event) (:key event))
     :zoom-out       (state/zoom-out! (:id event) (:key event))
     :toggle-hot     (state/toggle-hot! (:id event))
-    :toggle-popup-hot (state/toggle-popup-hot! (:id event) (:key event))
     :toggle-unified (state/toggle-unified! (:id event))
     :toggle-collapsed (state/toggle-collapsed! (:id event))
     :toggle-theme   (state/toggle-theme!)

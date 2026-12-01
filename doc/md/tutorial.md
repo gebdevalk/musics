@@ -438,11 +438,11 @@ stored part and the buttons that open the other windows:
   that change what plays (`Root panel...` does the same for the
   defaults). Every row is read-only: a number is `Label  value  ----*----`, a dropdown or a switch
   its label and its current name (`Meter  4/4`, `Key  C  major`, `Instrument  piano  Kit  standard`).
-  A click on a row opens a small window with the slider, or the dropdowns of the row, `HOT`, `default` (for a slider, the key's default again) and `Close` (Esc too), and the row follows what
+  A click on a row opens a small window with the slider, or the dropdowns of the row, `default` (for a slider, the key's default again) and `Close` (Esc too), and the row follows what
   the window changes. The window is as wide as its widest row.
   `HOT`/`cold` is the window's (the root panel's too): cold, a change moves the preview only,
-  and arming it writes all of them in one go; the button of an editor window overrides it for the
-  keys it edits, so a volume can be heard at once while the rest waits.
+  and arming it writes all of them in one go. The small windows have no button of their own: what
+  is moved in one is written when the window it belongs to is hot.
   Beside a slider in that window, `z` narrows its range around the value (again and again, and
   it wraps back to the whole range) and `Z` widens it: symmetrical around the
   value, so a slider at 8 goes to 0..16, then -8..24, never past a range the
