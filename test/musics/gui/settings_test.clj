@@ -130,14 +130,27 @@
         (is (<= (get-in ed [:bounds :v-min]) 3))
         (is (>= (get-in ed [:bounds :v-max]) 9))
         (is (>= (get-in ed [:bounds :v-min]) 0) "no negative range for values that are not")
-        (let [nodes (tree-seq coll? seq (s/view @st))]
-          (is (= 2 (count (filter #(= "env-dot" (:id %)) nodes))) "a dot to drag for each point, in the editor under the row")
-          (is (= 4 (count (filter #(= :circle (:fx/type %)) nodes))) "besides the two of the row's own small drawing")
-          (is (= ["step" "linear" "delete point"]
-                 (map :text (filter #(#{:toggle-button :button} (:fx/type %)) (remove #(= "Close" (:text %)) nodes))))
-              "the two shapes mu can write, and delete"))
-        (h {:event/type ::s/edit-curve :key :steps})
-        (is (nil? (:editing @st)) "the same click closes it")))))
+        (let [row   (tree-seq coll? seq (s/view @st))
+              popup (#'s/popup-view @st)
+              nodes (tree-seq coll? seq popup)]
+          (is (zero? (count (filter #(= "env-dot" (:id %)) row))) "no editor under the row any more")
+          (is (= 2 (count (filter #(= :circle (:fx/type %)) row))) "only the dots of the row's own small drawing")
+          (is (true? (:showing popup)) "a window of its own, showing while a curve is being edited")
+          (is (= [:utility false] ((juxt :style :resizable) popup)))
+          (is (= 2 (count (filter #(= "env-dot" (:id %)) nodes))) "a dot to drag for each point")
+          (is (= ["step" "linear" "delete point" "Close"]
+                 (map :text (filter #(#{:toggle-button :button} (:fx/type %)) nodes)))
+              "the two shapes mu can write, delete, and close"))
+        (testing "a click on another curve changes what it edits, the same one leaves it as it is"
+          (curve! :density [0 2] [2 5])
+          (h {:event/type ::s/edit-curve :key :steps})
+          (is (= :steps (get-in @st [:editing :key])))
+          (h {:event/type ::s/edit-curve :key :density})
+          (is (= :density (get-in @st [:editing :key])))
+          (h {:event/type ::s/edit-curve :key :steps}))
+        (h {:event/type ::s/edit-close})
+        (is (nil? (:editing @st)) "closed")
+        (is (false? (:showing (#'s/popup-view @st))) "and the window hides itself, whatever the order of the watches")))))
 
 (deftest dragging-a-point-of-the-tctx-writes-it
   (in-tctx []

@@ -449,8 +449,9 @@ stored part and the buttons that open the other windows:
   and pick the shape of the line that leaves it: step, linear, smooth, ease in, ease out. What is
   edited is written to the part while its window is `HOT`, and kept as a preview while it is cold,
   until the window is armed. The Settings window edits a tctx curve the same way: a click on the
-  drawing of a curve opens the editor under its row (a click again closes it), with the two shapes
-  the text can write, a step and a ramp. A drag is a write like any other: an input's range and its
+  drawing of a curve opens the editor in a small window of its own, as in a part's window (`Close`
+  or Esc closes it; a click on another curve changes what it edits), with the two shapes the text
+  can write, a step and a ramp. A drag is a write like any other: an input's range and its
   ties (`onsets` at most `pulses`, at every time) are checked, and a point that would break them
   stays where it was, the window saying why.
   `HOT`/`cold` is the window's (the root panel's too): cold, a change moves the preview only,
