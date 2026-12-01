@@ -158,6 +158,47 @@
                        {:fx/type :circle :center-x x :center-y y :radius 2.5
                         :style "-fx-fill: -fx-accent; -fx-stroke: -fx-accent;"}))}))
 
+(defn envelope-editor
+  "An envelope to edit: the drawing of envelope-view, large, with a grid (a line for each whole note
+   and each quarter of the range), the dots to drag and the selected one filled. pts [[time value ip]
+   …], bounds {:t-max :v-min :v-max} (fixed while the window is open), geometry {:width :height
+   :margin}, selected the index of a point or nil. A press on a dot sends select-event, a drag of it
+   drag-event (both with :idx and :geometry), a double click on the empty pane add-event: the
+   handler turns the pointer into a place with the geometry."
+  [{:keys [pts bounds geometry selected select-event drag-event add-event]}]
+  (let [{:keys [width height margin] :or {margin 4}} geometry
+        {:keys [t-max]} bounds
+        {:keys [line dots]} (env/layout pts geometry bounds)
+        x-of (fn [t] (+ margin (* (- width (* 2 margin)) (/ (double t) t-max))))
+        y-of (fn [f] (+ margin (* (- height (* 2 margin)) (- 1.0 f))))
+        grid-style "-fx-stroke: -fx-box-border; -fx-opacity: 0.45;"
+        step (if (> t-max 32) 4 1)]
+    {:fx/type :pane
+     :pref-width width :min-width width :max-width width
+     :pref-height height :min-height height :max-height height
+     :style "-fx-border-color: -fx-box-border; -fx-border-width: 1; -fx-cursor: crosshair;"
+     :on-mouse-clicked add-event
+     :children
+     (-> []
+         (into (for [t (range 0 (inc (long t-max)) step)
+                     :let [x (x-of t)]]
+                 {:fx/type :line :start-x x :end-x x :start-y margin :end-y (- height margin)
+                  :mouse-transparent true :style grid-style}))
+         (into (for [f [0.0 0.25 0.5 0.75 1.0]
+                     :let [y (y-of f)]]
+                 {:fx/type :line :start-x margin :end-x (- width margin) :start-y y :end-y y
+                  :mouse-transparent true :style grid-style}))
+         (conj {:fx/type :polyline :points line :fill :transparent :mouse-transparent true
+                :style "-fx-stroke: -fx-accent; -fx-stroke-width: 1.5;"})
+         (into (map-indexed
+                 (fn [i [x y]]
+                   {:fx/type :circle :center-x x :center-y y :radius (if (= i selected) 6 5)
+                    :style (str "-fx-cursor: hand; -fx-stroke: -fx-accent; -fx-fill: "
+                                (if (= i selected) "-fx-accent;" "-fx-base;"))
+                    :on-mouse-pressed (assoc select-event :idx i :geometry geometry)
+                    :on-mouse-dragged (assoc drag-event :idx i :geometry geometry)})
+                 dots)))}))
+
 (defn slider-value
   "The value a slider event carries -- turned back from log position
    when the slider has scale :log."

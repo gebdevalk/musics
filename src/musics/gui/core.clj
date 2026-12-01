@@ -41,11 +41,14 @@
     [cljfx.api :as fx]
     [musics.assist :as assist]
     [musics.gui.components :as ui]
+    [musics.gui.envelope :as envelope]
     [musics.gui.settings :as settings]
     [musics.gui.state :as state]
     [musics.gui.theme :as theme])
   (:import (javafx.application Platform)
+           (javafx.scene Node)
            (javafx.scene.input KeyCode KeyEvent MouseEvent)
+           (javafx.scene.shape Circle)
            (javafx.stage Stage FileChooser FileChooser$ExtensionFilter)))
 
 ;; ============================================================
@@ -590,6 +593,36 @@
            {:content {:fx/type :v-box :spacing 8 :children (vec (param-rows id entry))}})
          :v-box/vgrow :always))
 
+(def ^:private editor-geometry {:width 600 :height 240 :margin 12})
+
+(defn- envelope-editor
+  "The editor of a key that changes over time: the large drawing with its dots to drag (a double click
+   on the empty pane adds a point), the shape of the line that leaves the selected point, a button
+   to take that point away, and what it is."
+  [id key pts {:keys [selected]}]
+  (let [sel (when (and selected (< selected (count pts))) selected)
+        [t v ip] (when sel (nth pts sel))
+        ev  (fn [type] {:event/type type :id id :key key})
+        fmt (or (:fmt (get state/param-specs key)) "%.2f")]
+    {:fx/type :v-box
+     :spacing 6
+     :children
+     [(ui/label {:text (str (:label (get state/param-specs key) (name key)) "   "
+                            (if sel
+                              (str "point " (inc sel) ": " (format fmt (double v)) " at " (format "%.3f" (double t)) " whole notes")
+                              "drag a point; double click to add one"))})
+      (ui/envelope-editor {:pts pts :selected sel :geometry editor-geometry
+                           :bounds (state/envelope-bounds id key)
+                           :select-event (ev :env-select) :drag-event (ev :env-drag) :add-event (ev :env-add)})
+      (ui/button-row
+        {:children
+         (-> (vec (for [[shape label] envelope/shapes]
+                    (ui/toggle-button {:text label
+                                       :selected? (boolean (and sel (or (= ip shape) (and (= shape :lin-up) (= ip :lin-down)))))
+                                       :on-action (assoc (ev :env-shape) :ip shape)})))
+             (conj (ui/button {:text "delete point" :tooltip "take the selected point away"
+                               :on-action (ev :env-remove)})))})]}))
+
 (defn- popup-view
   "The small window that edits what a row shows: for a slider key, the slider with its z and Z
    buttons and the bounds; for dropdowns and switches (a row of several, Key's tonic and scale,
@@ -627,13 +660,19 @@
            :children
            (vec (concat
                   (for [k ks]
-                    (if-let [spec (get state/param-specs k)]
-                      (zoomable-slider id k spec (get-in entry [:params k] 0.0) (get-in entry [:zoom k]))
+                    (cond
+                      (get-in entry [:envelopes k])
+                      (envelope-editor id k (get-in entry [:envelopes k]) (get popups [id key]))
+
+                      (get state/param-specs k)
+                      (zoomable-slider id k (get state/param-specs k) (get-in entry [:params k] 0.0) (get-in entry [:zoom k]))
+
+                      :else
                       (choice-control id k (get state/combo-specs k) (get-in entry [:combos k]))))
                   [(ui/button-row
                      {:children
                       (cond-> []
-                        slider? (conj (ui/button {:text "default" :tooltip "back to the default"
+                        (and slider? (not-any? #(get-in entry [:envelopes %]) ks)) (conj (ui/button {:text "default" :tooltip "back to the default"
                                                   :on-action {:event/type :reset-param :id id :key (first (filter state/param-specs ks))}}))
                         true    (conj (ui/button {:text "Close" :on-action {:event/type :close-popup :id id :key key}})))})]))}}}))))
 
@@ -1163,6 +1202,13 @@
 ;; Controller
 ;; ============================================================
 
+(defn- pointer-in-parent
+  "[x y] of a mouse event in the coordinates of the parent of the node it happened to (the pane a dot is
+   in): a drag is reported to the dot it began on, wherever the pointer is."
+  [^MouseEvent e]
+  (let [p (.sceneToLocal (.getParent ^Node (.getSource e)) (.getSceneX e) (.getSceneY e))]
+    [(.getX p) (.getY p)]))
+
 (defn- handle-event
   [{:keys [event/type] :as event}]
   (case type
@@ -1173,6 +1219,14 @@
                                            (- (.getScreenX ^MouseEvent e) 60) (+ (.getScreenY ^MouseEvent e) 14)
                                            (:keys event))))
     :close-popup    (state/close-popup! (:id event) (:key event))
+    :env-select     (state/env-select! (:id event) (:key event) (:idx event))
+    :env-drag       (let [[x y] (pointer-in-parent (:fx/event event))]
+                      (state/env-move! (:id event) (:key event) (:idx event) (:geometry event) x y))
+    :env-add        (let [^MouseEvent e (:fx/event event)]
+                      (when (and (= 2 (.getClickCount e)) (not (instance? Circle (.getTarget e))))
+                        (state/env-add! (:id event) (:key event) editor-geometry (.getX e) (.getY e))))
+    :env-remove     (state/env-remove! (:id event) (:key event))
+    :env-shape      (state/env-shape! (:id event) (:key event) (:ip event))
     :popup-key      (when (= KeyCode/ESCAPE (.getCode ^KeyEvent (:fx/event event)))
                       (state/close-popup! (:id event) (:key event)))
     :set-param      (state/set-param! (:id event) (:key event) (ui/slider-value event))

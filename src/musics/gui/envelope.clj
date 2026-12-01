@@ -65,3 +65,72 @@
         xy (fn [[t v]] [(x t) (y v)])]
     {:line (vec (mapcat xy (line pts t-max)))
      :dots (mapv (fn [[t v]] (xy [t v])) pts)}))
+
+;; ---------------------------------------------------------------------------
+;; editing: the points move, are added and taken away; each fn takes pts and gives pts
+;; ---------------------------------------------------------------------------
+
+(def shapes
+  "The shapes of the line that leaves a point, [ip name]: what the editor offers."
+  [[:fixed "step"] [:lin-up "linear"] [:smooth "smooth"] [:ease-in "ease in"] [:ease-out "ease out"]])
+
+(defn unlayout
+  "The time and the value at pixel px py of a box laid out as `layout` lays it out: the inverse of
+   it, [t v], not clamped to anything."
+  [{:keys [width height margin] :or {margin 4}} {:keys [t-max v-min v-max]} px py]
+  (let [w (- width (* 2 margin))
+        h (- height (* 2 margin))]
+    [(* t-max (/ (- px margin) (double w)))
+     (+ v-min (* (- v-max v-min) (- 1.0 (/ (- py margin) (double h)))))]))
+
+(defn- snap-time [t grid]
+  (/ (Math/round (double (/ t grid))) (/ 1 grid)))
+
+(defn- snap-value [v {:keys [v-min v-max integral?]}]
+  (let [v (-> v (max v-min) (min v-max))]
+    (if integral? (Math/round (double v)) (/ (Math/round (* v 100.0)) 100.0))))
+
+(defn move-point
+  "pts with the point idx at time t and value v, the time snapped to a grid (1/16 of a whole note
+   unless :grid says otherwise) and kept strictly between its neighbours' (a grid apart), the first
+   point's time kept as it is when it is at 0, and the value clamped to :v-min :v-max, a whole number
+   when :integral?."
+  [pts idx t v {:keys [grid] :or {grid 1/16} :as opts}]
+  (let [pts   (vec pts)
+        n     (count pts)
+        [t0 _ ip] (nth pts idx)
+        lo    (if (pos? idx) (+ (first (nth pts (dec idx))) grid) 0)
+        hi    (if (< idx (dec n)) (- (first (nth pts (inc idx))) grid) ##Inf)
+        t'    (if (and (zero? idx) (zero? t0)) 0 (-> (snap-time t grid) (max lo) (min hi)))]
+    (assoc pts idx [t' (snap-value v opts) ip])))
+
+(defn insert-point
+  "[pts' idx] with a new point at time t and value v (snapped and clamped as move-point does), its
+   shape that of the point before it (a step before the first), idx where it is; [pts nil] when a
+   point is already there."
+  [pts t v {:keys [grid] :or {grid 1/16} :as opts}]
+  (let [pts (vec pts)
+        t'  (snap-time t grid)]
+    (if (some #(= t' (first %)) pts)
+      [pts nil]
+      (let [idx (count (take-while #(< (first %) t') pts))
+            ip  (if (pos? idx) (nth (nth pts (dec idx)) 2) :fixed)]
+        [(into (subvec pts 0 idx) (cons [t' (snap-value v opts) ip] (subvec pts idx))) idx]))))
+
+(defn remove-point
+  "pts without the point idx; as they are when only two points are left (a curve of one is a value)."
+  [pts idx]
+  (if (<= (count pts) 2)
+    (vec pts)
+    (into (subvec (vec pts) 0 idx) (subvec (vec pts) (inc idx)))))
+
+(defn set-shape
+  "pts with the line leaving the point idx of shape ip; a linear one rises or falls to the next
+   value, as a < or a > writes it."
+  [pts idx ip]
+  (let [pts (vec pts)
+        nxt (get pts (inc idx))
+        ip  (if (and (#{:lin-up :lin-down} ip) nxt)
+              (if (>= (second nxt) (second (nth pts idx))) :lin-up :lin-down)
+              ip)]
+    (assoc-in pts [idx 2] ip)))

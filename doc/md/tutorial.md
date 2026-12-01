@@ -442,7 +442,13 @@ stored part and the buttons that open the other windows:
   the window changes. The window is as wide as its widest row. A key of a watched part that changes
   over time (`!vol:50< c4 !vol:90 d4`) is a drawing in the row in place of the bar, a line from point
   to point with a dot on each (steps flat then a jump, ramps straight or curved), as wide as the bar;
-  the Settings window draws a tctx curve (`3< 9@4`) the same way. The drawings are read-only for now.
+  the Settings window draws a tctx curve (`3< 9@4`) the same way. In a part's window a click on such a
+  row opens a larger drawing to edit: drag a dot to move a point (time snaps to a sixteenth of a whole
+  note and stays between its neighbours, the value to the key's range), double click the empty
+  space to add one, select a dot and press `delete point` to take it away (never down to one),
+  and pick the shape of the line that leaves it: step, linear, smooth, ease in, ease out. What is
+  edited is written to the part while its window is `HOT`, and kept as a preview while it is cold,
+  until the window is armed. The Settings window's curves are not editable yet.
   `HOT`/`cold` is the window's (the root panel's too): cold, a change moves the preview only,
   and arming it writes all of them in one go. The small windows have no button of their own: what
   is moved in one is written when the window it belongs to is hot.

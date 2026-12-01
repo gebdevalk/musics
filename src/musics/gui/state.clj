@@ -460,7 +460,16 @@
   "Open the small editor of key on id, at screen position x y (a window already open for it stays
    where it is). ks are the keys of the row it was opened from, [key] for a row of one."
   [id key x y ks]
-  (swap! *state update :popups #(if (contains? % [id key]) % (assoc % [id key] {:x x :y y :keys (vec (or (seq ks) [key]))})))
+  (swap! *state
+         (fn [s]
+           (if (contains? (:popups s) [id key])
+             s
+             (let [pts (get-in s [:watched id :envelopes key])]
+               (assoc-in s [:popups [id key]]
+                         (cond-> {:x x :y y :keys (vec (or (seq ks) [key]))}
+                           ;; the editor of a curve: a time span fixed while it is open, so that
+                           ;; dragging a point does not move the picture under the pointer
+                           pts (assoc :t-max (max 4 (* 2 (apply max (map first pts)))) :selected nil)))))))
   nil)
 
 (defn close-popup! [id key]
@@ -593,6 +602,76 @@
     (apply-combo! peer key display-name))
   nil)
 
+;; ---------------------------------------------------------------------------
+;; The envelope editor: the points of a key that changes over time, moved, added, removed, given a
+;; shape. The preview is [:watched id :envelopes key]; the real Context is written while id is hot.
+;; ---------------------------------------------------------------------------
+
+(defn- write-envelope!
+  "Replace id's own envelope of key in its real Context by one of pts."
+  [id key pts]
+  (when-let [ctx (container-context id)]
+    (swap! (:envelopes-atom ctx) assoc (name (ck/canonical-key key))
+           (c/envelope-from (map (fn [[t v ip]] {:time t :value v :ip ip}) pts)))))
+
+(defn- edit-envelope!
+  "Make pts the points of key on id: the preview always, the Context while id is hot."
+  [id key pts]
+  (swap! *state assoc-in [:watched id :envelopes key] (vec pts))
+  (when (hot? id) (write-envelope! id key pts)))
+
+(defn- edit-opts [key]
+  (let [{:keys [min max fmt]} (get param-specs key)]
+    {:v-min min :v-max max :integral? (= "%.0f" fmt)}))
+
+(defn envelope-bounds
+  "The {:t-max :v-min :v-max} the editor of key on id is drawn in, fixed while its window is open."
+  [id key]
+  (let [{:keys [min max]} (get param-specs key)]
+    {:t-max (get-in @*state [:popups [id key] :t-max] 4) :v-min min :v-max max}))
+
+(defn env-select! [id key idx]
+  (swap! *state assoc-in [:popups [id key] :selected] idx)
+  nil)
+
+(defn env-move!
+  "Move point idx of key on id to pixel px py of the editor, laid out as geometry says."
+  [id key idx geometry px py]
+  (when-let [pts (get-in @*state [:watched id :envelopes key])]
+    (let [[t v] (envelope/unlayout geometry (envelope-bounds id key) px py)]
+      (edit-envelope! id key (envelope/move-point pts idx t v (edit-opts key)))))
+  nil)
+
+(defn env-add!
+  "A new point at pixel px py of the editor, selected."
+  [id key geometry px py]
+  (when-let [pts (get-in @*state [:watched id :envelopes key])]
+    (let [[t v]      (envelope/unlayout geometry (envelope-bounds id key) px py)
+          [pts' idx] (envelope/insert-point pts t v (edit-opts key))]
+      (when idx
+        (edit-envelope! id key pts')
+        (env-select! id key idx))))
+  nil)
+
+(defn env-remove!
+  "Take away the selected point of key on id (never down to one)."
+  [id key]
+  (let [idx (get-in @*state [:popups [id key] :selected])
+        pts (get-in @*state [:watched id :envelopes key])]
+    (when (and idx pts (> (count pts) 2))
+      (edit-envelope! id key (envelope/remove-point pts idx))
+      (env-select! id key nil)))
+  nil)
+
+(defn env-shape!
+  "The line that leaves the selected point of key on id takes shape ip."
+  [id key ip]
+  (let [idx (get-in @*state [:popups [id key] :selected])
+        pts (get-in @*state [:watched id :envelopes key])]
+    (when (and idx pts)
+      (edit-envelope! id key (envelope/set-shape pts idx ip))))
+  nil)
+
 (defn toggle-hot!
   "Flip id's hot/cold arm state (see ns docstring: cold means slider/
    combo drags only update the *state preview; hot means they also
@@ -607,8 +686,13 @@
     (when now-hot?
       (when-let [ctx (container-context id)]
         (let [{:keys [params combos]} (get-in @*state [:watched id])]
-          (doseq [[key value] params]
+          (doseq [[key value] params
+                  :when (not (contains? (get-in @*state [:watched id :envelopes]) key))]
             (write-value! ctx (= id :ROOT) (ck/canonical-key key) value))
+          ;; a value that changes over time goes as its curve: one value written at its last
+          ;; point would be taken for the whole of it
+          (doseq [[key pts] (get-in @*state [:watched id :envelopes])]
+            (write-envelope! id key pts))
           (doseq [[key display-name] combos]
             (when-let [{:keys [lookup]} (get combo-specs key)]
               (when-let [value (get (:name->value lookup) display-name)]
