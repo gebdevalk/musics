@@ -42,6 +42,7 @@
             [musics.domain.context :as c]
             [musics.domain :as d]
             [musics.domain.ornaments :as orn]
+            [musics.pattern :as pattern]
             [musics.domain.resolve :as r]
             [musics.wall :as wall]
             [musics.common.music-data :as data]
@@ -294,6 +295,10 @@
 
     (d/iterator? part)
     (walk-iterator part chain st k)
+
+    ;; a drum pattern: its cells walked as the layers they are, round and round
+    (d/pattern? part)
+    (walk-node (pattern/->part part) (compose/build-chain part chain (:onset st)) st k)
 
     (d/bar? part)
     (let [c  (:count part)

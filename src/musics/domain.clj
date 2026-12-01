@@ -71,6 +71,18 @@
      (some? value) (assoc :value value)
      tied          (assoc :tied true))))
 
+(defn pattern-node
+  "Create a :PATTERN: a drum pattern (musics.pattern) as one part, with a name and a context of its
+   own, kept as the grid it is. The engine reads it cell by cell (musics.pattern/->part) and, unless
+   times says how often, repeats it for ever. :duration is one pass, :length cells of a sixteenth.
+   The meter is kept as {:num :den}, plain data."
+  ([id context pat] (pattern-node id context pat nil))
+  ([id context pat times]
+   (-> pat
+       (update :meter #(select-keys % [:num :den]))
+       (assoc :type :PATTERN :id id :context context
+              :duration (/ (:length pat) 16) :times (or times :infinite)))))
+
 (defn bar
   "Create a Bar (unpitched zero duration signal event)."
   ([count] {:type :BAR :count count :duration 0}))
@@ -119,6 +131,7 @@
 (defn leaf? [x] (and (map? x) (isa? leaf-types (:type x) :LEAF)))
 (defn rest?  [x] (= :REST  (:type x)))
 (defn drum?  [x] (= :DRUM  (:type x)))
+(defn pattern? [x] (= :PATTERN (:type x)))
 (defn skeleton? [x] (= :LEAF (:type x)))
 (defn bar?   [x] (= :BAR   (:type x)))
 (defn jump?  [x] (= :JUMP  (:type x)))
@@ -129,7 +142,7 @@
 (defn part?
   "True if x is any musical part (leaf, rest, drum, skeleton, container, or iterator)."
   [x]
-  (or (pitched? x) (rest? x) (drum? x) (skeleton? x) (container? x) (iterator? x)))
+  (or (pitched? x) (rest? x) (drum? x) (skeleton? x) (pattern? x) (container? x) (iterator? x)))
 
 ;; ============================================================
 ;; Container helpers
@@ -512,7 +525,7 @@
   ([repo part]
    (cond
      ;; --- Leaf / Rest / Drum / Pulse ---
-     (or (pitched? part) (rest? part) (drum? part) (skeleton? part))
+     (or (pitched? part) (rest? part) (drum? part) (skeleton? part) (pattern? part))
      (:duration part 0)
 
      ;; --- Container: dispatch on type ---
@@ -625,7 +638,7 @@
      (pitched? part)
      {:sum (reduce + (:pitches part)) :n (count (:pitches part))}
 
-     (or (rest? part) (drum? part) (bar? part) (skeleton? part))
+     (or (rest? part) (drum? part) (bar? part) (skeleton? part) (pattern? part))
      {:sum 0 :n 0}
 
      (iterator? part)
@@ -724,6 +737,7 @@
     (pitched? x)      :leaf
     (rest? x)      :rest
     (drum? x)      :drum
+    (pattern? x)   :pattern
     (skeleton? x)  :skeleton
     (bar? x)       :bar
     (jump? x)      :bar

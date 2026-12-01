@@ -19,7 +19,9 @@
    pitch (`ordered`), and a track's hits can be had as a number, one bit for each cell, the first
    cell the highest bit, so a measure of 4/4 is 4 hex digits, one for each beat (`hits-plane`, `hex`)."
   (:require [musics.common.music-data :as data]
-            [musics.common.music-elements :as el]))
+            [musics.common.music-elements :as el]
+            [musics.domain :as d]
+            [musics.domain.context :as c]))
 
 ;; ---------------------------------------------------------------------------
 ;; the cells
@@ -236,3 +238,40 @@
    of plane: (plane->cells (BigInteger. \"8888\" 16) 16 \\x) is \"x...x...x...x...\"."
   [^java.math.BigInteger b n c]
   (apply str (for [i (range n)] (if (.testBit b (- n 1 i)) c \.))))
+
+;; ---------------------------------------------------------------------------
+;; played: a pattern as the music the engine walks
+;; ---------------------------------------------------------------------------
+
+(def cell-dynamic
+  "What a cell adds to the volume of its hit: the dynamic of the articulation of that name."
+  {\x 0
+   \> (get-in data/articulations [:accent :dynamic])
+   \^ (get-in data/articulations [:marcato :dynamic])
+   \- (get-in data/articulations [:ghost :dynamic])})
+
+(defn- track-children
+  "The notes of a track, a sixteenth each: a hit a Drum with the dynamic of its cell, a run of off
+   cells one Rest."
+  [t]
+  (let [k (:program t)]
+    (->> (partition-by #(= \. %) (:values t))
+         (mapcat (fn [run]
+                   (if (= \. (first run))
+                     [(d/rest* nil nil (/ (count run) 16))]
+                     (map #(assoc (d/drum nil nil 1/16 k) :dynamic (cell-dynamic %)) run))))
+         vec)))
+
+(defn ->part
+  "A :PATTERN node as music the engine can walk: a :PAR with the pattern's meter in its context, a
+   voice of its own for each track, each a sequence of its cells that goes round (times: a number, or
+   :infinite) -- the rows are layers, so each hit keeps its own dynamic."
+  [node]
+  (let [{:keys [num den]} (meter-of (:meter node))
+        ctx (c/ctx-append (c/context) "Meter" 0 (el/make-meter num den) :fixed)]
+    {:type :PAR :id nil :context ctx
+     :children (mapv (fn [t]
+                       (d/iterator :REPEAT nil nil
+                                   {:type :SEQ :id nil :children (track-children t)}
+                                   {:count (or (:times node) :infinite)}))
+                     (ordered node))}))
