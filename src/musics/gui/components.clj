@@ -18,6 +18,7 @@
   transport bar / context-editor panels."
   (:require [cljfx.lifecycle :as lifecycle]
             [cljfx.component :as component]
+            [musics.gui.envelope :as env]
             [musics.mu.inputs :as inputs]))
 
 (def recreate-on-key-changed
@@ -69,10 +70,11 @@
    with :fx/event -> the new double value, fired on every drag tick
    (JavaFX :on-value-changed), not just on release. show-label?
    (default true) omits every text label when false, leaving just the
-   bare slider -- the 'L' toggle's own hook. scale :log moves the value
+   bare slider -- the 'L' toggle's own hook. on-reset, an event map, is
+   fired by a click on the label. off, a value, is read out as the word off. scale :log moves the value
    in equal ratios (min must be > 0): the slider runs over log(value),
    its events carry ::log, and slider-value turns them back."
-  [{:keys [label value min max fmt on-change show-label? scale]
+  [{:keys [label value min max fmt on-change on-reset show-label? scale off]
     :or {fmt "%.2f" show-label? true}}]
   (let [log? (= :log scale)
         pos  (if log? #(Math/log (double %)) double)]
@@ -81,8 +83,13 @@
    :alignment :center-left
    :children
    (cond-> []
-     show-label? (conj {:fx/type :label :min-width 90 :text (str label)}
-                        {:fx/type :label :min-width 60 :text (format fmt (double value))}
+     show-label? (conj (cond-> {:fx/type :label :min-width 90 :text (str label)}
+                         on-reset (assoc :on-mouse-clicked on-reset
+                                         :style "-fx-cursor: hand;"
+                                         :tooltip {:fx/type :tooltip :text "click: back to the default"}))
+                        {:fx/type :label :min-width 60
+                         :text (let [shown (format fmt (double value))]
+                                 (if (and off (= shown (format fmt (double off)))) "off" shown))}
                         {:fx/type :label :min-width 50 :text (format fmt (double min))})
      true (conj {:fx/type :slider
                  :min (pos min)
@@ -104,6 +111,93 @@
                  :show-tick-labels false
                  :on-value-changed (cond-> on-change log? (assoc ::log true))})
      show-label? (conj {:fx/type :label :min-width 50 :text (format fmt (double max))}))}))
+
+(defn value-row
+  "A read-only row, label, value and a marker on a bar, no buttons: the value of one key as
+   `Label  value  ------*------`. The bar is a slider that takes no mouse and no focus, so a click
+   anywhere on the row, the bar included, reaches the row, whose on-open event map (merged with
+   the click, :fx/event) opens the editor. min/max/value are doubles, fmt a `format` string,
+   scale :log places the marker in equal ratios (min above 0), off a value shown as the word off."
+  [{:keys [label value min max fmt on-open scale off tooltip]
+    :or {fmt "%.2f"}}]
+  (let [log? (= :log scale)
+        pos  (if log? #(Math/log (double %)) double)
+        v    (double (clojure.core/max (double min) (clojure.core/min (double max) (double value))))]
+    {:fx/type :h-box
+     :spacing 6
+     :alignment :center-left
+     :style "-fx-cursor: hand;"
+     :on-mouse-clicked on-open
+     :children
+     (cond-> [{:fx/type :label :min-width 90 :text (str label)
+               :tooltip {:fx/type :tooltip :text (or tooltip "click to edit")}}
+              {:fx/type :label :min-width 60
+               :text (let [shown (format fmt (double value))]
+                       (if (and off (= shown (format fmt (double off)))) "off" shown))}]
+       true (conj {:fx/type :slider
+                   :min (pos min) :max (pos max) :value (pos v)
+                   :pref-width 180 :min-width 180
+                   :mouse-transparent true
+                   :focus-traversable false
+                   :show-tick-marks false :show-tick-labels false}))}))
+
+(defn envelope-view
+  "A read-only drawing of an envelope, a line from point to point with a dot on each (musics.gui.
+   envelope): pts [[time value ip] …], width and height in pixels, v-lo and v-hi the range of the key
+   when it has one. The colour is the theme's accent."
+  [{:keys [pts width height v-lo v-hi] :or {width 180 height 34}}]
+  (let [{:keys [line dots]} (env/layout pts {:width width :height height} (env/bounds pts v-lo v-hi))]
+    {:fx/type :pane
+     :pref-width width :min-width width :max-width width
+     :pref-height height :min-height height :max-height height
+     :style "-fx-border-color: -fx-box-border; -fx-border-width: 1;"
+     :mouse-transparent true
+     :children (into [{:fx/type :polyline :points line :fill :transparent
+                       :style "-fx-stroke: -fx-accent; -fx-stroke-width: 1.5;"}]
+                     (for [[x y] dots]
+                       {:fx/type :circle :center-x x :center-y y :radius 2.5
+                        :style "-fx-fill: -fx-accent; -fx-stroke: -fx-accent;"}))}))
+
+(defn envelope-editor
+  "An envelope to edit: the drawing of envelope-view, large, with a grid (a line for each whole note
+   and each quarter of the range), the dots to drag and the selected one filled. pts [[time value ip]
+   …], bounds {:t-max :v-min :v-max} (fixed while the window is open), geometry {:width :height
+   :margin}, selected the index of a point or nil. A press on a dot sends select-event, a drag of it
+   drag-event (both with :idx and :geometry), a double click on the empty pane add-event: the
+   handler turns the pointer into a place with the geometry."
+  [{:keys [pts bounds geometry selected select-event drag-event add-event]}]
+  (let [{:keys [width height margin] :or {margin 4}} geometry
+        {:keys [t-max]} bounds
+        {:keys [line dots]} (env/layout pts geometry bounds)
+        x-of (fn [t] (+ margin (* (- width (* 2 margin)) (/ (double t) t-max))))
+        y-of (fn [f] (+ margin (* (- height (* 2 margin)) (- 1.0 f))))
+        grid-style "-fx-stroke: -fx-box-border; -fx-opacity: 0.45;"
+        step (if (> t-max 32) 4 1)]
+    {:fx/type :pane
+     :pref-width width :min-width width :max-width width
+     :pref-height height :min-height height :max-height height
+     :style "-fx-border-color: -fx-box-border; -fx-border-width: 1; -fx-cursor: crosshair;"
+     :on-mouse-clicked add-event
+     :children
+     (-> []
+         (into (for [t (range 0 (inc (long t-max)) step)
+                     :let [x (x-of t)]]
+                 {:fx/type :line :start-x x :end-x x :start-y margin :end-y (- height margin)
+                  :mouse-transparent true :style grid-style}))
+         (into (for [f [0.0 0.25 0.5 0.75 1.0]
+                     :let [y (y-of f)]]
+                 {:fx/type :line :start-x margin :end-x (- width margin) :start-y y :end-y y
+                  :mouse-transparent true :style grid-style}))
+         (conj {:fx/type :polyline :points line :fill :transparent :mouse-transparent true
+                :style "-fx-stroke: -fx-accent; -fx-stroke-width: 1.5;"})
+         (into (map-indexed
+                 (fn [i [x y]]
+                   {:fx/type :circle :id "env-dot" :center-x x :center-y y :radius (if (= i selected) 6 5)
+                    :style (str "-fx-cursor: hand; -fx-stroke: -fx-accent; -fx-fill: "
+                                (if (= i selected) "-fx-accent;" "-fx-base;"))
+                    :on-mouse-pressed (assoc select-event :idx i :geometry geometry)
+                    :on-mouse-dragged (assoc drag-event :idx i :geometry geometry)})
+                 dots)))}))
 
 (defn slider-value
   "The value a slider event carries -- turned back from log position
@@ -144,25 +238,26 @@
    show-label? (default true) omits the label when false, same as
    slider's own. editable? lets a value be typed as well as picked
    (on-change gets the typed text when it is committed)."
-  [{:keys [label items value on-change show-label? editable?]
-    :or {show-label? true}}]
+  [{:keys [label items value on-change show-label? editable? label-width pref-width]
+    :or {show-label? true pref-width 200}}]
   {:fx/type :h-box
    :spacing 6
    :alignment :center-left
    :children
    (cond-> []
-     show-label? (conj {:fx/type :label :min-width 90 :text (str label)})
+     show-label? (conj (cond-> {:fx/type :label :text (str label)}
+                         (not= 0 label-width) (assoc :min-width (or label-width 90))))
      true (conj {:fx/type :combo-box
                  :items items
                  :value value
                  :editable (boolean editable?)
-                 :pref-width 200
+                 :pref-width pref-width
                  :on-value-changed on-change}))})
 
 (defn text-field
   "A single-line text input. on-text-changed fires on every keystroke
    with :fx/event -> the new string; on-action fires on Enter, if given
-   at all -- omitted from the description entirely when the caller
+   at all -- both omitted from the description entirely when the caller
    doesn't pass one (every prior caller here always did, but a bare
    `nil` fails: cljfx's own event-handler coercer errors trying to
    coerce it, confirmed live -- 'Don't know how to coerce {:target
@@ -171,9 +266,9 @@
   [{:keys [text prompt on-text-changed on-action]}]
   (cond-> {:fx/type :text-field
            :text (or text "")
-           :prompt-text (or prompt "")
-           :on-text-changed on-text-changed}
-    on-action (assoc :on-action on-action)))
+           :prompt-text (or prompt "")}
+    on-text-changed (assoc :on-text-changed on-text-changed)
+    on-action       (assoc :on-action on-action)))
 
 (defn label
   [{:keys [text style]}]
@@ -307,7 +402,7 @@
    changed one."
   ([ev k v spec] (param-control ev k v spec nil))
   ([ev k v {:keys [type min max choices doc scale]} zoom]
-  (let [lbl   (str (name k) (when (inputs/nan? v) "  (required)"))
+  (let [lbl   (str (if (and (keyword? k) (namespace k)) (subs (str k) 1) (name k)) (when (inputs/nan? v) "  (required)"))
         text  (fn [t] (button-row
                         {:children [(label {:text lbl})
                                     (text-field {:text t :prompt (or doc "EDN value")
@@ -355,3 +450,42 @@
         x)
       (let [t (if (string? x) x (.getText ^javafx.scene.control.TextField (.getSource ^javafx.event.Event x)))]
         (if (:string? event) (pr-str t) t)))))
+
+(defn pointer-in-parent
+  "[x y] of a mouse event in the coordinates of the parent of the node it happened to (the pane a dot
+   is in): a drag is reported to the dot it began on, wherever the pointer is."
+  [e]
+  (let [p (.sceneToLocal (.getParent (.getSource e)) (.getSceneX e) (.getSceneY e))]
+    [(.getX p) (.getY p)]))
+
+(defn add-click?
+  "Is mouse event e a double click on the empty pane of an envelope editor, not on one of its dots?"
+  [e]
+  (and (= 2 (.getClickCount e)) (not= "env-dot" (.getId (.getTarget e)))))
+
+(defn envelope-panel
+  "The whole editor of a curve: a line saying what is selected, the drawing to drag (envelope-editor),
+   the shapes the line that leaves the selected point can take, and a button to take the point away.
+   title names the key, fmt formats a value, shapes is [[ip name] …]; events are the maps the
+   controls send: {:select :drag :add :shape :remove} (:shape gets :ip)."
+  [{:keys [pts selected bounds geometry title fmt shapes events]}]
+  (let [sel      (when (and selected (< selected (count pts))) selected)
+        [t v ip] (when sel (nth pts sel))
+        fmt      (or fmt "%.2f")]
+    {:fx/type :v-box
+     :spacing 6
+     :children
+     [(label {:text (str title "   "
+                         (if sel
+                           (str "point " (inc sel) ": " (format fmt (double v)) " at " (format "%.3f" (double t)) " whole notes")
+                           "drag a point; double click to add one"))})
+      (envelope-editor {:pts pts :selected sel :geometry geometry :bounds bounds
+                        :select-event (:select events) :drag-event (:drag events) :add-event (:add events)})
+      (button-row
+        {:children
+         (-> (vec (for [[shape name] shapes]
+                    (toggle-button {:text name
+                                    :selected? (boolean (and sel (or (= ip shape) (and (= shape :lin-up) (= ip :lin-down)))))
+                                    :on-action (assoc (:shape events) :ip shape)})))
+             (conj (button {:text "delete point" :tooltip "take the selected point away"
+                            :on-action (:remove events)})))})]}))

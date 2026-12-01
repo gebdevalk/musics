@@ -45,11 +45,11 @@
                            "'dp 'duration-pulse :=" "'motif [C4/8 E4 G4] :=" "'n 3 :="])
            text))))
 
-(deftest values-and-variables-are-written-with-what-they-hold
-  (top "5 value five" "7 to five" "[c d] variable motif1" "3 variable counter" ": alias counter ;")
+(deftest variables-are-written-with-what-they-hold
+  (top "5 variable five" "7 five !" "[c d] variable motif1" "3 variable counter" ": alias counter ;")
   (let [[text skipped] (session/text)]
     (is (empty? skipped))
-    (is (str/includes? text "7 value five") "a value as it is now")
+    (is (str/includes? text "7 variable five") "a variable as it holds now")
     (is (str/includes? text "3 variable counter"))
     (is (str/includes? text "[C4/4 D4] variable motif1")))
   (top "9 alias !")
@@ -57,7 +57,7 @@
     (session/restore! "")
     (is (re-find #"unknown word" (top "five")) "restoring replaces them")
     (session/restore! text)
-    (is (= "7" (top "five")))
+    (is (= "7" (top "five @")))
     (is (= "9" (top "counter @")) "a store through the alias was a store of the variable")
     (is (= "10" (top "10 alias ! counter @")) "the alias is the same place again after restoring")))
 
@@ -113,7 +113,8 @@
             at   (fn [k] (@(requiring-resolve 'musics.domain.context/ctx-value-chain) [@tctx] k 0))]
         (reset! (:envelopes-atom @tctx) {})
         (top ": twice ( $x -- y ) $x 2 * ;" "8 :steps T!" "1/32 :lag T!" "'[64 67] :melody T!"
-             "'( :steps twice ) :double T!")
+             "'( :steps twice ) :double T!" "5 :bass/steps T!" "'( :steps 3 + ) :bass/more T!"
+             "@{ :wave 1 4@2 :ramp 1<4:9 } :lead T!")
         (is (= :CONTEXT (:type (repo/current :tctx))) "it is a node of the repo")
         (is (identical? @tctx (:context (repo/current :tctx))))
         (with-out-str (top (str "\"" f "\" save-session")))
@@ -126,6 +127,24 @@
           (is (= [64 67] (vec (at :melody)))))
         (testing "a computed entry, from its quotation, with the words restored after the repo"
           (is (= 16 (at :double))))
+        (testing "a voice's scope, a value and a computed key"
+          (is (= 5 (at :bass/steps)))
+          (is (= 8 (@(requiring-resolve 'musics.domain.context/ctx-value-chain)
+                    [((requiring-resolve 'musics.domain.context/tctx-scope) @tctx :bass) @tctx] :more 0))))
+        (testing "a setting that changes over time, its points"
+          (is (= "1 4@2" (top ":lead/wave T@")))
+          (is (= [1 1 4] (map #((@(requiring-resolve 'musics.domain.context/getter) [@tctx] %) :lead/wave) [0 1 3])))
+          (is (= "1< 9@4" (top ":lead/ramp T@")) "a ramp too")
+          (is (= [1 5 9 9] (map #((@(requiring-resolve 'musics.domain.context/getter) [@tctx] %) :lead/ramp) [0 2 4 6])) "and it glides"))
         (testing "the one object the voices hold"
           (is (identical? @tctx (:context (repo/current :tctx)))))
         (reset! (:envelopes-atom @tctx) {})))))
+
+(deftest a-dotted-alias-is-saved-and-restored
+  (top "'rhythmic.pattern 'r.p reqalgo")
+  (let [[text _] (session/text)]
+    (is (str/includes? text "'r.p require") "written as the alias is spelled")
+    (swap! e/state #(-> % (update :ns dissoc "r.p") (update :required dissoc "r.p")))
+    (is (re-find #"unknown word" (top "3 8 r.p/euclid")) "the alias gone")
+    (session/restore! text)
+    (is (= "'[1 0 0 1 0 0 1 0]" (top "3 8 r.p/euclid")) "and back, as it was written")))

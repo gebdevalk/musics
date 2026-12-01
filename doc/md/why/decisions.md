@@ -582,7 +582,7 @@ inherently lexically scoped (a span within one ongoing walk), which
 plain immutable-value threading already expresses more directly, with
 zero risk of forgetting to restore on an early return/exception.
 
-See `doc/md/audits/algo-stages.txt` for the full current pipeline traced
+See `doc/md/why/audits/algo-stages.txt` for the full current pipeline traced
 stage by stage.
 
 **2026-09-10 — `display`/the play-arg Form grammar moved out of
@@ -799,11 +799,11 @@ Why: a drum part needs ghost notes and accents, and `->`/`-^` already mean accen
 
 **2026-10-04 — Help worked out from action facts with core.logic (`core.assist`), replacing `core.adviser`.**
 Decided against: keeping hand-written suggestion sentences ranked by tier and intent (`uh?`/`advise`/`advise!`); planning from the current state only; a second algo catalog read from docstrings on disk.
-Why: the adviser's sentences had drifted (`:stage`/`:commit` after `parse` began committing at once, `(advise 4)` documented as the wrong phase, nothing about `algo.tree`), and it could only react. One fact per action (needs, gives, call) lets suggestions, plans to a goal and why-not all be derived, so a command is suggested once it has a fact and disappears with it; the same style of relation `algo.logic.tree` uses for algos. History stays: what was done leaves facts no state shows (a tree made, a file rendered), and an action taken proves its needs held. The GUI shows the facts on its buttons rather than asking questions. `show-algos` prints the registry, which knows types and params and is kept complete by its catalog test; helpers that aren't algos are reached through `doc`. See `doc/md/assist-with-logic.md`.
+Why: the adviser's sentences had drifted (`:stage`/`:commit` after `parse` began committing at once, `(advise 4)` documented as the wrong phase, nothing about `algo.tree`), and it could only react. One fact per action (needs, gives, call) lets suggestions, plans to a goal and why-not all be derived, so a command is suggested once it has a fact and disappears with it; the same style of relation `algo.logic.tree` uses for algos. History stays: what was done leaves facts no state shows (a tree made, a file rendered), and an action taken proves its needs held. The GUI shows the facts on its buttons rather than asking questions. `show-algos` prints the registry, which knows types and params and is kept complete by its catalog test; helpers that aren't algos are reached through `doc`. See `doc/md/why/assist-with-logic.md`.
 
 **2026-10-04 — Algo types are named by their element: `:pulse` `:dur` `:pitch` `:weight` `:onset` `:number` `:point` `:stroke` `:pair` `:leaf` `:part`.**
 Decided against: plurals (`:pitches`, `:durations`, ...), `:grid` for a 0/1 pattern, `:notes` for the end product.
-Why: step 1 of the leaf principle (`doc/md/algo-audit.md`): glue is named `from->to` with one element on each side (`pulse->dur`, `weight->volume`), so the types it joins need the same singular names. `:pulse` says what one element is (a pulse on or off); `:leaf` is what every tree finally makes; `:part` is one of several parallel layers. Types appear only in `:algo` metadata, so the rename touched `:in`/`:out` positions and the code and docs that name a type, never the Leaf field `:pitches` or the `notes` algo.
+Why: step 1 of the leaf principle (`doc/md/why/algo-audit.md`): glue is named `from->to` with one element on each side (`pulse->dur`, `weight->volume`), so the types it joins need the same singular names. `:pulse` says what one element is (a pulse on or off); `:leaf` is what every tree finally makes; `:part` is one of several parallel layers. Types appear only in `:algo` metadata, so the rename touched `:in`/`:out` positions and the code and docs that name a type, never the Leaf field `:pitches` or the `notes` algo.
 
 **2026-10-04 — Glue as ordinary algos, leaves blended step by step, volume absolute, rests in the dur stream.**
 Decided against: one leaf algo taking all five materials (unused ones given as constants); several leaf algos per combination; volume as an offset on the context's (the drum accents' `:dynamic`); a negative duration or a nil pitch as the only way to write a rest.
@@ -2609,7 +2609,7 @@ warnings (`musics.mu/quiet-java-logging!`).
 
 `3 5 +` was refused with a hint (`on numbers write add`) and `'[60 62] 12 +`
 succeeded without changing anything (a data list counts as material, and a
-number is no note). The audit (`doc/md/audits/mu-repl-audit.md`, H3/H4) read
+number is no note). The audit (`doc/md/why/audits/mu-repl-audit.md`, H3/H4) read
 both as one fault: the signs knew what was meant and did not do it. Now
 `musics.arith` holds `+ - * /` as one multimethod over the kinds of the two
 values: numbers (the exact result), a list or stream of numbers with a number
@@ -2640,7 +2640,7 @@ etc. are no words any more, and `x 7 up` is `x 7 +`. The tree algos named
 A Forth programmer's first guesses failed in mu: `<` and `>` played, `<>` made
 a chord, `=` and `<=` were "not a word" stubs, comparison went by `lt gt le ge
 eq ne`, `true false and or xor` did not exist (two conditions could not be
-joined) and `0 not` was `false`. The audit (`doc/md/audits/mu-repl-audit.md`,
+joined) and `0 not` was `false`. The audit (`doc/md/why/audits/mu-repl-audit.md`,
 H4 and the Forth list) asked for the Forth set, which needs `< > <>` free.
 
 - **Comparison** is `= <> < > <= >=` (`musics.compare`); `lt gt le ge eq ne`
@@ -3718,3 +3718,360 @@ name's separator, never two in a row. Rejected: `;` (ends `: word … ;`, and is
 variable), `( … )` (a group and the stack effect), `#` (the sharp: `c#`, `F#.dorian`,
 so a comment would need a token boundary and sit confusingly next to notes). The
 importers drop the comments of LilyPond, ABC and GUIDO text, so none is carried over.
+
+## 2026-11-17 -- `beat` is `onset`
+
+The position a voice that is a function of beat is asked at (`$beat`, `:beat` in the
+tctx lookup, the `:beat` of an event and of a voice's state) is `onset`: where the leaf
+being asked for starts, in whole notes from the voice's own start. Why: `beat` reads as
+a quarter note, and this is a whole-note fraction (`1/16` for the second sixteenth);
+`:t` is already seconds, and `now`/`time`/`elapsed` suggest a clock, while the value is
+musical time, a little ahead of what is heard (the lookahead), unmoved by tempo or pause.
+Rejected: `position` (a place in a score, not a time), `at` (`:at` is a signal's due
+time in the conductor, and `@t` in the grammar). `beat` stays where it means a beat of
+the meter (`musics.algo`, walking bass, `swing`, `groove`). Renamed: the `$beat` input
+(`$onset`), `:onset` in events, voices and the lookup, `musics.mu.live/play-onset-word!`
+`onset-source` `onset-word?`.
+
+## 2026-11-18 -- `later`: one voice word, started late
+
+A hocket's second voice is the first one's word started `:lag` later, not a word with a
+late branch of its own. `<length> later` (whole notes, `Later` in `musics.mu.value`) is taken
+by `->`/`->+` beside the context (`'hoke $ctx 1/8 later :B ->+`) and gives the voice an
+origin that far ahead (`engine/play-at!`'s `origin`, which the conductor's staged starts
+already used); the voice's onset counts from its own start, so B asks for onset 0 then.
+The delay is turned into seconds at the tempo the voice plays under, the context's at its
+start. The voices one input starts share a start moment (`eval/*start-moment*`, the first
+voice's start), so the lag is exactly the delay: measured from "now" at each start it
+included the time starting the voice before took (about 18 ms). So far only for a word with
+`$onset`; music and recipes are refused. Rejected: `-|>`-style staging (a boundary is too
+coarse for 1/8, and onset words refuse staging); a `:delay` context key (a setting read once,
+at the start, among keys that vary over time).
+
+## 2026-11-21 -- `( )` inside a seq groups notes, inline and without an id
+
+`[a: c4 ( d e ) f ]`: a seq holds a group as one element. Wanted for fragments (organum) that
+words move as units (`rotate`, `take`, `[R]` count a group as one element) without each fragment
+being a named part. A group has no `Id` and is not stored: it is a `:GROUP` container map held
+inline in its parent's `:children`, as leaves are (the engine, `d/duration`, `d/children`,
+`persist` and `read-literals` already handled a container map as a child). It may hold
+instructions, applying to it alone, a real scope like a seq's; the engine signals nothing for
+it (no id to signal). Rejected: a registered `:GROUP` node with an auto id (spends an id slot
+nobody can use, and shows in `ids`); leaking its instructions to the parent, as a tuplet's
+`replay-context!` does (a tuplet is spliced and gone; a group is an element that stays).
+The rule is `Grouping`: `mu.ebnf`'s `Group` would replace a same-named rule once the two
+files are joined, which made an empty `( )` read inside a seq and hid the new rule. A group
+is not a mu value of its own: standing alone `( … )` is mu's group, so `read-text` reads group
+text as the one element of a seq.
+Order against pitch: words that move elements (`[R]`, `retrograde ( )`, `rotate`, `shuffle`) treat a group
+as one element and leave its inner order, so `[R]` of `[c4 ( d e ) f]` is `[f ( d e ) c4]`; words that
+change pitch (transpose, `[I]`, `[M]`, `+`) reach in, as inversion and mirror need every note of the
+seq. A nested `[ ]` seq is turned round inside by `[R]`; a group is not, which is the difference
+between them. Open: whether the row forms should offer a way to turn a group round too.
+
+## 2026-11-21 -- `perms`: every order of a seq's elements, at most 6
+
+`[b c d] perms` is a seq of the six groups ( b c d ) ( b d c ) ... , the written order first; it is
+built as text and read, so every note is baked in its new place (a note's context chain holds its
+offset in the seq it was written in, wrong once it moves). Capped at 6 elements (720 groups, about
+12 s): the walker recomputes the running length of every enclosing container for each leaf
+(`builder/current-context-chain`, `d/written-duration`), so a long flat seq costs the square of its
+leaves, and 7 elements (5040 groups, 35000 notes) would take minutes. Open: a running length kept on
+the container being built would make that linear, and lift the cap (and speed up any long seq).
+
+
+## 2026-11-21 -- `^{n}`: the top n contexts in one
+
+`^{2}` `^{3}` … join the top n contexts into one `^{ }`, beside `[n]` (a seq) and `{n}` (a
+parallel); a grammar rule `Contexts` in `mu.ebnf`, the word `^{n}` in `musics.mu.tools`. It joins by
+text: each context's instructions as written (their own `@time` kept, an id dropped), in the order
+they lay, read back as one context. Joining two points of one setting at the same time is left to
+the context's own rules; nothing is merged or resolved here.
+
+## 2026-11-23 -- `doc/md/why/`: the technical files about choices in one directory
+
+`decisions.md`, the design notes (`core-logic.md`, `assist-with-logic.md`, `algo-audit.md`,
+`other-libs.md`, `ideas.md`) and `audits/` moved into `doc/md/why/`; what a reader uses (tutorials,
+references, the cheat sheet) stays in `doc/md/`. Every path that named them (CLAUDE.md, the skill,
+source comments, the other docs) was rewritten. `scripts/docs.sh` renders the pages of `why/` into
+the same flat `doc/html/` and rebuilds its output whole, so a page whose source is gone goes too.
+The user's pieces in `mus/` are private: no document points at one. A code span in a page stays
+whole (never broken at a hyphen, `nowrap`) unless it is longer than 36 characters.
+
+## 2026-11-23 -- the algo cookbook: the tctx is the default pattern after ten direct recipes
+
+Recipes 1-10 write every number into the line, so a reader sees each word with its arguments. From
+recipe 11 (a group of four introducing it) a recipe keeps its numbers in the tctx and its line as a
+computed key: `3 :onsets T!`, `'( :onsets :pulses pattern/euclid … ) :euclid T!`, run with
+`:euclid T@@`. Reasons: a change is one `T!` and nothing is retyped; the same line serves a live
+voice, which reads the keys at its next note; one place holds the numbers. A key is named for the
+function's argument. Edges the recipes show: a key is letters, digits and underscores (mu reads
+`:name` that way; a hyphen is no key); `zip` reads keywords itself as part names, so a setting right
+before it is fetched with `T@` and no key is named `:pitches` or `:duration`; a quotation given to
+`T!` is a computed key, so a quotation that is an argument (a fitness function, a constraint, a
+`pull` body) is written inside the computed key; a computed key gives one value, so two results
+are gathered with `( … )`. The substitution happens only while a computed key or a voice runs, which
+is why the recipes run at the prompt with `T@@`. Rejected: converting all 58 (the first ten, the
+`see` recipes, the error recipes and the `$`-input recipes teach something the table would hide).
+
+## 2026-11-23 -- `@{ :key value … }`: a tctx written out, stored with `:tctx R!`
+
+A tctx could only be built key by key (`T!`), and `:tctx R@` gave `^{ tctx:  }`, the entries lost.
+`@{ … }` is a mu literal (`Settings` in `mu.ebnf`, like `( )` run now, its stack read as pairs); its
+own brackets because a `^{ }` has string keys and `!` instructions and the two must not be mixed
+(the user's suggestion). A value of its own (`v/Settings`, a vector of `[key value]`), not a Material:
+a tctx is session state, not music. `:tctx R!` replaces all the entries at once (a key left out is
+gone; one `reset!`, so a voice never sees half a table); `:tctx R@` gives the session's back, keys in
+order, a computed key as its quotation text, an entry made in Clojure with no text left out. `R!` of
+anything else onto `:tctx`, or of an `@{ }` onto another name, is refused. Rejected: a `^{ :key value }`
+(the same bracket for two kinds of key), and a special `tctx!` word (`R!` and `R@` already mean store
+and fetch). `@{ }` was once an algo's settings sign (2026-10-28, then `@^{ }`); that was removed with the recipe
+tree, so the sign is free and means this. The editor's TextMate grammar colours its `@{` and `^{`.
+
+## 2026-11-24 -- a chord symbol's tones are spelled by their degree
+
+`C4/1:7` printed `<C4 E4 G4 A#4>1` and `C4/1:m7` `<C4 D#4 G4 A#4>1`: the walker kept the MIDI
+numbers only, and the printer wrote flats only for a root written with a flat (`B&3:7`). Each tone
+now carries the letter its degree calls for (`tone-spellings` in the walker, kept as the leaf's
+`:spelling`): the root's letter moved up `step - 1` letters, the accidental whatever reaches the
+pitch, so a C7 has B&, a Cm7 E& and B&, a diminished seventh B&&. The printer uses it as a note's
+written token (`spelling-token`), after any token the text itself wrote; a tone it no longer names
+(the chord was transposed) is spelled as before. A bass note and a tone needing more than two
+accidentals fall back. The sound is unchanged. Rejected: spelling by the quality alone (a table of
+flat qualities misses `.9-`, `.5-` and the added steps).
+
+## 2026-11-24 -- a setting is written with its bang: `M:3/4` alone is no more
+
+mu once read a setting written without the bang, `M:3/4`, `T:8=200`, `vol:mf`, as the context holding
+it (`KeyLit` and `AssignLit` in `mu.ebnf`, rewritten to a `^{ }` in `musics.mu.grammar`), so `x M:3/4 with`
+worked beside `x !M:3/4 with` and `x ^{ !M:3/4 } with`. Three spellings of one thing; the bang-less
+one also needed an ordered choice (a leaf first, so `c:m7` stayed a chord) and sat next to the
+`name:` of an id. Removed: a setting is an instruction, `!M:3/4`, alone it is a context, and the rest
+is as it was. The error for the old spelling says so (`a setting is written with a bang: !M:3/4`).
+Nothing in the docs, the corpus or the `mus/` files used it; three test assertions did.
+
+## 2026-11-24 -- `value` and `to` are no more: a name for the session is bound with `:=`
+
+`5 value five` and `7 to five` (Forth's value) kept a number under a bare name and changed it, beside
+`'five 5 :=` and `\five`, which does the same: writing `:=` again rebinds the name, and a word
+defined earlier reads the new value (`: addn ( x -- y ) \n + ;`, 10 addn is 15, then `'n 7 :=`,
+and it is 17). `\name` also works inside a literal, which a `value` word cannot. Two ways to hold one
+thing, with two names that can differ (`'five 9 :=` left the word `five` at 7 and made a separate
+`\five`). Removed; `variable` stays, being a place that a second name can share and what a live
+voice's input is read through. The unknown-word message for the old names says what to write
+(`musics.mu.suggest/renamed`). A saved session writes a variable as `3 variable v` and a binding as
+`'five 7 :=` as before; nothing in the docs, the corpus or `mus/` used `value`, one test did.
+
+## 2026-11-25 -- `[: … :]` and `[:]` are no more: a repeat is written `repeat 2 [ … ]`
+
+`[: c d :]` was `repeat 2 [c d]` in repeat signs: the same Iterator, marked `:bars` so the printers
+wrote it back that way, and the word `[:]` (`repeats`) made one from a seq. Two spellings of one
+thing, a rule (`RepeatBars`), a walker branch, a mark carried through `repeat-parts`, `repetition`,
+`with-endings` and three printers, and a word whose only job was the mark. Removed; a repeat is
+`repeat 2 [ … ]`, or `2 times` on the stack, and prints as `repeat 2 [ … ]`. A repeat with endings
+is `repeat 2 [ … ] volta [ … ]`, as before. Nothing in the docs' examples, the corpus or `mus/` wrote
+repeat signs; tests converted.
+
+## 2026-11-25 -- a floating point value is printed with two decimals, for reading only
+
+`.`, `.s` and the cookbook's lines showed `65.43337461170353`, where `65.43` says what a person
+needs. `show` is also how a value is written to be read again (a saved session, a rebuilt list, `edit`,
+`par` and the other words that print and re-read), so it keeps every digit; `show-display`
+(`musics.mu.print`, `*decimals*` bound to 2) is the reading version, used by `.`, `.s` and
+`scripts/algo-cookbook.clj`. Only a float is rounded: a ratio, an integer and a pitch are as they were.
+Rejected: rounding in `show` itself (a saved `'x 0.123456 :=` would come back changed, and a rebuilt
+data list would drift each time it was rebuilt).
+
+## 2026-11-25 -- the helicopter view: structure is a literal, an operation is a word; `transpose` and the row forms take `[ ]`
+
+Checked against the aim of one way to do each thing, the `$( )` escape added a way: a bracket with an
+escape cannot hold an instruction, a jump mark or a `( )` group, the internal reader cannot read it
+(`read-text` of `[c4 $([d e] 2 times) f]` fails, so every reader would need the evaluator), `$` gets a
+fifth meaning, and the commonest structure of a score (repeat with volta) would read as code. It was
+built as a first slice (commit 3814d91) and reverted; `postfix-notation.md`, 7c and 7d keep the reasoning.
+
+The prefix commands are of two kinds. Stored structure (`repeat`/`volta`, `shuffle [ ]`, `rotate n [ ]`,
+`choose`, `alternate`, `grace`, the tuplet) is a literal for a container, as `[ ]` and `{ }` are; the
+postfix words build the same containers from values. An operation that acts on a part of a line
+(`transpose`, the row forms) is not a duplicate of the mu word: the word works on a value on the stack,
+the notation form on a region while the line is still being written, which a word cannot do inside a
+bracket, and LilyPond's `\transpose`, `\retrograde`, `\inversion` come in the middle of a line, so the
+importer needs it. They stay, with the body bracket the other commands already use: `transpose c d [ … ]`,
+`retrograde [ … ]` (the result spliced into the line, as before). `( )` is left to the tuplet's body and
+to the group.
+
+Removed: the one-time `shuffle ( )` and `rotate n ( )` (mu's `shuffle` and `rotate` do it on a value; the
+stored `shuffle [ ]`, `rotate n [ ]` remain) and the letters `R`, `I`, `RI`, `M` (`R [ … ]` is a rest followed by a seq, and one letter
+not allowed made the others odd): write `retrograde`, `inversion`, `retrograde-inversion`, `mirror`.
+
+## 2026-11-25 -- the tuplet is written `3:2[ c8 d e ]`
+
+With `transpose` and the row forms on `[ ]`, the tuplet was the one command left with a `( )` body (`Scope`).
+It takes the same `OpBody` now, so every command that changes a part of a line has a `[ ]` body, `Scope` is
+gone, and `( )` in the notation is the group `[a ( d e ) f]`, the slur glued onto a note, and `!name:( … )`.
+Printing writes it back the same way: `[3:2[C4/8 D4 E4]]`. The LilyPond importer emits `n:m[ … ]`.
+
+## 2026-11-26 -- a voice's scope in the tctx: `:bass/steps`
+
+A voice fed by a function of onset can have settings of its own: a key written with the voice before the
+slash, `5 :bass/steps T!`, a qualified keyword in the one table of the session's tctx. The voice reads
+`[scope tctx]` (`context/tctx-scope`, a view over the entries of that voice under their own name), so its
+value comes before the shared one and a computed key written once for everyone is worked out from each
+asking voice's own values. Chosen over a Context per voice (a second table to save, to show in the GUI and
+to keep in step) and over a prefixed key written by hand into each word. Checked first on two voices read in
+step: scopes do not leak, a change of the shared table reaches the voice with none of its own, and the
+memoized lookup is per leaf and per voice (`doc/md/why/scoped-tctx.md`, sections 2 and 8). `:voice/name`
+reads as the `Ref` of an input when the voice has one by that name, else as the qualified keyword; the
+inputs and their `@` and `!` go in the next step. Seeding of random keys (section 10 of the note) is not
+built.
+
+## 2026-11-26 -- the `$` inputs of a live word are entries of the voice's scope
+
+`5 8 'riff :bass ->` writes `:bass/onsets` 5 and `:bass/pulses` 8 into the tctx; the word reads
+`$onsets` through the voice's chain, so a voice with no entry of its own reads the shared one and an
+input can be a function of time or a computed key. `T@` and `T!` are the words to read and store one (a
+store is checked against the input's spec as before). `musics.mu.inputs` keeps the order of the names and
+the specs, and watches the tctx to run a plain word voice again when an input changes; its own atom of
+values, `ref-of` and the `Ref` it made are gone, and `:bass/onsets` always reads as the qualified keyword.
+`Ref` and `@`/`!` on it stay for Forth's `variable`, a different thing. The values now stay when the voice
+stops, by name, so `:bass ->` starts it as it was tuned and a value can be written before the voice
+starts; a saved session keeps them with the rest of the tctx. Lost: the error that named the inputs a voice
+has when one was mistyped (`:bass/pulse` is a key of the scope now).
+
+## 2026-11-27 -- a voice's keys written once: `:bass @{ … }` and `@{ … } :bass T!`
+
+Writing `5 :bass/steps T!`, `3 :bass/density T!` … for each key of each voice made the multi-voice
+tctx long to write and to read. In an `@{ }` a voice now nests, `:bass @{ :steps 5 :density 3 }`, read
+as the flat keys `:bass/steps`, `:bass/density` (the flat spelling still reads, the two are one thing)
+and printed back grouped, shared keys first, then each voice; a group nests with dots, `:drums @{ :kick
+@{ :steps 8 } }` is `:drums.kick/steps` (a Clojure keyword with dots in its namespace, which round-trips;
+more than one slash would not, and the grammar takes one). `T!` with an `@{ }` and a voice writes the block
+(value first, as everywhere in mu), refusing the whole of it when one input is out of its range; `T@` on a
+voice gives its block, `T_` takes it all out. A shared key called like a voice stays the key. The ranges
+themselves are not written in the tctx: they come from what reads a key, see `scoped-tctx.md`.
+
+## 2026-11-27 -- an input's range comes from the algos its word calls, and may be tied to another input
+
+The range of a `$` input was the widest of every loaded algo that reads a parameter of that name, so
+`onsets` was 0..32 from `euclid` and 0..16 from `necklaces`, and `lo` the widest of sixteen
+different things. `live/called-algos` finds the functions of `musics.algo` a word runs, following the
+words it defines; an input is read as those read it, and only when none of them reads the name does the
+old rule apply. The knowledge stays where the algo is, in its `:algo :params`; nothing is written in the
+tctx. A param may name another it must not pass (`:max-key`, `onsets` at most `pulses`) or fall below
+(`:min-key`): a write that breaks the tie is refused, a block of writes is checked as it will be, and the
+window's slider follows the other input. Chosen over a central registry keyed by name (the overlap of
+names is real, 24 of 63 shared names differ in range, and which meaning a name has depends on what reads
+it), and over namespaces for quantity domains (`pitch/lo`: the slash already means a voice or a library).
+
+## 2026-11-27 -- the alias of a namespace may have dots: `'rhythmic.pattern 'r.p reqalgo`
+
+An alias is a plain name, so a short alias had to be invented for each library and `pattern/` could clash.
+Now it may be several parts joined by dots, `r.p/euclid`, with the one slash a Clojure symbol allows (a
+dotted namespace and a single slash read and print back as written). The check in `require`/`reqalgo`
+(`short-name?`), the lookup of `ns/word` (`eval/lookup`) and `WordName` in `mu.ebnf` take dotted parts; the
+words are registered under the alias as before, and a saved session writes it as it is spelled. A quoted
+name of several parts alone, `'numeric.rng reqalgo`, used to be known as the namespace because a dot was
+not a short name; with dots allowed the choice between one and two arguments is made by `alias-arity`
+(an alias with dots only when a name is below it). An alias is just a string: nothing makes `r` exist for
+`r.p`. Aliasing a whole branch, `'rhythmic 'r reqalgo` for `r.pattern/euclid`, is left for later.
+
+## 2026-11-27 -- voices in groups: `:drums.kick` reads `:drums`, then the shared keys
+
+A voice's name may have dots, `:drums.kick`: it is in the group `:drums`, and its chain is
+`[drums.kick drums tctx …]`, so a key written once for `:drums` reaches every voice of the group, and one
+for the kick overrides it. The namespace of the key is the path (a Clojure keyword with dots in the
+namespace and one slash, which round-trips); `IdName` takes the dotted id, `tctx-scopes` makes a view for
+each level, `T@`, the inputs of a word voice and their watch fall back through the groups, and the
+settings window has a section for the group and one for each of its voices. Writing a group nested in an
+`@{ }` was already stored this way. Nothing about a voice's id changes for the engine: `:drums.kick` is a
+keyword like `:bass`.
+
+## 2026-11-26 -- one settings window for the shared tctx and every voice's scope
+
+`:tctx gui` and a word voice's `:bass gui` were two windows over what is now one table. They are one
+window: the shared keys first, then a section for each voice that has keys of its own (its inputs in
+the order of the word, then the rest by name), a key shown without the voice's name. An input is a slider
+in the range of its spec (a store is checked, a refusal shown); another key a free slider with the zoom
+buttons; a `reset` button on a key that is not an input takes it out of the scope (`T_`), so the voice
+reads the shared one again (an input has none: the word needs a value). `:bass gui` opens the window
+scrolled to that voice's section. `musics.gui.params` and its algo grouping are gone; the algo is no
+longer named in the window.
+
+## 2026-11-27 -- seeds for random keys: `:seed`, `:bass/seed`, `:none`, and the session's
+
+The random words drew from one global stream, so a voice's values depended on how many draws another
+voice had made and on the order the sender thread read them: a seed did not repeat a piece with two voices
+(`scoped-tctx.md`, section 8). A computed key now draws from an RNG of its own, seeded from the seed in
+force, the key it is stored under and the beat (`musics.mu.seeding`, bound as `rng/*rng*` around the
+function of the key), so a draw is a function of those and nothing else. A key written at the shared level
+is the same draw for every voice at a beat (the key has no voice in it); one written in a voice's scope
+(`:bass/r`) has the voice in its name, so it is the voice's own. The seed is a tctx key: `:seed`,
+`:bass/seed`, `:drums/seed` for a group, nearest first; a number, or `:none` for the clock. With none
+written the session's seed is used, the shared RNG's, drawn from the clock at start and shown in the
+banner; `N rng/seed` sets it. Chosen over modes (`:piece`, `:voice`, `:key`, `:voice-key`): once a draw is a
+function of the beat there is no stream to share, and who shares a key is where it is written. Left as
+they were: the random words outside a key (the shared stream), and the notation's shuffle, choose and
+alternate, which use the session seed and not `:seed`. `N rng/seed` and `:seed` are two ways to set a
+seed (the session's and the keys'), not one: `rng/seed` is a word of the algo namespace and cannot reach
+the tctx; `:seed` wins for the keys.
+
+**2026-11-28 — A setting that changes while a voice plays is written `:steps 3 5@4`, stored as a step envelope in the tctx.**
+Decided against: (1) a separate word to write a curve (`>tctx`, as `>ctx` makes a `^{ }`); (2) `:steps 3 :steps 5@4` or `:steps [3 5@4]`; (3) ramps in the first slice; (4) the time counted from the piece.
+Why: the tctx is a `Context` and a voice reads it through `lookup` at the onset of the leaf asking, so an `Envelope` in a key was already read at that time (tried first, in a playing source, before any syntax); only writing one was missing. `@` already counts whole notes in a context (`^{ !vol:90@2 }`), so `@4` is four whole notes, `@1/4` a quarter, `@30` thirty, and a bare `4` after `@` is not a quarter note (the grammar's At fixes it). The user chose `:steps 3 5@4`: after a key and its value, points follow without repeating the key; a first value with no `@` stands at 0, the points must follow each other in time (out of order is refused, not sorted), each write replaces the whole curve. Steps by default; a ramp is the next entry. The time counts from the start of the voice that reads it, which is the onset a voice gets; a curve on the piece's clock would need the voice's start offset and is left out. A curve of a word voice's input is checked at every time either input has a point and at 0, so `onsets` at most `pulses` is kept at each beat, and a block of two curves is checked as a whole. `T@` and `:tctx R@` print a curve back as `3 5@4`; a saved session already keeps envelopes, so it round-trips; the settings window shows the value at the moment it is opened and does not edit a curve.
+
+**2026-11-28 — A ramp in a tctx curve is `<` or `>` after a number, `:steps 3< 9@4`; a whole-number input is read rounded while it glides.**
+Decided against: (1) a curve word or a `:curve` key beside the values; (2) ramping every point to the next by default; (3) rounding where the value is stored or in the lookup; (4) the other shapes (`smooth`, `ease`) in the first version.
+Why: a context already writes a ramp as a mark after the value (`!vol:50< !vol:90@2`), so a value with `<` or `>` glides to the next point and means the same everywhere; `PointValue` in `mu.ebnf` takes a number, an optional mark and an optional `@time` (`3<`, `5@4`, `3@1<`; the mark's rule is `PointRamp`, as `RampMark` is the text grammar's). The point is stored with `:lin-up` or `:lin-down`, which `env-get` already interpolates exactly (the in-between of ratios is a ratio, 3/2, not 1.5). The tie between two inputs needs no new check: a linear ramp between two points keeps `a <= b` everywhere when it holds at every point of either, and the check already runs at those times; a rounding of both sides keeps it too. A ramp must glide to something, so the last point may not carry a mark, and a later point needs its time (`3< 9@4`, not `3< 9<`). Rounding is where the voice reads: `onset-source` rounds a number that is not whole for an input whose spec is `:int` (3/8 of the way from 0 to 4 reads as 2); a computed key and `T@@` get the value as it is. A word voice that is not a function of the onset reads a curve once, at its start: it is re-run on a change, not at each leaf.
+
+**2026-11-28 — One order for the time and the ramp in a context instruction: `!vol:50@1<`, and a value with its timed ramp is `!vol:45@2<14/4:90`.**
+Decided against: (1) keeping `!vol:50<@1` beside the new order; (2) `@t` at the end of the combined form, `!vol:45<14/4:90@2`; (3) a start value that is a tempo mark or a ratio.
+Why: the user asked for one order, time then mark, since `!vol:45<@2` followed by a duration (`<@214/4:90`) cannot be read and `@2` after the target reads as "90 at two". `Assignment` in `musics.ebnf` is `Value At? RampMark` and `Value At? CombinedRamp` (a `Direction`, an optional curve letter, the duration, `:` and a `Target`), so a value, where it stands and the ramp from it read left to right; `!vol:50<@1` is no longer a form (it was written nowhere but the docs and tests; the importers write `!vol:mf<`). It holds for every key written `!key:value` (not `!key:`, which has its own rule, and not a bare `!mf`); the start is a number or a dynamic mark, so `!tempo:4=120<4:90` is refused, since its note value and the target's plain BPM would be two units in one instruction. The walker appends the value with the ramp's interpolation at its time and the target at that time plus the duration, held; the instruction prints back in the written order, the duration reduced (`14/4` as `7/2`). The tctx takes the same shape, `:steps 3@2<4:9`, stored as the two points and printed as them (`3@2< 9@6`).
+
+**2026-11-28 — Edge cases of a value with its ramp: no length, a divide by 0, a name that is no dynamic mark; before its first point a curve says nothing.**
+Found by trying them: `!vol:45<0:90` put the target on the start (the 45 was lost) and is refused ("a ramp needs a length above 0"); `1/0` as a duration (`!vol:45<1/0:90`, `@1/0`) threw a bare `ArithmeticException` and now says "nothing divides by 0" (`leaf-parser/parse-duration-atom`, so every duration); `!instrument:violin<4:90` parsed as a ramp of program numbers and is refused, the start being a number or a dynamic mark; the tctx's refusals name the points in the order they are written (`3@0< 9@0`). Left as it is: a curve whose first point is later says nothing before it (an `Envelope` with no point yet is skipped by the lookup), which is what a context does too and fits the chain: a voice's own curve falls back to the shared key until it starts, a shared one is missing until then. Forcing a point at 0 was rejected: it would print a value the user did not write. A ramp on a meter or an instrument number still passes where the start is a number (`!instrument:40<4:90`): not harmful, not used.
+
+**2026-11-30 — The rows of the root and context windows are read-only; a click on one opens a small editor window for that key.**
+Decided against: (1) a disabled slider for the bar (greyed, and a disabled node takes no click, so the row would not see one); (2) one editor window shared by every row; (3) keeping the click on a label as "back to the default".
+Why: the windows held thirty sliders each with two zoom buttons and two bounds, which made reading the values harder than editing them. A row is now the label, the value and a marker on a bar (`ui/value-row`: a slider that is `mouse-transparent` and not focus traversable, so a click reaches the row, which opens the editor); the editor (`popup-view`) is what a row was before: the slider with its bounds and `z`/`Z`, the window's HOT/cold arm (the one flag of that window, so arming it in the root panel arms it in every editor), a `default` button (the label's old click) and Close, Esc too. There is one window per key (`:popups` of `musics.gui.state`, a renderer mounted for each in `sync-popup-windows!`, as the context windows are), opened where the click was, left where it is by a second click, closed with the window it belongs to. Dropdowns and switches stay in the row. The Settings window (the tctx) is unchanged for now; a drawn envelope, read-only in the row and draggable in the editor, is the next step.
+
+**2026-11-30 — The L button of a window is a compact view: pressed, each row is its label and its current value, read-only; not pressed (the default), all of it.**
+It hid the labels and left the bare sliders (`show-labels?`, default true), which with read-only rows meant a bar with no name. The flag is now `compact?` (default false) and `toggle-compact!`: a compact row has no bar (`ui/value-row` with `:compact? true`) and a dropdown or switch is shown as its label and its current name (`choice-control`); a click on a compact slider row still opens the editor, which is always the full slider. U, S and HOT are unchanged.
+
+**2026-11-30 — No L button: every row of the root and context windows is read-only, dropdowns included; a click opens the window that edits it.**
+Replaces the compact view of the entry above (it was one way to read the window, and the default one was now already read-only). A slider is `Label  value  ----*----`, a dropdown or a switch its label and its current name (`read-row`), and a row of several, Key's tonic and scale or Instrument and Kit, one row that opens one window for all of them (`:popups` keeps the row's keys, `popup-view` shows the slider with `z`/`Z` or the dropdown or toggle of each, with HOT, `default` for a slider and Close). The window holds nothing that can be edited in place, so it is as wide as its slider row (label 90, value 60, bar 180) and no wider. `compact?`, `toggle-compact!` and the `L` button are gone; `U`, `S` and HOT stay.
+
+**2026-11-30 — The bar of a read-only row is 180 wide, the editor's slider stays 360.**
+A bar only shows where a value stands, and with half the width the root and context windows are about 340 px plus padding and the scroll bar; the slider of the editor window is what a value is set with, so it keeps its 360 for precision.
+
+**2026-11-30 — An editor window is showing only while `:popups` has it; the Close button hides it through the state, not only by unmounting its renderer.**
+Close removed the entry from `:popups`, and `sync-popup-windows!`, a watch on the state, unmounted the window's renderer, which hides the stage. But the renderer of the window is a watch on the same state too, and the watches of an atom run in no particular order: one that ran after the unmount rendered the window again, a new stage that showed itself, so the window seemed not to close. Now the description is `:showing (contains? popups [id key])`, so a render after the close hides it whatever the order. The same ordering can happen for a context window on `unwatch`; it is not changed here.
+
+**2026-11-30 — The root panel has no HOT/cold button: the root is always hot.**
+HOT came from the original GUI's record-arm button: cold, a drag moved the preview only, hot it was written to the real Context, so values could be rehearsed before they were heard. For the root panel (the session's defaults) that is not wanted: what is moved there is heard. `hot?` in `musics.gui.state` is true for `:ROOT`, and the button is not drawn in the root window or in the editor window of one of its keys; a watched part keeps it. `U` is unchanged: it gangs a write onto every other window that is also unified (`set-param!`'s fan-out, each peer still gated by its own HOT), as the original GUI's U ganged the sliders of its voices; a test covers it. A write in a unified part's window also goes to the root's defaults when the root is unified, which can surprise.
+
+**2026-11-30 — HOT is back on the root panel, cold at first; the HOT of an editor window overrides the window's for the keys it edits.**
+Replaces the entry above that made the root always hot: HOT was how changes were collected and applied in one go (cold, a drag moves the preview; arming writes every previewed value at once), and the root lost that. The root is cold again, as every watched part is. An editor window has its own HOT (`toggle-popup-hot!`, the override kept in `:popups` and gone with the window): it shows the window's state until pressed, and then decides for the keys the window edits, so a volume can be heard at once while the rest of a cold root waits, or held back while a hot root is heard. Pressing it to hot writes the previewed values of its keys. `hot?` takes the key (`apply-param!`, `apply-combo!` ask it, and so do the peers of a unified write); the window's own flag is what `toggle-hot!` flips.
+
+**2026-11-30 — The editor windows have no HOT/cold button; they follow the window they belong to.**
+Replaces the override of the entry above (`toggle-popup-hot!` and the per-window `:hot?` in `:popups` are gone, `hot?` is the window's flag again). A second arm on every small window made the state of a key depend on two buttons, and the one that mattered was the window's, where the user collects and applies changes. What is moved in an editor window is written when its window is hot and kept as a preview while it is cold, as before the editor windows existed; arming the window writes it with the rest.
+
+**2026-12-01 — The editor windows are utility stages that cannot be resized: no hide and no resize buttons.**
+A small window that holds one row's controls has nothing to hide or enlarge; it is closed with `Close`, Esc or its close button. `:style :utility` (JavaFX's utility decoration: a close button only) and `:resizable false` on its stage. The style is fixed when the stage is created, which is when the window opens; how a window manager draws a utility window is its own business (some still draw a minimize button), the code asks for the least.
+
+**2026-12-01 — An editor window has one zoom button: Z goes in three times, the fourth click is the whole range.**
+It had `z` (in, up to four steps, stopping at the floor) and `Z` (one step back). With two buttons, reaching the whole range again took as many clicks as were made, and a fifth `z` did nothing. `zoom-cycle!` (`musics.gui.state`) calls `zoom!` for the first three clicks and clears the zoom on the fourth; a range already at `zoom!`'s floor is cleared at once, so a click always does something. `zoom-out!` and the `:zoom`/`:zoom-out` events are gone from the windows (the Settings window has its own buttons, unchanged).
+
+**2026-12-01 — Z is a cycle of four fixed views (whole, a half, a quarter, an eighth), not repeated halving that stops at a floor.**
+The first version called `zoom!` three times and cleared on the fourth. `zoom!` halved around the value by the nearer end and stopped under a floor (a sixteenth of the range), and the cycle took a stop as "back to the whole": so on a key where the second halving was under the floor (humanization) Z went in, out, in, out, and on a value at an end of its range (swing at 0.5..0.75) or past it (tempo 20 of 30..300) it never zoomed at all. `zoom-cycle!` now keeps a level 0..3 per key and window and sets the view to the range divided by 2^level, around the value and slid back inside the range, so every click changes the view and the fourth is the whole range, whatever the value is. `zoom!`, `:zoom-steps` and the use of `:zoom-floor` are gone from the windows (the floor stays in the specs).
+
+**2026-12-01 — A value that changes over time is drawn in its row, read-only: a line from point to point with a dot on each.**
+Step one of showing envelopes (editing by dragging the points is the next). `musics.gui.envelope` turns the points of an `Envelope` into data, no JavaFX: the line is what the engine reads (a step flat to the next point then a jump, a linear ramp straight, the eases sampled with `context/easing` itself, the last value held), the bounds are the key's range or the points' with a tenth to spare, and `layout` gives pixels with a higher value higher; `ui/envelope-view` draws it as a pane of one polyline and a circle for each point, 180 wide as the bar, mouse-transparent so a click still reaches the row and opens the editor. A watched part reads, when it is watched, the keys whose own envelope has two or more numeric points (`:envelopes` in its entry; the root's values are bare, so it has none); the row of such a key is the label, `first→last` and the drawing instead of the bar. The Settings window draws a tctx curve beside its text. Not yet: the editor window is still the slider, which writes the one value at the last point of the envelope (as it always did), and a part's drawing is read when it is watched, not refreshed when its music is edited.
+
+**2026-12-01 — A curve of a watched part is edited by dragging its points in the editor window.**
+The editor window of a key that changes over time shows `ui/envelope-editor` (600 by 240, a grid with a line for each whole note and each quarter of the range, the line, a dot for each point, the selected one filled) in place of the slider; the maths is pure data in `musics.gui.envelope` (`unlayout`, `move-point`, `insert-point`, `remove-point`, `set-shape`) and the state functions `env-move!`, `env-add!`, `env-remove!`, `env-shape!` write the preview `[:watched id :envelopes key]` and, while the window is hot, a new `Envelope` of the points into the Context (an edit while cold is written by arming). Choices: a time span fixed when the window opens (the points doubled, four whole notes at least), or the picture would move under the pointer as the last point is dragged; times snap to 1/16, whole numbers where the key's range is, two decimals otherwise, and a point stays a grid away from its neighbours, so the points stay in time order; the first point at 0 stays at 0; a new point takes the shape of the one before it; a curve is never cut to one point (`delete point` stops at two); a pointer's place is found with the dot's parent's coordinates, since a drag belongs to the dot it began on. Found on the way: arming a window wrote every watched value as one value at its last point, which for a key with a curve overwrote the end of it with the value at time 0; a curve is now written as itself. Not yet: the Settings window's tctx curves (they go through the checks of the tie between inputs, the next step), exact values by typing, ganging a curve with `U`, a curve whose edit is saved back into the part's text (an edit is to the Context, as a slider's is), and a longer span than the one the window opened with.
+
+**2026-12-01 — A tctx curve is edited in the Settings window, under its row, with the checks of a write.**
+`ui/envelope-panel` (the label, the drawing to drag, the shape buttons and `delete point`) is shared with the part windows. In the Settings window a click on the drawing of a curve opens the editor under its row (`::edit-curve`; the same click closes it, one editor at a time); the points are moved, added, removed and given a shape with the pure functions of `musics.gui.envelope` and every change is written with `store!`: through the spec of an input (`inputs/put!`), so a point out of its range or one that breaks the tie between two inputs is refused, the window shows why (`:message`) and the curve stays as it was, and for a shared key through `tctx!`. The editor's range is the input's spec, else the values' with half their spread to spare (`free-range`); its span is fixed while it is open, as the part windows' is. Only the shapes the text can write are offered, `step` and a ramp (`tctx-shapes`): a smooth or an ease curve would be stored and played but printed back as a step by `T@` and `:tctx R@`, which would lose it. Whole numbers when the input is `:int` or every value is. The handler takes an optional `:at [x y]` in an event in place of the mouse, which is how it is tested without a window.
+
+**2026-12-01 — The editor of a tctx curve is a small window of its own, not a panel under the row.**
+Replaces the placement of the entry above (the editor, its checks and its shapes are as they were). The Settings window has a second renderer on its state, `popup-view`: a utility stage that cannot be resized, showing while `:editing` is in the state, at the screen position of the click (`:pos`), with the editor, the message of a refused write and Close (Esc too). Closing is a change of the state (`::edit-close`), so the window hides itself whatever the order of the state's watches, as the part windows' editors do; a click on the drawing of another curve changes the key being edited, and a click on the same one leaves it. `close!` unmounts both renderers.

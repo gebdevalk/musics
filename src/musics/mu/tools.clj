@@ -97,6 +97,20 @@
 (word! "music" "[n]" "( x... n -- m )  the top n one after another, each an element, written [2] [3] … : [c d] [e f] [2] gives [[c d] [e f]]"
        (top-n "[" "]" #(mt/line (map (partial mt/sounding! "[n]") %))))
 
+;; ^{2} ^{3} …: the instructions of the top n contexts, in order, in one
+(word! "music" "^{n}" "( c... n -- c )  the top n contexts in one, their instructions in the order they lay, written ^{2} ^{3} … : ^{ !mf } ^{ !tempo:90 } ^{2} gives ^{ !mf !tempo:90 }"
+       (fn [s]
+         (let [n (peek s) s (pop s) w (str "^{" n "}")]
+           (when (< n 2) (e/mu-error (str w ":") "takes 2 or more, as ^{2}"))
+           (need s n w)
+           (let [items (subvec s (- (count s) n))]
+             (when-let [bad (first (remove #(= :CONTEXT (mt/kind %)) items))]
+               (e/mu-error (str w ":") "takes contexts ^{ … }, got" (p/show bad)))
+             (conj (subvec s 0 (- (count s) n))
+                   (mt/read-text (str "^{ "
+                                      (str/join " " (map #(-> (p/show %) (str/replace #"^\^\{ (?:[^\s:]+: )?" "") (str/replace #" \}$" "")) items))
+                                      " }")))))))
+
 (word! "music" "{+}" "( m1 m2 -- m3 )  the parts of the two in one { }: {[a] [b]} {[c] [d]} {+} gives {[a] [b] [c] [d]}; a seq is one part"
        (fn [s]
          (need s 2 "{+}")
@@ -127,7 +141,27 @@
              (e/mu-error "zip: needs 2 or more values to put together, has" (count xs)))
            (conj below (mt/zip-parts xs)))))
 
-(word! "music" ">ctx" "( | :duration d :key v ... -- ctx )  a control as a context: above a | mark, :duration and one or more context keys (:volume :Tempo :pan :Key …), each a stream, and an optional :curve (step lin smooth in out). The steps follow each other by the durations, each value holding until the next (step) or gliding to it; the longest finite column sets how many, the shorter ones cycling: | :duration '[1/1 ./. 2/1] :volume '[50 70 90] >ctx gives ^{ !volume:50 !volume:70@1 !volume:90@2 }, laid under music with with"
+(defn- one-leaf
+  "zip's parts for one note from xs: a duration, a pitch, then :part value pairs,
+   each value a column of one."
+  [xs]
+  (let [[d p & more] xs]
+    (when (odd? (count more))
+      (e/mu-error "leaf: a :part wants its value --" (p/show (last more))))
+    (when-let [k (first (remove keyword? (take-nth 2 more)))]
+      (e/mu-error "leaf: after the pitch, write :part value pairs (:volume 80) -- got" (p/show k)))
+    (mt/zip-parts (into [:duration [d] :pitch [p]]
+                        (mapcat (fn [[k v]] [k [v]]) (partition 2 more))))))
+
+(word! "music" "leaf" "( duration pitch -- m ) or ( | duration pitch [:part value]... -- m )  one note from single values, zip for one leaf at a time: a duration (a number, or a rest or skeleton from pul>evnt), a pitch (a list for a chord), then any :part value pairs above the | mark -- :volume 80 :pan -1 :instrument 12 :articulation :staccato. A rest for the duration gives a rest, the other values unused: | 1/16 64 :volume 80 :pan -1 leaf, or a pulse's flag: | '[0] 1/16 b/pul>evnt 0 @ 64 leaf. What comes back is what zip gives, a seq of that one note"
+       (fn [s]
+         (let [has-mark (some v/mark? s)
+               [below xs] (if has-mark (e/to-mark s) [(subvec s 0 (max 0 (- (count s) 2))) (vec (take-last 2 s))])]
+           (when (< (count xs) 2)
+             (e/mu-error "leaf: needs a duration and a pitch, has" (count xs)))
+           (conj below (one-leaf xs)))))
+
+(word! "music" ">ctx" "( | :duration d :key v ... -- ctx )  a control as a context: above a | mark, :duration and one or more context keys (:volume :Tempo :pan :Key …), each a stream or a single value (:Tempo 100 is :Tempo '[100]; :articulation 1.0, the share of its length a note sounds, is a key here), and an optional :curve (step lin smooth in out). The steps follow each other by the durations, each value holding until the next (step) or gliding to it; the longest finite column sets how many, the shorter ones cycling: | :duration '[1/1 ./. 2/1] :volume '[50 70 90] >ctx gives ^{ !volume:50 !volume:70@1 !volume:90@2 }, laid under music with with"
        (fn [s]
          (let [[below xs] (e/to-mark s)]
            (conj below (mt/control->ctx xs)))))
@@ -189,7 +223,9 @@
       (when (empty? alts) (e/mu-error (str word ":") "nothing to choose from"))
       (when (and ws (not= (count ws) (count alts)))
         (e/mu-error (str word ":") (count ws) "weights for" (count alts) "alternatives -- give one weight each"))
-      (conj (pop s) (mt/read-text (str kw (when ws (str " " (str/join "," ws))) " [" (str/join " " (map p/show alts)) "]"))))))
+      (when (and ws (not-any? pos? ws)) (e/mu-error (str word ":") "the weights must not all be 0"))
+      (conj (pop s) (or (mt/marked-seq (mt/line alts) (cond-> {(keyword kw) true} ws (assoc :weights ws)))
+                        (mt/read-text (str kw (when ws (str " " (str/join "," ws))) " [" (str/join " " (map p/show alts)) "]")))))))
 
 (word! "music" "[|]" "( x q... [weights] -- m ) or ( x [weights] -- m )  choose [ … ]: one of the alternatives, picked at random each time it plays -- the quotations on top applied to x ([c d e g] '([I]) '([R]) [|]), or without them x's own elements ([[c d] [e f]] [|]); data of weights on top, one each, weighs them ([[c d] [e f]] '[3 1] [|])"
        (alternatives-word "[|]" "choose"))

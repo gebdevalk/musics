@@ -9,11 +9,12 @@
    (ns/word). An error leaves the stack as it was."
   (:require [clojure.string :as str]
             [instaparse.core :as insta]
+            [musics.algo.numeric.rng :as rng]
             [musics.common.music-elements :as el]
             [musics.input.reader.builder :as builder]
             [musics.mu.grammar :as g]
-            [musics.mu.inputs :as inputs]
             [musics.mu.print :as p]
+            [musics.mu.seeding :as seeding]
             [musics.mu.suggest :as suggest]
             [musics.mu.value :as v]
             [musics.registries :as reg]
@@ -99,7 +100,7 @@
   "The entry a name refers to: ns/word directly, else the one in the
    namespaces in use; nil if none, an error if several."
   [st name]
-  (if-let [[_ ns w] (re-matches #"([a-zA-Z_][a-zA-Z0-9_\-?>+]*)/(.+)" name)]
+  (if-let [[_ ns w] (re-matches #"([a-zA-Z_][a-zA-Z0-9_\-?>+]*(?:\.[a-zA-Z_][a-zA-Z0-9_\-?>+]*)*)/(.+)" name)]
     (get-in st [:ns ns w])
     (let [found (keep (fn [ns] (when-let [e (get-in st [:ns ns name])] [ns e])) (:use st))]
       (case (count found)
@@ -183,7 +184,7 @@
     (cond
       (str/starts-with? msg (str name ":")) ex
       (re-find #"^\S+:\s" msg)            (if (:mu/error (ex-data ex)) ex (ex-info msg {:mu/error true}))
-      :else (ex-info (str name ": " msg) {:mu/error true}))))
+      :else (ex-info (str name ": " msg) (assoc (ex-data ex) :mu/error true)))))
 
 (def ^:dynamic *lookup*
   "nil, or a function of a keyword: its value, or nil when there is none. A voice
@@ -194,7 +195,7 @@
   "Call f (no arguments) with get, a function of a keyword that answers its value
    or nil, bound as *lookup*: a keyword argument of a word that get answers is
    that value (run-var). get closes over what it asks, a context chain with a tctx
-   in front and the time: (musics.domain.context/getter chain beat), one for each
+   in front and the time: (musics.domain.context/getter chain onset), one for each
    leaf, so its lookups are one pull."
   [get f]
   (binding [*lookup* get]
@@ -311,12 +312,16 @@
 
 (defn derived-fn
   "The function (f time get) of a tctx entry computed by quotation q: run with
-   :beat and every key the lookup holds as keyword arguments."
+   :onset and every key the lookup holds as keyword arguments."
   [q]
-  (fn [beat get]
-    (with-lookup (fn [x] (if (= x :beat) beat (get x)))
-      #(let [left (call [] q)]
-         (when (seq left) (peek left))))))
+  (fn [onset get]
+    (let [run #(with-lookup (fn [x] (if (= x :onset) onset (get x)))
+                 (fn [] (let [left (call [] q)]
+                          (when (seq left) (peek left)))))]
+      ;; what the key draws from is seeded by the seed, the key and the beat (musics.mu.seeding)
+      (if-let [r (seeding/rng-for musics.domain.context/*derived-key* onset)]
+        (binding [rng/*rng* r] (run))
+        (run)))))
 
 (defn call
   "Run a quotation on stack."
@@ -330,19 +335,54 @@
   (let [x (second node)]
     (if (vector? x) (second x) x)))
 
+(defn- settings-pairs
+  "The pairs [[:key x] …] of what a @{ } ran: each key and its value, then the points that follow it
+  (5@4), which make the value a curve, :steps 3 5@4: 3 from the start, 5 from four whole notes on.
+  A point with a < or > glides to the next one: :steps 3< 9@4."
+  [xs]
+  (loop [xs (seq xs) pairs []]
+    (if-not xs
+      pairs
+      (let [[k & more] xs]
+        (when-not (keyword? k) (mu-error "@{ }: a key is a keyword, :reps -- got" (p/show k)))
+        (when (empty? more) (mu-error "@{ }:" (pr-str k) "has no value"))
+        (let [[x & more] more
+              [pts more] (split-with v/timed? more)
+              pt         (fn [t] (let [p [(or (:time t) 0) (:value t)]]
+                                   (cond-> [(cond-> p (:ramp t) (conj (:ramp t)))]
+                                     ;; a ramp written with its end: the target, held from there
+                                     (:span t) (conj [(+ (first p) (first (:span t))) (second (:span t))]))))
+              points     (into (if (v/timed? x) (pt x) [[0 x]]) (mapcat pt) pts)
+              shown      (fn [[t y r]] (str (p/show y) "@" t ({:up "<" :down ">"} r)))]
+          (when-let [t (first (filter #(nil? (:time %)) pts))]
+            (mu-error "@{ }:" (pr-str k) "a point after the first needs its time, 5@4 -- got" (p/show (:value t))))
+          (when-not (apply < (map first points))
+            (mu-error "@{ }:" (pr-str k) "has points that do not follow each other in time:" (str/join " " (map shown points))))
+          (when-let [l (let [l (last points)] (when (nth l 2 nil) l))]
+            (mu-error "@{ }:" (pr-str k) "a ramp glides to the next point, which" (shown l) "has none"))
+          (recur (seq more) (conj pairs [k (if (or (v/timed? x) (seq pts)) (v/->Curve points) x)])))))))
+
 (defn- run-item
   "Run one parse node on stack, in env ({:locals :values}): values maps a
    literal node to the value it was read as."
   [stack node env]
   (case (first node)
     (:SignedInt :SignedFloat :SignedRatio) (conj stack (number-value (first node) (second node)))
+    :PointValue (let [[_ num & more] node
+                      kid  (fn [tag] (some #(when (= tag (first %)) %) more))
+                      ramp (when-let [r (kid :PointRamp)] (if (= "<" (second r)) :up :down))
+                      dur  (fn [n] (rationalize ((requiring-resolve 'musics.input.reader.walker/parse-duration-expr-node) n)))
+                      at   (some-> (kid :PointAt) (nth 1) dur)
+                      span (when-let [[_ d t] (kid :PointSpan)] [(dur d) (peek (run-item [] t env))])]
+                  (conj stack (v/->Timed (peek (run-item [] num env)) at ramp span)))
     :BareDuration (conj stack ((requiring-resolve 'musics.input.reader.walker/duration-value) node))
     :StringLit (conj stack (second node))
     :Mark      (conj stack (v/->Mark (count (second node))))
     :KeyValue  (conj stack (or (el/parse-key (second node))
                                (mu-error (second node) "names no key -- a tonic (# sharp, & flat) and a scale: D.major, B&.minor, F#.dorian")))
+    ;; :voice/key is the qualified keyword of a voice's scope in the tctx (:bass/steps T! )
     :IdName    (let [[_ id input] node]
-                 (conj stack (if input (inputs/ref-of (keyword id) input) (keyword id))))
+                 (conj stack (if input (keyword id input) (keyword id))))
     :PcSet     (conj stack ((requiring-resolve 'musics.mu.pcset/read-node) node))
     :Local     (let [n (second node)]
                  (if (contains? (:locals env) n)
@@ -379,11 +419,17 @@
                  (conj below ((requiring-resolve 'musics.mu.tools/gathered) xs)))
                ;; what it makes follows its first value: music a seq, plain values a '[ ]
                (conj stack ((requiring-resolve 'musics.mu.tools/gathered) xs))))
+    ;; :bass @{ :steps 5 } is :bass/steps 5
+    :Settings (let [pairs (v/flatten-settings (settings-pairs (run-items [] (vec (rest node)) env)))]
+                (when-let [d (first (filter #(> (val %) 1) (frequencies (map first pairs))))]
+                  (mu-error "@{ }:" (pr-str (key d)) "is written twice"))
+                (conj stack (v/->Settings pairs)))
     :Word (run-word stack (node-name node))
     :Retrograde (run-word stack "[R]")
     :Measures   (run-word stack "[[]]")
     :Parallels  (run-word (conj stack (parse-long (second node))) "{n}")
     :Lines      (run-word (conj stack (parse-long (second node))) "[n]")
+    :Contexts   (run-word (conj stack (parse-long (second node))) "^{n}")
     ;; a literal: the value it was read as, with the input
     (if-let [i (:mu/index (meta node))]
       (conj stack (nth (:values env) i))
@@ -392,11 +438,11 @@
 (defn- name-asked-for
   "When node is help, see, about, marks, value (or settings, with no voice on top) and the next item is a plain word, that
    word's name: help dup, see dup and about tempo read the word as Forth's see
-   does, not run it ('dup help and \"dup\" help are the same); 5 value five,
-   5 variable five and 7 to five read the name they define or change. Else nil."
+   does, not run it ('dup help and \"dup\" help are the same); 5 variable five
+   reads the name it defines. Else nil."
   [stack node following]
   (when (and (vector? node) (= :Word (first node))
-             (or (#{"help" "see" "about" "marks" "variable" "value" "to"} (node-name node))
+             (or (#{"help" "see" "about" "marks" "variable"} (node-name node))
                  (and (= "settings" (node-name node))
                       (not (let [t (peek stack)] (or (keyword? t) (integer? t))))))
              (vector? following))
@@ -405,17 +451,70 @@
       ;; a bare letter reads as a note (about c, about e): its text is the name
       (:mu/index (meta following)) (re-matches #"[A-Za-z]+" (str (:source (meta following)))))))
 
+(def ^:dynamic *origin*
+  "Where the text being read comes from, for the places an error names: the
+   path of a file being loaded, else \"input\"."
+  "input")
+
+(def ^:dynamic *start-moment*
+  "nil, or an atom holding the moment (System/nanoTime) the first voice of the input
+   being run started: the voices an input starts share it, so a voice started later
+   (1/8 later) is exactly that much behind the one before it, however long the starting
+   of each took."
+  nil)
+
+(def ^:private max-frames 8)
+
+(defn- frame-text
+  "\"word (origin:line:col)\" for a Word node, where it was written."
+  [node]
+  (let [{:keys [file line col]} (:at (meta node))]
+    (str (node-name node) (when line (str " (" file ":" line ":" col ")")))))
+
+(defn- with-frame
+  "The error e as a mu error that also says where it passed through: node's word
+   and where it was written, added to the words it already ran through, innermost
+   first, in its message and in :mu/frames."
+  [e node]
+  (let [d      (ex-data e)
+        base   (or (:mu/base d)
+                   (if (instance? clojure.lang.ExceptionInfo e)
+                     (ex-message e)
+                     (str (.getSimpleName (class e)) ": " (ex-message e))))
+        frames (conj (vec (:mu/frames d)) (frame-text node))
+        msg    (str base
+                    (apply str (map #(str "\n  in " %) (take max-frames frames)))
+                    (when (> (count frames) max-frames) "\n  ..."))]
+    (ex-info msg (assoc d :mu/error true :mu/base base :mu/frames frames)
+             (if (:mu/frames d) (ex-cause e) e))))
+
+(defn- run-located
+  "run-item, an error from a word told where that word is."
+  [stack node env]
+  (if (= :Word (first node))
+    (try (run-item stack node env)
+         (catch clojure.lang.ExceptionInfo e
+           (if (:mu/bye (ex-data e)) (throw e) (throw (with-frame e node))))
+         (catch Exception e (throw (with-frame e node))))
+    (run-item stack node env)))
+
 (defn run-items [stack nodes env]
   (loop [s stack nodes (seq nodes)]
     (if-let [[node & more] nodes]
       (if-let [asked (name-asked-for s node (first more))]
-        (recur (run-item (conj s (symbol asked)) node env) (next more))
-        (recur (run-item s node env) more))
+        (recur (run-located (conj s (symbol asked)) node env) (next more))
+        (recur (run-located s node env) more))
       s)))
 
 ;; ------------------------------------------------------------------
 ;; One input
 ;; ------------------------------------------------------------------
+
+(defn- re-seq-pos
+  "[[start end] …] of each match of re in text."
+  [re text]
+  (let [m (re-matcher re text)]
+    (take-while some? (repeatedly #(when (.find m) [(.start m) (.end m)])))))
 
 (defn- annotate
   "The parse tree with each node's source text in its metadata (for
@@ -423,8 +522,13 @@
    not descended into -- numbered in reading order (:mu/index). Returns
    [tree literals]: the annotated tree and its literal nodes, in order."
   [tree text]
-  (let [lits (atom [])
-        src  (fn [x] (if-let [[s e] (insta/span x)] (vary-meta x assoc :source (subs text s e)) x))
+  (let [lits   (atom [])
+        origin *origin*
+        starts (int-array (cons 0 (map #(inc (first %)) (re-seq-pos #"\n" text))))
+        at     (fn [pos] (let [i (java.util.Arrays/binarySearch starts (int pos))
+                               l (if (neg? i) (- (- i) 2) i)]
+                           {:file origin :line (inc l) :col (inc (- pos (aget starts l)))}))
+        src  (fn [x] (if-let [[s e] (insta/span x)] (vary-meta x assoc :source (subs text s e) :at (at s)) x))
         walk (fn walk [x]
                (cond
                  (v/literal? x) (let [x' (vary-meta (src x) assoc :mu/index (count @lits))]
@@ -505,7 +609,12 @@
              (str "\nexpected " (str/join " " (map #(str "`" % "`") shown)) (when (> (count literals) 12) " …")
                   ", or more music or a word"))
            (when (re-find #"\[\s*-?\d+(?:[\s,]+-?\d+)*\s*\]" text)
-             "\nnumbers in a list are data: '[1 2 3]")))))
+             "\nnumbers in a list are data: '[1 2 3]")
+           (let [i     (min (count text) (:index failure))
+                 start (inc (or (last (keep-indexed #(when (Character/isWhitespace ^char %2) %1) (subs text 0 i))) -1))
+                 tok   (re-find #"^[^\s\]\)\}]+" (subs text start))]
+             (when (and tok (re-matches #"[A-Za-z]+:\S+" tok))
+               (str "\na setting is written with a bang: !" tok)))))))
 
 (defn- parse-input
   "Parse text: {:items [...] :lits [...]} (each literal numbered by its
@@ -550,11 +659,12 @@
 (defn- run-input
   "Run a parsed input on stack, segment by segment."
   [stack {:keys [items lits]} text]
-  (loop [stack stack values (vec (repeat (count lits) nil)) segs (segments items)]
-    (if-let [seg (first segs)]
-      (let [values (read-segment values seg text)]
-        (recur (run-items stack seg {:locals {} :values values}) values (rest segs)))
-      stack)))
+  (binding [*start-moment* (or *start-moment* (atom nil))]
+    (loop [stack stack values (vec (repeat (count lits) nil)) segs (segments items)]
+      (if-let [seg (first segs)]
+        (let [values (read-segment values seg text)]
+          (recur (run-items stack seg {:locals {} :values values}) values (rest segs)))
+        stack))))
 
 (defn run-text
   "Run mu text on stack, returning the stack it leaves; throws on an

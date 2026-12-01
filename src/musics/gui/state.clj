@@ -17,7 +17,7 @@
   cold, set-param!/set-combo! still update *state's preview (so the
   slider/dropdown itself is responsive) but never touch the real
   Context, letting you rehearse values before committing them live.
-  zoom! is the other ported feature, a per-slider display-range-only
+  zoom-cycle! is the other ported feature, a per-slider display-range-only
   concern with no Context interaction at all -- see its own docstring.
 
   Three more features ported from the same original JavaFX GUI, U/S/L,
@@ -30,9 +30,8 @@
   ids), so U/S/L here operate across THAT set instead:
     unified?     (U) -- see toggle-unified!/set-param!'s fanout
     collapsed?   (S) -- see toggle-collapsed! (musics.gui.core reads it)
-    show-labels? (L) -- see toggle-labels! (musics.gui.core reads it)
   Each is a per-watched-id flag rather than global, so different
-  windows can be ganged/collapsed/labeled independently.
+  windows can be ganged/collapsed independently.
 
   playing-ids/waiting-ids/start-voice-poll! are the other half of this
   turn's work: 'access to the actually playing voices and the
@@ -70,8 +69,8 @@
     [musics.assist :as assist]
     [musics.common.context-keys :as ck]
     [musics.common.music-elements :as el]
-    [musics.gui.components :as ui]
     [musics.gui.data :as data]
+    [musics.gui.envelope :as envelope]
     [musics.input.midi-record :as rec]
     [musics.input.midi :as midi-in]
     [musics.mu.store :as store]
@@ -96,6 +95,16 @@
   "Keys shown as a name dropdown (combo-specs), never a slider."
   #{:instrument :kit :accent :Key :Meter :accidentals})
 
+(def ^:private off-at
+  "Sliders whose one end switches the feature off, read out as \"off\"
+   there: key -> that value."
+  {:swing 0.5})
+
+(def ^:private unused-keys
+  "Keys the GUI leaves out for now: no slider. Take one out of this set
+   to show it again (it lands under Other unless a group names it)."
+  #{:micro})
+
 (def param-specs
   "Context keys this GUI shows as a slider -- canonical key -> slider
    bounds/format, computed directly from musics.common.context-keys/context-keys
@@ -114,8 +123,8 @@
    :label is derived from the key's own name (see humanize-label);
    :fmt is %.0f when the registered range is all-integer bounds, %.2f
    otherwise; :zoom-floor (a GUI-only interaction concern with no
-   registry equivalent -- see zoom!) defaults to an eighth of the
-   registered span, the original JavaFX GUI's own ~8-block convention.
+   registry equivalent -- see zoom!) defaults to a sixteenth of the
+   registered span: four zoom steps.
    Ordered :world keys first (Tempo/Delay/Reverb/Width -- reg!'s own
    :category, exactly the 'toplevel', uppercase-named group CLAUDE.md's
    Grammar section describes), then :leaf keys, alphabetically by name
@@ -127,8 +136,8 @@
         category-of  #(:category (get registry %))
         rank         (fn [k] [(if (= :world (category-of k)) 0 1) (name k)])]
     (into (sorted-map-by #(compare (rank %1) (rank %2)))
-          (for [[key {:keys [range scale]}] registry
-                :when (and range (not (combo-keys key)) (resolve/played-keys key))]
+          (for [[key {:keys [range scale default]}] registry
+                :when (and range (not (combo-keys key)) (not (unused-keys key)) (resolve/played-keys key))]
             (let [[lo hi] range
                   lo (double lo)
                   hi (double hi)
@@ -138,7 +147,9 @@
                     :max hi
                     :fmt (if integral? "%.0f" "%.2f")
                     :scale scale
-                    :zoom-floor (/ (- hi lo) 8.0)}])))))
+                    :default (when (number? default) (double default))
+                    :off (off-at key)
+                    :zoom-floor (/ (- hi lo) 16.0)}])))))
 
 (def ^:private tonics
   "A key's tonic as !K: spells it, chromatically, both spellings of a
@@ -193,20 +204,25 @@
 
 (def control-groups
   "The controls of a context window (and the root panel), by importance,
-   under a heading each: [heading [control-key ...]]. A slider or a
+   under a heading each: [heading [item ...]]. An item is a control key,
+   or a row of controls shown on one line, [\"Row label\"? key ...] (the
+   label, when given, stands before the controls' own). A slider or a
    dropdown a later key gets that no group names lands under Other."
-  (let [groups [["Tempo"   [:Tempo]]
-                ["Key"     [:key-tonic :key-scale :accidentals]]
-                ["Meter"   [:Meter]]
-                ["Sound"   [:volume :instrument :kit]]
-                ["Feel"    [:swing :swingUnit :groove :accent :accentDepth]]
-                ["Playing" [:articulation :durScale :humanization :micro]]
-                ["Pitch"   [:transposition :octave]]
-                ["Space"   [:panning]]]
-        placed (set (mapcat second groups))
+  (let [groups [["General" [:Tempo ["Key" :key-tonic :key-scale] :Meter :volume
+                            :accidentals :panning [:instrument :kit]]]
+                ["Playing" [:articulation :transposition :octave :durScale]]
+                ["Feel"    [:accent :accentDepth :humanization :swing :swingUnit :groove]]]
+        keys-of (fn [items] (mapcat #(if (vector? %) (remove string? %) [%]) items))
+        placed (set (mapcat (comp keys-of second) groups))
         known  (fn [k] (or (contains? param-specs k) (contains? combo-specs k)))
+        keep-known (fn [items]
+                     (vec (keep #(if (vector? %)
+                                   (let [ks (filter known (remove string? %))]
+                                     (when (seq ks) (into (vec (filter string? %)) ks)))
+                                   (when (known %) %))
+                                items)))
         other  (remove placed (concat (keys param-specs) (keys combo-specs)))]
-    (cond-> (vec (for [[h ks] groups :let [ks (filter known ks)] :when (seq ks)] [h (vec ks)]))
+    (cond-> (vec (for [[h items] groups :let [items (keep-known items)] :when (seq items)] [h items]))
       (seq other) (conj ["Other" (vec other)]))))
 
 (def *state
@@ -222,6 +238,9 @@
          ;; (its values are cheap to keep around), this only toggles
          ;; that window's own visibility.
          :root-open? false
+         ;; {[id key] {:x :y :keys [key …]}}: the small editor windows open on a key of a watched id, where they
+         ;; were asked for (screen coordinates). musics.gui.core mounts one window for each.
+         :popups {}
          ;; Mirrored from musics.engine/playing-ids by
          ;; start-voice-poll! -- see ns docstring.
          :playing-ids #{}
@@ -336,7 +355,7 @@
                      :preview-text "" :new-id "" :last-result nil :message nil}
          ;; id -> {:params {canonical-key double} :combos {canonical-key display-name}
          ;;        :hot? bool :zoom {key {:min :max}}
-         ;;        :unified? bool :collapsed? bool :show-labels? bool}
+         ;;        :unified? bool :collapsed? bool}
          ;; :params/:combos kept as two separate maps rather than one,
          ;; even for a key like :volume that appears in BOTH param-specs
          ;; (a raw fader) and combo-specs (a named-dynamic picker) -- a
@@ -354,6 +373,16 @@
   [id key]
   (let [v (resolve/ctx-value id key 0)]
     (if (number? v) (double v) v)))
+
+(defn- read-envelope
+  "The points of id's own envelope of key, [[time value ip] …], when it has two or more points of
+   numbers (a value that changes over time), else nil. The root's values are bare, never a curve."
+  [id key]
+  (when-let [ctx (container-context id)]
+    (let [e (get @(:envelopes-atom ctx) (name (ck/canonical-key key)))]
+      (when (instance? musics.domain.context.Envelope e)
+        (let [pts (envelope/points e)]
+          (when (and (> (count pts) 1) (envelope/numeric? pts)) pts))))))
 
 (defn- read-combo
   "The display name for id's current value of key, per lookup's own
@@ -412,7 +441,8 @@
                                 :zoom {}
                                 :unified? false
                                 :collapsed? false
-                                :show-labels? true
+                                ;; key -> [[time value ip] …] of the keys that change over time, to draw
+                                :envelopes (into {} (keep (fn [[k _]] (when-let [p (read-envelope id k)] [k p])) param-specs))
                                 :params (into {} (for [[k _] param-specs] [k (read-value id k)]))
                                 :combos (into {} (for [[k spec] combo-specs] [k (read-combo id k spec)]))})
                      (assoc :new-id ""))))
@@ -421,9 +451,34 @@
         (println "[gui] Not a watchable container:" id-str))))
   nil)
 
+(defn- drop-popups
+  "s without the editor windows of id."
+  [s id]
+  (update s :popups #(into {} (remove (fn [[[pid _] _]] (= pid id))) %)))
+
+(defn open-popup!
+  "Open the small editor of key on id, at screen position x y (a window already open for it stays
+   where it is). ks are the keys of the row it was opened from, [key] for a row of one."
+  [id key x y ks]
+  (swap! *state
+         (fn [s]
+           (if (contains? (:popups s) [id key])
+             s
+             (let [pts (get-in s [:watched id :envelopes key])]
+               (assoc-in s [:popups [id key]]
+                         (cond-> {:x x :y y :keys (vec (or (seq ks) [key]))}
+                           ;; the editor of a curve: a time span fixed while it is open, so that
+                           ;; dragging a point does not move the picture under the pointer
+                           pts (assoc :t-max (max 4 (* 2 (apply max (map first pts)))) :selected nil)))))))
+  nil)
+
+(defn close-popup! [id key]
+  (swap! *state update :popups dissoc [id key])
+  nil)
+
 (defn unwatch!
   [id]
-  (swap! *state update :watched dissoc id)
+  (swap! *state #(-> % (update :watched dissoc id) (drop-popups id)))
   nil)
 
 (defn open-root!
@@ -436,7 +491,7 @@
 
 (defn close-root!
   []
-  (swap! *state assoc :root-open? false)
+  (swap! *state #(-> % (assoc :root-open? false) (drop-popups :ROOT)))
   nil)
 
 (defn set-new-id!
@@ -456,6 +511,7 @@
   (set-theme! (if (= :dark (:theme @*state)) :light :dark)))
 
 (defn- hot?
+  "Is id armed: its window's HOT button (the root panel's too) says so. A write is heard when it is."
   [id]
   (boolean (get-in @*state [:watched id :hot?])))
 
@@ -546,6 +602,76 @@
     (apply-combo! peer key display-name))
   nil)
 
+;; ---------------------------------------------------------------------------
+;; The envelope editor: the points of a key that changes over time, moved, added, removed, given a
+;; shape. The preview is [:watched id :envelopes key]; the real Context is written while id is hot.
+;; ---------------------------------------------------------------------------
+
+(defn- write-envelope!
+  "Replace id's own envelope of key in its real Context by one of pts."
+  [id key pts]
+  (when-let [ctx (container-context id)]
+    (swap! (:envelopes-atom ctx) assoc (name (ck/canonical-key key))
+           (c/envelope-from (map (fn [[t v ip]] {:time t :value v :ip ip}) pts)))))
+
+(defn- edit-envelope!
+  "Make pts the points of key on id: the preview always, the Context while id is hot."
+  [id key pts]
+  (swap! *state assoc-in [:watched id :envelopes key] (vec pts))
+  (when (hot? id) (write-envelope! id key pts)))
+
+(defn- edit-opts [key]
+  (let [{:keys [min max fmt]} (get param-specs key)]
+    {:v-min min :v-max max :integral? (= "%.0f" fmt)}))
+
+(defn envelope-bounds
+  "The {:t-max :v-min :v-max} the editor of key on id is drawn in, fixed while its window is open."
+  [id key]
+  (let [{:keys [min max]} (get param-specs key)]
+    {:t-max (get-in @*state [:popups [id key] :t-max] 4) :v-min min :v-max max}))
+
+(defn env-select! [id key idx]
+  (swap! *state assoc-in [:popups [id key] :selected] idx)
+  nil)
+
+(defn env-move!
+  "Move point idx of key on id to pixel px py of the editor, laid out as geometry says."
+  [id key idx geometry px py]
+  (when-let [pts (get-in @*state [:watched id :envelopes key])]
+    (let [[t v] (envelope/unlayout geometry (envelope-bounds id key) px py)]
+      (edit-envelope! id key (envelope/move-point pts idx t v (edit-opts key)))))
+  nil)
+
+(defn env-add!
+  "A new point at pixel px py of the editor, selected."
+  [id key geometry px py]
+  (when-let [pts (get-in @*state [:watched id :envelopes key])]
+    (let [[t v]      (envelope/unlayout geometry (envelope-bounds id key) px py)
+          [pts' idx] (envelope/insert-point pts t v (edit-opts key))]
+      (when idx
+        (edit-envelope! id key pts')
+        (env-select! id key idx))))
+  nil)
+
+(defn env-remove!
+  "Take away the selected point of key on id (never down to one)."
+  [id key]
+  (let [idx (get-in @*state [:popups [id key] :selected])
+        pts (get-in @*state [:watched id :envelopes key])]
+    (when (and idx pts (> (count pts) 2))
+      (edit-envelope! id key (envelope/remove-point pts idx))
+      (env-select! id key nil)))
+  nil)
+
+(defn env-shape!
+  "The line that leaves the selected point of key on id takes shape ip."
+  [id key ip]
+  (let [idx (get-in @*state [:popups [id key] :selected])
+        pts (get-in @*state [:watched id :envelopes key])]
+    (when (and idx pts)
+      (edit-envelope! id key (envelope/set-shape pts idx ip))))
+  nil)
+
 (defn toggle-hot!
   "Flip id's hot/cold arm state (see ns docstring: cold means slider/
    combo drags only update the *state preview; hot means they also
@@ -560,12 +686,25 @@
     (when now-hot?
       (when-let [ctx (container-context id)]
         (let [{:keys [params combos]} (get-in @*state [:watched id])]
-          (doseq [[key value] params]
+          (doseq [[key value] params
+                  :when (not (contains? (get-in @*state [:watched id :envelopes]) key))]
             (write-value! ctx (= id :ROOT) (ck/canonical-key key) value))
+          ;; a value that changes over time goes as its curve: one value written at its last
+          ;; point would be taken for the whole of it
+          (doseq [[key pts] (get-in @*state [:watched id :envelopes])]
+            (write-envelope! id key pts))
           (doseq [[key display-name] combos]
             (when-let [{:keys [lookup]} (get combo-specs key)]
               (when-let [value (get (:name->value lookup) display-name)]
                 (write-value! ctx (= id :ROOT) (ck/canonical-key key) value))))))))
+  nil)
+
+(defn reset-param!
+  "Set key on id back to its registered default (a click on its slider's
+   label), as a drag to that value would."
+  [id key]
+  (when-let [d (:default (get param-specs key))]
+    (set-param! id key d))
   nil)
 
 (defn toggle-unified!
@@ -583,48 +722,27 @@
   (swap! *state update-in [:watched id :collapsed?] not)
   nil)
 
-(defn toggle-labels!
-  "Flip id's show-labels? ('L') flag -- musics.gui.core reads this to
-   hide/show the descriptive + readout labels next to id's own
-   sliders/combos, leaving just the bare controls."
-  [id]
-  (swap! *state update-in [:watched id :show-labels?] not)
-  nil)
-
-(defn zoom!
-  "Cycle key's visible slider range on id, centered on its current
-   value -- the 'circular zoom' from the original JavaFX GUI: each
-   call halves the smaller of (distance to current max) / (distance
-   to current min) around the current value, UNLESS the resulting
-   span would fall at or below key's own :zoom-floor, in which case
-   it wraps back out to the full param-specs range instead of
-   narrowing further ('in, in, in, out to the beginning'). Purely a
-   display-range concern -- never touches the real Context, only
-   [:watched id :zoom key], which param-rows reads instead of the
-   static spec bounds when it's present."
+(defn zoom-cycle!
+  "The one zoom button ('Z') of an editor window, a cycle of four views of key's slider on id: the
+   whole range, then a half, a quarter and an eighth of it, each around the value the slider has
+   now, and the whole range again; each click is the next. A window of the range that would run past
+   its end is slid back inside, so a value at an end (or outside the range) zooms as well as one in
+   the middle, and every click changes the view. Display range only, never the real Context: it is
+   [:watched id :zoom key] that the window reads instead of the spec's bounds when it is there."
   [id key]
-  (let [{:keys [min max zoom-floor] :or {zoom-floor 1.0}} (get param-specs key)
-        {cmin :min cmax :max} (get-in @*state [:watched id :zoom key] {:min min :max max})
-        value (get-in @*state [:watched id :params key] min)
-        delta (/ (clojure.core/min (- cmax value) (- value cmin)) 2.0)
-        new-min (- value delta)
-        new-max (+ value delta)]
-    (swap! *state assoc-in [:watched id :zoom key]
-           (if (> (- new-max new-min) zoom-floor)
-             {:min new-min :max new-max}
-             {:min (double min) :max (double max)})))
-  nil)
-
-(defn zoom-out!
-  "The opposite of zoom!: widen key's visible slider range on id around its current value,
-   by doubling the distance from the value to the bounds, never past the parameter's own
-   range (musics.gui.components/zoom-out-bounds). Display range only."
-  [id key]
-  (let [{:keys [min max]} (get param-specs key)
-        value (get-in @*state [:watched id :params key] min)
-        cur   (get-in @*state [:watched id :zoom key])]
-    (swap! *state assoc-in [:watched id :zoom key]
-           (ui/zoom-out-bounds {:min min :max max} cur value)))
+  (let [{:keys [min max]} (get param-specs key)]
+    (swap! *state
+           (fn [s]
+             (let [level (mod (inc (get-in s [:watched id :zoom-level key] 0)) 4)]
+               (if (zero? level)
+                 (-> s (update-in [:watched id :zoom] dissoc key)
+                       (update-in [:watched id :zoom-level] dissoc key))
+                 (let [value (get-in s [:watched id :params key] min)
+                       width (/ (- max min) (Math/pow 2 level))
+                       v     (clojure.core/max min (clojure.core/min max value))
+                       lo    (clojure.core/max min (clojure.core/min (- v (/ width 2)) (- max width)))]
+                   (-> s (assoc-in [:watched id :zoom key] {:min lo :max (+ lo width)})
+                         (assoc-in [:watched id :zoom-level key] level))))))))
   nil)
 
 ;; ============================================================

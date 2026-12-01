@@ -29,7 +29,7 @@
     "shuffle" "dedupe" "distinct" "flatten" "barred" "unfold" "transpose"
     "retrograde" "inversion" "retrograde-inversion" "mirror" "delay"
     "delays" "with" "cresc" "dim" "+" "-" "*" "/" "take" "take-last" "drop-last" "take-while" "drop-while" "tail"
-    "sort" "sputter" "rotating" "shuffling" "interleave" "partition" "times" "cycle"})
+    "sort" "sputter" "rotating" "shuffling" "interleave" "partition" "times" "tremolo" "cycle"})
 
 
 ;; A stack effect is read as in Forth: a result named like an input is that input
@@ -51,7 +51,7 @@
    "<" "( x1 x2 [q] -- flag )", ">" "( x1 x2 [q] -- flag )", "<=" "( x1 x2 [q] -- flag )", ">=" "( x1 x2 [q] -- flag )"
    "=" "( x1 x2 [q] -- flag )", "<>" "( x1 x2 [q] -- flag )"
    "+" "( x n -- x' )", "-" "( x n -- x' )", "*" "( x n -- x' )", "/" "( x n -- x' )"
-   ">list" "( x -- l )", "repeats" "( x -- x' )", "measures" "( x -- l )"
+   ">list" "( x -- l )", "measures" "( x -- l )"
    "chord?" "( leaf -- flag )", "drum?" "( leaf -- flag )", "note?" "( leaf -- flag )", "rest?" "( leaf -- flag )"
    "as-drums" "( seq drums -- seq' )", "at" "( x t -- note )", "bar" "( x n -- m )", "bars" "( x start end -- m )"
    "chord-name" "( x -- name )", "classes" "( x -- set )", "prime-form" "( x -- set )"

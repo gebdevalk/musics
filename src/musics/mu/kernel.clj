@@ -9,15 +9,17 @@
             [musics.domain.context :as c]
             [musics.compare :as cmp]
             [musics.mu.eval :as e :refer [word! need]]
+            [musics.mu.inputs :as inputs]
             [musics.mu.live :as live]
             [musics.mu.material :as mt]
             [musics.mu.print :as p]
+            [musics.mu.seeding :as seeding]
             [musics.mu.value :as v]))
 
 ;; -- stack ------------------------------------------------------------
 
 (defn- named
-  "The name after variable, value or to, which the evaluator left as a symbol."
+  "The name after variable, which the evaluator left as a symbol."
   [s word]
   (need s 2 word)
   (let [n (peek s)]
@@ -31,23 +33,6 @@
            (let [a (atom x) r (v/->Ref n #(deref a) #(reset! a %))]
              (e/define! (:in @e/state) n {:fn (fn [st] (conj st r)) :cell a :kind "variable" :effect (str "( -- " n " )  a place holding a value")})
              (pop (pop s))))))
-
-(word! "kernel" "value" "( x 'name -- )  5 value five: five is a word that pushes 5, and 7 to five changes it, as Forth's value does"
-       (fn [s]
-         (let [n (named s "value") x (peek (pop s))]
-           (e/check-name! n)
-           (let [a (atom x)]
-             (e/define! (:in @e/state) n {:fn (fn [st] (conj st @a)) :cell a :kind "value" :effect (str "( -- " n " )  a value, changed with to")})
-             (pop (pop s))))))
-
-(word! "kernel" "to" "( x 'name -- )  7 to five: change the value five names (made with value)"
-       (fn [s]
-         (let [n (named s "to") x (peek (pop s))
-               entry (e/lookup @e/state n)
-               a (when (= "value" (:kind entry)) (:cell entry))]
-           (when-not a (e/mu-error "to:" n "is not a value -- 5 value" n "makes one"))
-           (reset! a x)
-           (pop (pop s)))))
 
 (word! "kernel" "dup" "( x -- x x )  copy the top"
        (fn [s] (need s 1 "dup") (conj s (peek s))))
@@ -223,13 +208,13 @@
 ;; -- printing -------------------------------------------------------------
 
 (word! "kernel" "." "( x -- )  print the top and drop it"
-       (fn [s] (need s 1 ".") (println (p/show (peek s))) (pop s)))
+       (fn [s] (need s 1 ".") (println (p/show-display (peek s))) (pop s)))
 
 (word! "kernel" "clear" "( ... -- )  clear the stack" (fn [_] []))
 
 (word! "kernel" ".s" "( -- )  the stack, one item a line, top first, numbered as pick counts, ---- under the last"
        (fn [s]
-         (doseq [[i x] (map-indexed vector (rseq s))] (println (str i "> " (p/show x))))
+         (doseq [[i x] (map-indexed vector (rseq s))] (println (str i "> " (p/show-display x))))
          (when (seq s) (println "----"))
          s))
 
@@ -255,7 +240,7 @@
 
 ;; -- places ---------------------------------------------------------------
 
-(word! "kernel" "!" "( x n y -- x' ) or ( y ref -- )  put y at n, or store y in a reference (7 bass/onsets !)"
+(word! "kernel" "!" "( x n y -- x' ) or ( y ref -- )  put y at n, or store y in a reference (a place made by variable: 3 five !)"
        (fn [s]
          (need s 2 "!")
          (if (v/ref? (peek s))
@@ -309,75 +294,145 @@
           (e/mu-error (str word ":") "name the voice that plays" w "-- e.g. 5 8 42 '" (str w " :bass ->")))
         (when-not (every? second ins)
           (e/mu-error (str word ":") w "has inputs without $ -- a live word takes only $ inputs, which stay changeable"))
-        (let [s (pop s) n (count (remove (comp #{"beat"} first) ins))]   ; $beat is the voice's own
+        (let [s (pop s) n (count (remove (comp #{"onset"} first) ins))]   ; $onset is the voice's own
           (when (< (count s) n)
             (e/mu-error (str word ":") w "takes" n (if (= 1 n) "input" "inputs") "under its name, the stack has" (count s)))
           [w (subvec s (- (count s) n)) (subvec s 0 (- (count s) n))])))))
 
-;; -- the tctx of the voices that are a function of beat --------------------------------
+;; -- the tctx of the voices that are a function of onset --------------------------------
 
-(word! "play" "T!" "( x :key -- )  in the tctx a voice that is a function of beat reads, :key is x: a number, a list, any value, or a quotation '( … ), computed when it is asked for, at the beat of the leaf asking (q runs with :beat and every key of the tctx as keyword arguments). A keyword argument of a word such a voice runs, that the tctx holds, is its value: :onsets 8 euclid"
+;; a key called seed (:seed, :bass/seed) holds a seed: a whole number, or :none (musics.mu.seeding)
+(defn- check-seed! [k x]
+  (when (and (= "seed" (name k)) (not (seeding/seed? x)))
+    (e/mu-error "T!:" (pr-str k) "is a seed: a whole number, or :none -- got" (p/show x))))
+
+;; one entry into the tctx: a quotation a computed key, an input of a voice that has a spec for it
+;; through that spec (a value it refuses is an error), any other value as it is
+(defn- write-entry! [k x0]
+  (check-seed! k x0)
+  (let [x (v/entry-of x0)]
+  (cond
+    (v/quotation? x)
+    (c/tctx-derive (live/tctx-node!) k (e/derived-fn x) (p/show x))
+    (and (namespace k) (get (inputs/specs (keyword (namespace k))) (keyword (name k))))
+    (inputs/put! (keyword (namespace k)) (name k) x)
+    :else (c/tctx! (live/tctx-node!) k x))))
+
+;; the key an entry of a block written for voice gets: :bass/steps, or :bass.kick/steps for one written
+;; :kick/steps in the block
+(defn- block-key [voice k]
+  (if (namespace k)
+    (keyword (str (name voice) "." (namespace k)) (name k))
+    (keyword (name voice) (name k))))
+
+(word! "play" "T!" "( x :key -- )  in the tctx a voice that is a function of onset reads, :key is x: a number, a list, any value, or a quotation '( … ), computed when it is asked for, at the onset of the leaf asking (q runs with :onset and every key of the tctx as keyword arguments). A keyword argument of a word such a voice runs, that the tctx holds, is its value: :onsets 8 euclid. :bass/steps is the bass's own :steps, read before the shared one. A key called seed (:seed, :bass/seed) is a seed for the random words of a computed key: a whole number, or :none. With a voice and an @{ … } (the settings of that voice written out) every entry of it is written, none when one is refused: @{ :steps 5 :density 3 } :bass T!. A key that changes while the voice plays is written as points in a block, :steps 3 5@4 (3 from the start, 5 from four whole notes on, counted from the start of the voice that reads it); a < or > after a number makes it a ramp to the next point, :steps 3< 9@4 (between two numbers, so a whole-number input is read rounded); a later plain write replaces the whole curve"
        (fn [s]
          (need s 2 "T!")
          (let [k (peek s) x (peek (pop s))]
            (when-not (keyword? k) (e/mu-error "T!:" "the key is a keyword, :reps -- got" (p/show k)))
-           (if (v/quotation? x)
-             (c/tctx-derive (live/tctx-node!) k (e/derived-fn x) (p/show x))
-             (c/tctx! (live/tctx-node!) k x))
+           (if (v/settings? x)
+             (do (when (namespace k)
+                   (e/mu-error "T!:" "a block of settings is written for a voice, :bass -- got" (p/show k)))
+                 (let [entries (mapv (fn [[ek ex]] [(block-key k ek) (v/entry-of ex)]) (:entries x))
+                       ;; what each voice's inputs are about to be, so a block that moves two tied
+                       ;; inputs together (:onsets 3 :pulses 4) is checked as a whole
+                       about (reduce (fn [m [ek ex]] (assoc-in m [(namespace ek) (name ek)] ex)) {} entries)]
+                   (doseq [[ek ex] entries]
+                     (check-seed! ek ex)
+                     (when (and (namespace ek) (not (v/quotation? ex)))
+                       (inputs/checked (keyword (namespace ek)) (name ek) ex (get about (namespace ek)))))
+                   (doseq [[ek ex] entries] (write-entry! ek ex))))
+             (write-entry! k x))
            (pop (pop s)))))
 
 ;; take a key out of the tctx
-(word! "play" "T_" "( :key -- )  take :key out of the tctx: a keyword argument no longer finds it, and T@ says it is not there. An error when it was not set"
+(word! "play" "T_" "( :key -- )  take :key out of the tctx: a keyword argument no longer finds it, and T@ says it is not there. An error when it was not set. :bass/steps takes the bass's own out, so the bass reads the shared :steps again; :bass alone, when no shared key is called so, takes out everything the tctx holds for the bass"
        (fn [s]
          (need s 1 "T_")
          (let [k (peek s)]
            (when-not (keyword? k) (e/mu-error "T_:" "the key is a keyword, :reps -- got" (p/show k)))
-           (try (c/tctx-forget (live/tctx-node!) k)
-                (catch clojure.lang.ExceptionInfo ex (e/mu-error "T_:" (ex-message ex))))
+           (if (and (nil? (namespace k))
+                    (not (contains? @(:envelopes-atom (live/tctx-node!)) k))
+                    (pos? (count (live/own-keys-of k))))
+             (live/forget-scope! k)
+             (try (c/tctx-forget (live/tctx-node!) k)
+                  (catch clojure.lang.ExceptionInfo ex (e/mu-error "T_:" (ex-message ex)))))
            (pop s))))
 
-;; the tctx value of a key: inside a voice that is a function of beat at the beat of its leaf; outside
-;; one at beat 0 (:beat 0). A computed key is run.
+;; the tctx value of a key: inside a voice that is a function of onset at the onset of its leaf; outside
+;; one at onset 0 (:onset 0). A computed key is run. :voice/key is read through the voice's scope
+;; (its own entry, else the shared one), at the onset the voice being read has now, else 0.
 (defn- tctx-value [k]
-  (let [lookup (or e/*lookup*
-                   (let [g (c/getter [(live/tctx-node!)] 0)] (fn [x] (if (= x :beat) 0 (g x)))))]
+  (let [voice  (namespace k)
+        lookup (if voice
+                 (let [on (if e/*lookup* (e/*lookup* :onset) 0)
+                       g  (c/getter (live/tctx-chain voice) on)]
+                   (fn [x] (if (= x :onset) on (g (if (= x k) (keyword (name k)) x)))))
+                 (or e/*lookup*
+                     (let [g (c/getter [(live/tctx-node!)] 0)] (fn [x] (if (= x :onset) 0 (g x))))))]
     (lookup k)))
 
+;; what the tctx stores for a key: for :voice/key the voice's own entry, else that of the groups it is in
+;; (:drums for :drums.kick), else the shared one
+(defn- tctx-entry [k]
+  (let [m @(:envelopes-atom (live/tctx-node!))]
+    (cond (contains? m k) (get m k)
+          ;; the groups of the voice, nearest first, then the shared key
+          (namespace k)   (let [cands (concat (map #(keyword % (name k)) (rest (c/voice-paths (namespace k))))
+                                              [(keyword (name k))])]
+                            (when-let [found (first (filter #(contains? m %) cands))] (get m found))))))
+
 ;; what the tctx holds for a key, as it was stored: a quotation not run
-(word! "play" "T@" "( :key -- x )  what the tctx holds under :key, as it was stored: the quotation '( … ) of a computed key, not run (T@@ runs it), else its value. An error when it holds nothing for it"
+(word! "play" "T@" "( :key -- x )  what the tctx holds under :key, as it was stored: the quotation '( … ) of a computed key, not run (T@@ runs it), else its value. :bass/key is the bass's own, else the shared one; :bass alone, with no shared key so called, is everything the tctx holds for the bass, as an @{ … }. An error when it holds nothing for it"
        (fn [s]
          (need s 1 "T@")
          (let [k (peek s)]
            (when-not (keyword? k) (e/mu-error "T@:" "the key is a keyword, :reps -- got" (p/show k)))
-           (let [entry (get @(:envelopes-atom (live/tctx-node!)) k)]
+           (let [entry (tctx-entry k)]
              (cond
+               ;; a voice with nothing shared called so: everything the tctx holds for it, as an @{ }
+               (and (nil? entry) (nil? (namespace k)) (live/scope->settings k))
+               (conj (pop s) (live/scope->settings k))
+               ;; no seed written: the one in force, the session's
+               (and (nil? entry) (= "seed" (name k))) (conj (pop s) (seeding/effective k))
                (nil? entry) (e/mu-error "T@:" (pr-str k) "is not in the tctx -- T! it")
                (instance? musics.domain.context.Derived entry)
                (if-let [text (:text entry)]
                  (conj (pop s) (peek (e/run-text [] text)))
                  (e/mu-error "T@:" (pr-str k) "was made in Clojure, with no quotation to give -- T@@ gives its value"))
+               (instance? musics.domain.context.Envelope entry) (conj (pop s) (v/entry->curve entry))
                :else (conj (pop s) (tctx-value k)))))))
 
 ;; the value, a computed key run
-(word! "play" "T@@" "( :key -- x )  the tctx's value for :key, a computed key run, at the beat of the leaf a voice that is a function of beat is making (outside one, at beat 0, :beat 0); an error when the tctx holds nothing for it"
+(word! "play" "T@@" "( :key -- x )  the tctx's value for :key (:bass/key through the bass's scope), a computed key run, at the onset of the leaf a voice that is a function of onset is making (outside one, at onset 0, :onset 0); an error when the tctx holds nothing for it"
        (fn [s]
          (need s 1 "T@@")
          (let [k (peek s)]
            (when-not (keyword? k) (e/mu-error "T@@:" "the key is a keyword, :reps -- got" (p/show k)))
-           (let [v (tctx-value k)]
+           (let [v (or (tctx-value k) (when (= "seed" (name k)) (seeding/effective k)))]
              (when (nil? v) (e/mu-error "T@@:" (pr-str k) "is not in the tctx -- T! it"))
              (conj (pop s) v)))))
 
+(word! "play" "later" "( length -- later )  a start delay, length in whole notes (1/8 later): a play word takes it beside the context and starts the voice that long after now, at the tempo it plays under. So far for a voice that is a function of onset: 'hoke $ctx 1/8 later :B ->+. Its onset counts from its own start"
+       (fn [s]
+         (need s 1 "later")
+         (let [n (peek s)]
+           (when-not (and (number? n) (pos? n))
+             (e/mu-error "later:" "needs a length in whole notes above 0 (as 1/8), got" (p/show n)))
+           (conj (pop s) (v/->Later (rationalize n))))))
+
 (defn- play-now
-  "( material [recipe] [^{ }] [voice] -- ): play! now, or live through a recipe."
+  "( material [recipe] [^{ }] [later] [voice] -- ): play! now, or live through a recipe."
   [word join?]
   (fn [s]
     (let [[target s] (target-of s word)
+          [delay s]  (if (v/later? (peek s)) [(:length (peek s)) (pop s)] [nil s])
           _          (need s 1 word)
           [ctx s]    (if (context? (peek s)) [(peek s) (pop s)] [nil s])]
       (if-let [[w vals s'] (word-voice s word target)]
-        (do (live/play-word! w target vals ctx join? nil) s')
-        (let [[x r s] (music-and-recipe s word)]
+        (do (live/play-word! w target vals ctx join? nil delay) s')
+        (let [[x r s] (music-and-recipe s word)
+              _ (when delay (e/mu-error "later:" "only a word with $onset starts later so far, not music or a recipe"))]
           (if r
             (live/play! x r ctx join? target nil)
             (mt/play! x ctx join? target))
@@ -397,6 +452,7 @@
   [word join?]
   (fn [s]
     (let [[target s] (target-of s word)
+          _ (when (v/later? (peek s)) (e/mu-error (str word ":") "a start delay (later) goes with -> or ->+; this waits for a boundary"))
           [n s] (if (v/mark? (peek s)) [(:count (peek s)) (pop s)] [nil s])]
       (need s 1 word)
       (let [[ctx s] (if (context? (peek s)) [(peek s) (pop s)] [nil s])]

@@ -119,7 +119,7 @@
 
 (defn tuplet-factor
   "The tuplet factor part's length is written with, when that length is
-   no plain or dotted note value: its :ratio (c8*2/3, a 3:2( ) group, or
+   no plain or dotted note value: its :ratio (c8*2/3, a 3:2[ ] group, or
    mu's * ) if the length divided by it is a note value, else the
    standard factor of the length's odd denominator (3 -> 2/3, 5 -> 4/5,
    7 -> 4/7, 9 -> 8/9) if that makes one. nil for a note value or when
@@ -223,6 +223,13 @@
        (str (subs text 0 1) "n" (subs text 1))
        text))))
 
+(defn- spelling-token
+  "The i-th tone's letter and accidental as a note would write them, from the spelling a
+   chord symbol gave it, as a token written-spelling reads; nil without one."
+  [part i]
+  (when-let [[l a] (get (:spelling part) i)]
+    (str l (accidental-text a))))
+
 (defn- flat-written?
   "Was part written with flats and no sharps?"
   [part]
@@ -301,7 +308,7 @@
                        ;; no '/' after a chord pitch's octave: a space or > follows it, never a digit
                        (let [toks (when-let [t (and (string? (:id part)) (re-find #"^<([^>]*)>" (:id part)))]
                                     (str/split (str/trim (second t)) #"\s+"))]
-                         (str "<" (str/join " " (map-indexed #(str/replace (spell-pitch %2 (get toks %1) (:key part) (flat-written? part)) #"/$" "") ps))
+                         (str "<" (str/join " " (map-indexed #(str/replace (spell-pitch %2 (or (get toks %1) (spelling-token part %1)) (:key part) (flat-written? part)) #"/$" "") ps))
                               ">" dur)))
                      (get articulation-spelling [(:articulation part) (or (:dynamic part) 0)])
                      (modifiers->mus (:modifiers part))
@@ -473,7 +480,9 @@
    Handles integers ('16', '4') and ratios ('3/2', '16/1')."
   [s]
   (if (str/includes? s "/")
-    (let [parts (str/split s #"/")]
-      (/ (Integer/parseInt (first parts))
-         (Integer/parseInt (second parts))))
+    (let [parts (str/split s #"/")
+          den   (Integer/parseInt (second parts))]
+      (when (zero? den)
+        (throw (ex-info (str s " is no duration: nothing divides by 0") {:duration s})))
+      (/ (Integer/parseInt (first parts)) den))
     (Integer/parseInt s)))

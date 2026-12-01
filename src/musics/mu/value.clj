@@ -56,6 +56,55 @@
 (defrecord Mark [count])  ; | … ||||: a gathering mark, and -|>'s boundary
 (def mark (->Mark 1))
 (defn mark? [x] (instance? Mark x))
+(defrecord Settings [entries])  ; @{ :k v … }: [[:k v] …], a tctx written out
+
+(defn settings? [x] (instance? Settings x))
+
+(defrecord Timed [value time ramp span])  ; 5@4, 3<, 3@1<, 3@1<4:9 inside a @{ }: a value from time (nil: the start) on, ramp :up, :down or nil, span [length target] of a ramp written with its end
+(defrecord Curve [points])           ; :steps 3< 5@4: [[time value ramp?] …] in time order, a setting that changes while a voice plays
+
+(defn timed? [x] (instance? Timed x))
+(defn curve? [x] (instance? Curve x))
+
+(def ^:private ramp->ip {nil :step, :up :lin-up, :down :lin-down})
+(def ^:private ip->ramp {:lin-up :up, :lin-down :down})
+
+(defn curve->entry
+  "The tctx entry of a curve: an envelope, each value held from its time to the next, or gliding
+   to the next one when it is a ramp."
+  [curve]
+  (c/envelope-from (map (fn [[t x r]] {:time t :value x :ip (ramp->ip r)}) (:points curve))))
+
+(defn entry->curve
+  "The curve an envelope of the tctx is, for T@ and the printout."
+  [env]
+  (->Curve (mapv (fn [[t [x ip]]] (if-let [r (ip->ramp ip)] [t x r] [t x])) @(:points-atom env))))
+
+(defn entry-of
+  "x as the tctx keeps it: a curve as its envelope, anything else as it is."
+  [x]
+  (if (curve? x) (curve->entry x) x))
+
+(defn flatten-settings
+  "The pairs [[:k x] …] of a @{ } with every value that is itself a @{ } written out as keys of the
+   voice (or group) named by its key: :bass @{ :steps 5 } is :bass/steps 5, and a group nests with
+   dots, :drums @{ :kick @{ :steps 8 } } is :drums.kick/steps 8. path is the voice the pairs belong
+   to, nil for the tctx's own (shared) keys, which stay as they are; a key written with a slash
+   (:bass/steps) already names its voice. A key that is none of these under a voice becomes
+   :voice/key; one with a slash under a voice, :voice.ns/key."
+  ([pairs] (flatten-settings nil pairs))
+  ([path pairs]
+   (vec (mapcat (fn [[k x]]
+                  (if (settings? x)
+                    (flatten-settings (if path (str path "." (name k)) (name k)) (:entries x))
+                    [[(cond (nil? path) k
+                            (namespace k) (keyword (str path "." (namespace k)) (name k))
+                            :else (keyword path (name k)))
+                      x]]))
+                pairs))))
+
+(defrecord Later [length])  ; 1/8 later: a start delay in whole notes, taken by a play word like a context or a mark
+(defn later? [x] (instance? Later x))
 
 (defn quotation-record?
   "A quotation '( … ) written in mu, as opposed to a Clojure fn standing in for one."
@@ -70,7 +119,7 @@
 
 (def ^:private leaf-tags #{:Note :Chord :ChordSymbol :Rest :Drum :MultiRest})
 (def ^:private literal-tags
-  (into leaf-tags #{:Sequence :Parallel :Context  :Data :repeat :RepeatBars :tuplet :shuffle :rotate :choose :alternate}))
+  (into leaf-tags #{:Sequence :Parallel :Context  :Data :repeat :tuplet :shuffle :rotate :choose :alternate}))
 
 (defn literal?
   "Is this parse node a musical literal (a leaf or a composite)?"
@@ -126,7 +175,7 @@
                           (leaf-node? node) (first (:children (get tree id)))
                           ;; a repeat is read inside a seq of its own;
                           ;; its value is the repeat, held inline there
-                          (#{:repeat :RepeatBars} (first node))
+                          (#{:repeat} (first node))
                           (let [it (first (:children (get tree id)))]
                             (assoc (->Material (:id it) (assoc tree (:id it) it)) :base repo))
                           :else (assoc (->Material id tree) :base repo)))

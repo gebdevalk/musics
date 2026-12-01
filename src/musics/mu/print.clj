@@ -24,6 +24,18 @@
   "false: print music without its names (eq compares it so)."
   true)
 
+(def ^:dynamic *decimals*
+  "nil: a floating point value is written in full, as text that reads back as it was (what
+   a saved session and every rebuilt value need). A number of places: it is written with that
+   many decimals, to be read by a person (show-display)."
+  nil)
+
+(defn- float-text
+  "x, a floating point value, with *decimals* places, or nil when it is to be written in full."
+  [x]
+  (when (and *decimals* (float? x) (Double/isFinite (double x)))
+    (String/format java.util.Locale/ROOT (str "%." *decimals* "f") (object-array [(double x)]))))
+
 (defn- id-prefix [node]
   (when-let [id (and *names* (:id node))]
     (when-not (auto-id? id) (str (name id) ": "))))
@@ -38,7 +50,7 @@
           (= :LOOP (:type x)) (str (data-element nil (:items x)) " [~]")
           (:mu/repeat (meta x)) (str (data-element nil (first (:mu/repeat (meta x)))) " [~]")
           (sequential? x) (str "'[" (str/join " " (map #(data-element nil %) x)) "]")
-          :else           (str x))))
+          :else           (or (float-text x) (str x)))))
 
 (def ^:private typed-data
   "Data types whose elements need their type written to read back."
@@ -80,15 +92,15 @@
 
 (defn- show-children
   "A container's children as text; consecutive notes whose length is no
-   note value, sharing a tuplet factor, as one tuplet, 3:2(C4/8 D4 E4).
+   note value, sharing a tuplet factor, as one tuplet, 3:2[C4/8 D4 E4].
    Eager, run by run, so durations are written in reading order."
   [repo node]
   (str/join " "
             (into [] (mapcat (fn [run]
                                (if-let [f (tuplet-of (first run))]
-                                 [(str (lp/tuplet-count f) "("
+                                 [(str (lp/tuplet-count f) "["
                                        (str/join " " (mapv #(leaf-text (assoc % :duration (/ (rationalize (:duration %)) f) :ratio nil)) run))
-                                       ")")]
+                                       "]")]
                                  (into [] (keep (fn [k] (if (committed? repo k)
                                                           (str k)
                                                           (show-node repo (if (keyword? k) (get repo k) k)))))
@@ -100,17 +112,16 @@
     (nil? node)        nil
     (d/bar? node)      (apply str (repeat (:count node) "|"))
     (d/jump? node)     (d/jump-text node)
-    (d/iterator? node) (let [{n :count :keys [alternative bars]} (:params node)
+    (d/iterator? node) (let [{n :count :keys [alternative]} (:params node)
                              src (:source node)]
-                         (str (if bars
-                                (str "[: " (id-prefix src) (show-children repo src) " :]")
-                                (str "repeat " (when (= :TREMOLO (:type node)) "tremolo ")
-                                     (if (= n :infinite) "~" n) " " (show-node repo src)))
+                         (str (str "repeat " (when (= :TREMOLO (:type node)) "tremolo ")
+                                   (if (= n :infinite) "~" n) " " (show-node repo src))
                               (when alternative (str " volta " (show-node repo alternative)))))
     (:raw node)        (:raw node)
     (d/container? node)
     (case (:type node)
       :PAR     (str "{" (id-prefix node) (show-children repo node) "}")
+      :GROUP   (str "( " (show-children repo node) " )")
       :CONTEXT (str "^{ " (id-prefix node) (show-children repo node) " }")
       :DATA    (let [t (:data-type node)]
                  (str "'[" (when (typed-data t) (str (name t) " "))
@@ -140,6 +151,9 @@
     (fn? x)          "#fn"
     (v/quotation? x) (:source x)
     (v/mark? x)      (apply str (repeat (:count x 1) "|"))
+    (v/later? x)     (str (:length x) " later")
+    (v/settings? x)  (str "@{" (apply str (map (fn [[k v]] (str " " (pr-str k) " " (show v))) (:entries x))) " }")
+    (v/curve? x)     (str/join " " (map-indexed (fn [i [t y r]] (str (show y) (when-not (and (zero? i) (zero? t)) (str "@" t)) ({:up "<" :down ">"} r))) (:points x)))
     (symbol? x)      (str "'" x)
     (instance? musics.common.music_elements.Key x) (el/key->str x)
     (instance? musics.common.music_elements.Meter x) (el/meter->str x)
@@ -155,4 +169,10 @@
           items (str/join " " (map show (take 16 shown)))
           leaves? (and (seq shown) (every? #(and (map? %) (#{:PITCHED :REST :DRUM :LEAF} (:type %))) (take 16 shown)))]
       (str (if leaves? "[" "'[") items (when more " …") "]"))
-    :else (pr-str x)))
+    :else (or (float-text x) (pr-str x))))
+
+(defn show-display
+  "show for a person to read: a floating point value with two decimals (0.5234 is 0.52,
+   1.0 is 1.00), everything else as show writes it. Not for text that is read again."
+  [x]
+  (binding [*decimals* 2] (show x)))

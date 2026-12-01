@@ -39,13 +39,16 @@
   (with-fresh-session
     (with-out-str (store/read! "[k: !K:G.major !M:7/8 c4]"))
     (let [shown (with-out-str (resolve/ctx :k))]
-      (is (str/includes? shown "Key=G.major@0"))
-      (is (str/includes? shown "Meter=7/8@0")))))
+      (is (str/includes? shown "!Key:G.major@0"))
+      (is (str/includes? shown "!Meter:7/8@0")))))
 
 (deftest controls-come-by-importance
-  (is (= ["Tempo" "Key" "Meter" "Sound" "Feel" "Playing" "Pitch" "Space"] (map first gs/control-groups)))
-  (is (= [:key-tonic :key-scale :accidentals] (second (second gs/control-groups))) "the accidentals switch last under Key")
-  (is (= (set (concat (keys gs/param-specs) (keys gs/combo-specs))) (set (mapcat second gs/control-groups)))
+  (is (= ["General" "Playing" "Feel"] (map first gs/control-groups)) "Feel last")
+  (is (= [:Tempo ["Key" :key-tonic :key-scale] :Meter :volume :accidentals :panning [:instrument :kit]]
+         (second (first gs/control-groups)))
+      "tonic and scale share a line, instrument and kit another")
+  (is (= (set (concat (keys gs/param-specs) (keys gs/combo-specs)))
+         (set (mapcat #(if (vector? %) (remove string? %) [%]) (mapcat second gs/control-groups))))
       "every slider and dropdown has its place"))
 
 (deftest key-meter-and-accidentals-from-the-panel
@@ -69,5 +72,42 @@
         (is (= "7/8(2+2+3)" (get-in @gs/*state [:watched :p :combos :Meter])))
         (gs/set-combo! :p :accidentals "explicit")
         (is (= :explicit (resolve/ctx-value :p :accidentals 0)))
+        (finally (reset! gs/*state saved))))))
+
+
+(deftest a-click-on-a-slider-label-resets-it-to-its-default
+  (with-fresh-session
+    (let [saved @gs/*state]
+      (try
+        (gs/watch! "ROOT")
+        (gs/set-param! :ROOT :Tempo 180.0)
+        (is (= 180.0 (get-in @gs/*state [:watched :ROOT :params :Tempo])))
+        (gs/reset-param! :ROOT :Tempo)
+        (is (= 100.0 (get-in @gs/*state [:watched :ROOT :params :Tempo])) "music-data's tempo default")
+        (finally (reset! gs/*state saved))))))
+
+(deftest the-one-zoom-button-is-a-cycle-whole-half-quarter-eighth-and-whole-again
+  (with-fresh-session
+    (let [saved @gs/*state
+          view  (fn [k] (get-in @gs/*state [:watched :ROOT :zoom k]))
+          width (fn [k] (when-let [z (view k)] (- (:max z) (:min z))))
+          spec  (fn [k] (get gs/param-specs k))]
+      (try
+        (gs/watch! "ROOT")
+        (doseq [[k v] [[:Tempo 165.0] [:Tempo 30.0] [:Tempo 20.0] [:Tempo 300.0] [:volume 50.0]
+                       [:swing 0.5] [:humanization 0.1] [:octave 0.0] [:octave 3.0]]]
+          (gs/set-param! :ROOT k v)
+          (let [full  (- (:max (spec k)) (:min (spec k)))
+                click (fn [] (gs/zoom-cycle! :ROOT k) (width k))
+                seen  (vec (repeatedly 9 click))]
+            (is (= [(/ full 2) (/ full 4) (/ full 8) nil (/ full 2) (/ full 4) (/ full 8) nil (/ full 2)]
+                   (mapv #(some-> % double) seen))
+                (str k " at " v ": a half, a quarter, an eighth, the whole range, and again"))
+            (gs/zoom-cycle! :ROOT k)
+            (let [z (view k)]
+              (is (<= (:min (spec k)) (:min z) (:max z) (:max (spec k))) "the view stays inside the range"))
+            (is (<= (:min (view k)) (max (:min (spec k)) (min (:max (spec k)) v)) (:max (view k)))
+                "and holds the value, or the end of the range it is past")
+            (swap! gs/*state update-in [:watched :ROOT] dissoc :zoom :zoom-level)))
         (finally (reset! gs/*state saved))))))
 

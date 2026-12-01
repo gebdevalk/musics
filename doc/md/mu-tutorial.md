@@ -20,8 +20,8 @@ It is long, and you need not read it in order. Stop when you have what you need:
 | to change a piece | 3 Putting music together, 4 Changing pitch, 5 Keys, 6 Changing time, 8 Repeats |
 | dynamics, tempo and instruments | 7 Contexts, 12 Instruments and drums |
 | to ask questions of music | 9 Reading notes, 10 Taking a seq apart, 11 Choosing notes |
-| to compose with algorithms | 14 The color-talea, 15 Algorithms as functions (and `raw-algo-cookbook.md`) |
-| a piece that plays and changes by itself | 16 Live (settings, voices that are functions of the beat), then `mus/hoketus2.mus` |
+| to compose with algorithms | 14 The color-talea, 15 Algorithms as functions (and `algo-cookbook.md`) |
+| a piece that plays and changes by itself | 16 Live (settings, voices that are functions of the onset) |
 | a word's exact stack effect | `"dup" see` in mu, or [mu-words.md](mu-words.md) |
 | why mu is built this way | [mu-repl.md](mu-repl.md) |
 
@@ -301,9 +301,9 @@ part its own delay, one for each part:
 ```
 [c d] 1/4 delay                         → [r4 C4 D4]
 [c d] 3/8 delay                         → [r4. C4/4 D4]
-[c d] 1/3 delay                         → [3:1(r1) C4/4 D4]
+[c d] 1/3 delay                         → [3:1[r1] C4/4 D4]
 {[c d] [c d] [c d]} 1/4 delays          → {[C4/4 D4] [r C4 D4] [r2 C4/4 D4]}
-{[c d] [c d]} '[0 1/3] delays           → {[C4/4 D4] [3:1(r1) C4/4 D4]}
+{[c d] [c d]} '[0 1/3] delays           → {[C4/4 D4] [3:1[r1] C4/4 D4]}
 ```
 
 The delay is a rest in the music, so `duration`, `bar` and `at` see it, and
@@ -384,7 +384,7 @@ plays C♯ and `f` F♯ in D major.
 ```
 [c d e] 2 *                       → [C4/2 D4 E4]
 [c d e] 1/2 *                     → [C4/8 D4 E4]
-[c d e] 3 /                       → [3:1(C4/4 D4 E4)]
+[c d e] 3 /                       → [3:1[C4/4 D4 E4]]
 [c2 d2 e2] [||]                   → [C4/2 D4 | E4]
 [!Meter:3/4 c2 d4 e2 f4] [||]      → [!Meter:3/4 C4/2 D4/4 | E4/2 F4/4]
 [!Meter:3/4 c2 d2 e2] [||]         → [!Meter:3/4 C4/2 D4/4~ | D4 E4/2]
@@ -503,7 +503,6 @@ groups of three, `232` as six groups of two.
 | Word | Stack | Does |
 |---|---|---|
 | `times` or `[*]` | `( x n -- repeat )` | played n times, as the text's `repeat n [ x ]` and LilyPond's |
-| `[:]` or `repeats` | `( x -- [: x :] )` | in repeat signs: played twice |
 | `[~]` or `cycle` | `( x -- loop )` | endlessly; data or a stream as an endless stream, printed `'[1 2] [~]` |
 | `[?]` or `shuffling` | `( x -- x )` | shuffled as it plays: a new order each time, so each pass of a repeat |
 | `rotating` | `( x n -- x )` | rotated n places further each time it plays |
@@ -533,8 +532,7 @@ The number is how often it plays: `3 times` plays three times, as
 [c d] 3 times                                → repeat 3 [C4/4 D4]
 [a b c d] 2 times [c2 b a] [a4] volta        → repeat 2 [A3/4 B3 C4 D4] volta [[C4/2 B3 A3] [A3/4]]
 [c d] 3 times '( ) '( 12 + ) '( [R] ) vary   → [[C4/4 D4] [C5 D5] [D4 C4]]
-[c d] [:]                                    → [: C4/4 D4 :]
-[c d] [:] [!]                                → [[C4/4 D4] [C4 D4]]
+[c d] 2 times [!]                            → [[C4/4 D4] [C4 D4]]
 [c d] cycle 5 take                           → [C4/4 D4 C4 D4 C4]
 [c d e f] [?] [~]                            → repeat ~ [shuffle [C4/4 D4 E4 F4]]   a new order every pass
 ```
@@ -618,7 +616,7 @@ sits, a ramp followed along the seq:
 [!vol:30< c4 d4 e4 f4 !vol:90] 2 @ :volume setting    → 60
 [!vol:30< c4 d4 e4 f4 !vol:90] 1/2 at :volume setting → 60
 [!T:90 c d] ctx                         → (not stored under :ROOT -- its own context only)
-                                          Tempo=90@0
+                                          !Tempo:90@0
 ```
 
 (`ctx` prints a seq's own settings; a stored name's chain too.) A drum's
@@ -1012,16 +1010,18 @@ and play it, or rate them (section 17).
 :mel R@ 7 +             → [mel: !K:G.major G4/4 A4 B4]
 ```
 
-Forth's `value` and `variable` keep a number or a thing under a name:
+`'name x :=` keeps a number or a thing under a name for the session, and writing it again
+changes it: `\name` is the value, in music too, and a word defined before sees the new one.
+Forth's `variable` keeps a place:
 
 ```
-5 value five                  five → 5
-7 to five                     five → 7
+'five 5 :=                    \five → 5
+'five 7 :=                    \five → 7
 3 variable v                  v is a place
 4 v !   v @                   store 4, read it → 4
 ```
 
-Both are saved in a session as mu text (`7 value five`, `3 variable v`).
+A variable is saved in a session as mu text (`3 variable v`), a binding as `'five 7 :=`.
 A second name for the same place is a plain definition: `: w v ;`.
 
 ### Counted loops
@@ -1100,8 +1100,9 @@ The algorithms are plain Clojure functions, and mu calls them by name with their
 parameters on the stack. `'rhythmic.pattern reqalgo` (that is
 `"musics.algo.rhythmic.pattern" require`, short for the namespaces of `musics.algo`)
 makes the public functions of that namespace words, `pattern/euclid`, and `see` shows
-what one takes, read from its own argument names. There is no settings object and no
-default: you say every parameter.
+what one takes, read from its own argument names. An alias after the name gives the words
+another one, and it may be dotted: `'rhythmic.pattern 'r.p reqalgo` makes them `r.p/euclid`.
+There is no settings object and no default: you say every parameter.
 
 ```
 'rhythmic.pattern reqalgo
@@ -1146,8 +1147,8 @@ Clojure function wants; and a group of quotations, `( '( … ) '( … ) )`, is a
 ```
 
 draws twelve notes of the scale, none repeated and none more than a whole tone from the
-one before. `doc/md/raw-algo-cookbook.md` has 53 recipes written this way, every one run
-for real: rhythms from number theory, sieves and polyrhythms, melodies from Markov chains,
+one before. `doc/md/algo-cookbook.md` has 58 recipes, every one run for real, the first ten with the numbers in the line and the rest with
+them as tctx settings (section 16): rhythms from number theory, sieves and polyrhythms, melodies from Markov chains,
 walks and chaos, counterpoint, swing and variation, and a word of your own.
 
 ### Chords and a walking bass
@@ -1218,65 +1219,93 @@ the definition, and play the word as a voice.
   input would need music passed in, which a quotation on music under it does
   (`x '( … ) :up ->`). `-|>` waits for a boundary as it does for music.
 
-An input is addressed by its voice and its name, `:bass/onsets`. It is a
-**reference**: `@` reads it and `!` stores into it, as in Forth.
+An input is addressed by its voice and its name, `:bass/onsets`. It is an entry of the
+voice's scope in the tctx: `T@` reads it and `T!` stores into it.
 
 ```
-:bass/onsets @            5
-3 :bass/onsets !          three beats, heard from the voice's next note
-:bass/onsets @ :bass/pulses @       3 8
+:bass/onsets T@           5
+3 :bass/onsets T!         three beats, heard from the voice's next note
+:bass/onsets T@ :bass/pulses T@     3 8
 :bass settings            each input: value, range, default, what it is
-:bass gui                 a window with a slider per input
+:bass gui                 the settings window at the bass's section: a slider per input
 :bass ->                  start it again with the inputs as they are now
 stop
-:bass/onsets @            the voice :bass is not playing
+:bass/onsets T@           3, the values of a voice stay in its scope after it stops
 ```
 
 `settings` and the sliders take an input's range from the algo parameter of
 the same name: `onsets` is `0..32`, `pulses` `1..32`, once the namespace that
-reads them is loaded. A value outside it is refused (`99 :bass/onsets !`:
-`onsets: 99 should be at most 32`). Where several algos read a name with different
-ranges the widest is used. An input no algo reads (`$label`) has no range, so it is
+reads them is loaded. A value outside it is refused (`99 :bass/onsets T!`:
+`onsets: 99 should be at most 32`). A word's inputs are read as the algos it calls read them,
+through the words it defines: a word that calls `pattern/euclid` has `onsets` in `0..32`, whatever
+another algo says. Where it calls none that reads a name, or several read it with different ranges,
+the widest of those that are loaded, or of those it calls, is used. An input can be tied to another:
+`euclid` says `onsets` is at most `pulses`, so `9 :bass/onsets T!` is refused while `:bass/pulses`
+is 8 (`onsets: 9 should be at most pulses (8)`), and `2 :bass/pulses T!` while the onsets are 3; the
+slider of `onsets` ends where `pulses` is. A block that moves both, `@{ :onsets 3 :pulses 4 } :bass T!`,
+is checked as it will be. An input no algo reads (`$label`) has no range, so it is
 a text field. The window files each control under the algo that owns the
 parameter. Two voices may have inputs of the same name: `:bass/onsets` and
 `:lead/onsets` are different places.
 
+The inputs are entries of the voice's scope (see "Settings: values a voice looks up"), so they
+behave as the other keys of the tctx do: they stay when the voice stops, so `:bass ->` starts it
+as it was tuned, and a value can be written before the voice starts. A voice that has no entry of
+its own for an input reads the shared one, `8 :onsets T!`.
+
 A local is written with its `$` in the body, `$onsets`, and a word that
 leaves nothing, or fails when it runs, is refused when the voice starts.
 
-### A voice as a function of the beat
+### A voice as a function of the onset
 
-A word with **`$beat`** among its inputs is a different kind of live voice. Instead of
-giving a seq that the voice then plays through, it gives **one leaf for the beat the
-voice has reached**, and the engine asks it again for the beat that leaf leaves behind.
+A word with **`$onset`** among its inputs is a different kind of live voice. Instead of
+giving a seq that the voice then plays through, it gives **one leaf for the onset the
+voice has reached**, and the engine asks it again for the onset that leaf leaves behind.
 Nothing is built ahead: what the voice plays is looked up as it plays.
 
 ```
-: tick ( $beat $base -- note )
-    | '[1/16] '[1] $base $beat 16 * int 8 mod + * zip ;
+: tick ( $onset $base -- note )
+    | '[1/16] '[1] $base $onset 16 * int 8 mod + * zip ;
 60 'tick :v ->
 ```
 
-- `$beat` is the voice's own: the stack gives the other inputs (`60` is `$base`), and
-  no slider is made for it. The beat is a whole-note fraction, `1/16` for the second
+- `$onset` is the voice's own: the stack gives the other inputs (`60` is `$base`), and
+  no slider is made for it. The onset is a whole-note fraction, `1/16` for the second
   sixteenth.
-- The word runs once for each leaf, so `3 :v/base !` is heard at the next leaf, and a
+- The word runs once for each leaf, so `3 :v/base T!` is heard at the next leaf, and a
   word that fails, or leaves nothing, is refused when the voice starts.
 - Under a context it plays as music does: `60 'tick ^{ !tempo:120 } :v ->`. It starts
   now (`->`); `-|>` is refused.
 
 The settings such voices read live in the **tctx**, a table of keyword keys. A key can
-be a plain value, or **derived** from the beat and from other keys:
+be a plain value, or **derived** from the onset and from other keys:
 
 ```
 8 :steps T!                              a setting
-'( :beat 16 * :steps / int ) :pass T!   the pass the beat is in
+'( :onset 16 * :steps / int ) :pass T!   the pass the onset is in
 :steps T@                                8
-:pass T@@                                the pass the beat is in, run; :pass T@ is the quotation
+:pass T@@                                the pass the onset is in, run; :pass T@ is the quotation
 3 :steps T!                              changed while it plays: the next leaf sees it
 ```
 
-`:beat` is the beat of the leaf that asks, and `:steps` in the quotation is its value
+The whole table can be written out instead, as `@{ :key value … }`, and made the session's with
+`:tctx R!` (it replaces what was there); `:tctx R@` writes it back in the same form:
+
+```
+@{ :steps 8 :pass '( :onset 16 * :steps / int ) } :tctx R!
+:tctx R@                                 @{ :pass '( :onset 16 * :steps / int ) :steps 8 }
+```
+
+A setting can change while a voice plays: a key takes points in time after its first value,
+`:steps 3 5@4` is 3 from the start and 5 from four whole notes on (whole notes from the start of the
+voice that reads it, `@1/4` a quarter note). A word voice's input may be written so too, and each point
+is checked against its range and against the input it is tied to. A `<` or `>` after a number is a ramp
+to the next point, `:steps 3< 9@4`, or with its length and target, `:steps 3<4:9`; a whole-number input is read rounded while it glides.
+
+A context `^{ }` has string keys and `!` instructions, a tctx `@{ }` keyword keys and values, so
+the two are never mixed. A key is written twice, or a pair left without its value, is refused.
+
+`:onset` is the onset of the leaf that asks, and `:steps` in the quotation is its value
 there. A derived key may ask other derived keys; a key that asks for itself, however far
 round, is refused (`a cycle in the tctx: :a -> :b -> :a`).
 
@@ -1291,8 +1320,7 @@ tctx *does* hold is replaced wherever it stands as an argument, so give settings
 not also ids you store. `:twice T@` shows a computed key as stored, `:twice T@@` runs it. Context keys are strings
 (`"volume"`), tctx keys keywords (`:volume` is a different key).
 
-`mus/hoketus2.mus` is a whole piece written this way: `"mus/hoketus2.mus" load start`, and
-`6 :steps T!` while it plays. `doc/md/pull-voice.md` and
+A piece written this way plays while `6 :steps T!` changes it. `doc/md/pull-voice.md` and
 `doc/md/hoketus-dynamic.md` draw the call order.
 
 ## 17. Rating what you hear
@@ -1326,7 +1354,6 @@ c4 '[0 40 73] sounds audition
 | `{+}` | `( a b -- parallel )` |
 | `[!]` `unfold` | `( x -- seq )` |
 | `[M]` `mirror`, `[R]` `retrograde`, `[I]` `inversion`, `[RI]` `retrograde-inversion` | `( x -- x )` |
-| `[:]` `repeats` | `( x -- [: x :] )` |
 | `[\|\|]` `barred`, `[[]]` `measures` | `( x -- seq )` |
 | `[~]` `cycle` | `( x -- loop )` |
 | `[*]` `times` | `( x n -- repeat )` |

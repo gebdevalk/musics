@@ -299,13 +299,13 @@
       (is (= shown (p/show (first (:ok (run shown))))) (str t " reads back the same")))))
 
 (deftest tuplets-print-as-tuplets
-  (is (= "[A3/4 3:2(C4/8 D4 E4) F4]" (p/show (first (:ok (run "[a 3:2( c8 d e ) f]"))))))
-  (is (= "[5:4(A3/16 B3 C4 D4 E4)]" (p/show (first (:ok (run "[5:4( a16 b c d e )]"))))))
-  (is (= "[3:2(C4/8 D4 E4)]" (p/show (first (:ok (run "[c8 d e] 2/3 *"))))) "mu's * as a tuplet")
-  (is (= "[3:2(C4/8 D4 E4)]" (p/show (first (:ok (run "[c8*2/3 d e]"))))) "a note's own factor too")
-  (is (= "[3:2(C4/8 D4 E4)]" (p/show (first (:ok (run "3:2( c8 d e )"))))) "typed at the top level, a seq")
-  (is (= "[3:2(C4/8 r x)]" (p/show (first (:ok (run "[3:2( c8 r8 x8 )]"))))) "rests and drums in the group")
-  (doseq [t ["[a 3:2( c8 d e ) f]" "[c4 d e] 1/3 *" "[3:2( c8 3:2( d16 e f ) g8 )]" "[3:2( c8. d16 e8 )]"]]
+  (is (= "[A3/4 3:2[C4/8 D4 E4] F4]" (p/show (first (:ok (run "[a 3:2[ c8 d e ] f]"))))))
+  (is (= "[5:4[A3/16 B3 C4 D4 E4]]" (p/show (first (:ok (run "[5:4[ a16 b c d e ]]"))))))
+  (is (= "[3:2[C4/8 D4 E4]]" (p/show (first (:ok (run "[c8 d e] 2/3 *"))))) "mu's * as a tuplet")
+  (is (= "[3:2[C4/8 D4 E4]]" (p/show (first (:ok (run "[c8*2/3 d e]"))))) "a note's own factor too")
+  (is (= "[3:2[C4/8 D4 E4]]" (p/show (first (:ok (run "3:2[ c8 d e ]"))))) "typed at the top level, a seq")
+  (is (= "[3:2[C4/8 r x]]" (p/show (first (:ok (run "[3:2[ c8 r8 x8 ]]"))))) "rests and drums in the group")
+  (doseq [t ["[a 3:2[ c8 d e ] f]" "[c4 d e] 1/3 *" "[3:2[ c8 3:2[ d16 e f ] g8 ]]" "[3:2[ c8. d16 e8 ]]"]]
     (let [shown (p/show (first (:ok (run t))))]
       (is (= shown (p/show (first (:ok (run shown))))) (str t " reads back the same"))))
   (is (re-find #"/3 is no note value" (:error (run "[c3]")))))
@@ -315,12 +315,12 @@
   (is (= "C4/4*1/3" (p/show (first (:ok (run "c4 1/3 *"))))) "otherwise the value with the factor given")
   (is (= "C4/8*2/3" (p/show (first (:ok (run "c8 2/3 *"))))))
   (is (= "C4/4*1/3" (p/show (first (:ok (run "c4 3 /"))))) "/ divides the factor too")
-  (is (= "[3:1(C4/4 D4 E4)]" (p/show (first (:ok (run "[c4*1/3 d e]"))))) "as read, the ratio inherited, as a tuplet")
+  (is (= "[3:1[C4/4 D4 E4]]" (p/show (first (:ok (run "[c4*1/3 d e]"))))) "as read, the ratio inherited, as a tuplet")
   (let [shown (p/show (first (:ok (run "[c4*1/3 d e]"))))]
     (is (= shown (p/show (first (:ok (run shown))))) "reads back the same")))
 
 (deftest arithmetic-keeps-bar-lines
-  (is (= "[3:1(C4/4 D4) | 3:1(E4 F4)]" (p/show (first (:ok (run "[c d | e f] 1/3 *"))))))
+  (is (= "[3:1[C4/4 D4] | 3:1[E4 F4]]" (p/show (first (:ok (run "[c d | e f] 1/3 *"))))))
   (is (= "[!K:D.major D4/4 | E4]" (p/show (first (:ok (run "[c | d] 2 +")))))))
 
 (deftest hairpins
@@ -339,7 +339,7 @@
     (is (= (with-out-str (prn (repo/usages :inner))) (out ":inner usages")))
     (is (= (with-out-str (r/ctx :inner)) (out ":inner ctx")))
     (is (= (with-out-str (r/ctx :verse)) (out ":verse R@ ctx")) "fetched material works too"))
-  (is (= ":inner: (empty)\n:verse: Tempo=90@0\n" (out ":inner ctx")) "the enclosing tempo is in the chain")
+  (is (= ":inner: (empty)\n:verse: !Tempo:90@0\n" (out ":inner ctx")) "the enclosing tempo is in the chain")
   (is (re-find #"ctx: needs the name of something stored" (:error (run ":nope ctx"))))
   (is (re-find #"usages: needs the name of something stored" (:error (run "[c d] usages")))))
 
@@ -533,9 +533,9 @@
     (is (= "'[60 62]" (show "60 62 ()")))
     (is (= ["C4/4" "D4/4" "'[60 62]"] (map p/show (:ok (run "c d | 60 62 ()")))) "only what lies above a |")
     (is (re-find #"nothing on the stack" (:error (run "()"))))
-    (is (= "[!M:3/4 C4/4 D4 E4]" (show "[c d e] M:3/4 with")) "a setting alone lies under a seq with with")
-    (is (= "[!T:8=200 C4/4 D4 E4]" (show "[c d e] T:8=200 with")))
-    (is (= "<C4 D#4 G4 A#4>4" (show "c:m7")) "a chord symbol is still a chord")
+    (is (= "[!M:3/4 C4/4 D4 E4]" (show "[c d e] !M:3/4 with")) "a setting alone lies under a seq with with")
+    (is (= "[!T:8=200 C4/4 D4 E4]" (show "[c d e] !T:8=200 with")))
+    (is (= "<C4 E&4 G4 B&4>4" (show "c:m7")) "a chord symbol is still a chord")
     (is (= "'[1 2]" (show "( 1 2 )")) "numbers gather into a data list")
     (is (= "'[1/4 1/8]" (show "( 1/4 1/8 )")))
     (is (= "'[72 62]" (show "( 60 12 + 62 )")) "computed values")
@@ -601,10 +601,10 @@
     (is (re-find #"root" (:error (run ":ROOT forget"))))))
 
 (deftest ctx-takes-a-line-not-stored
-  (is (= "(not stored under :ROOT -- its own context only)\n  Tempo=90@0\n" (out "[!T:90 c d] ctx")) "its own settings, where they begin")
+  (is (= "(not stored under :ROOT -- its own context only)\n  !Tempo:90@0\n" (out "[!T:90 c d] ctx")) "its own settings, where they begin")
   (run "[a: !T:90 c d] R! drop")
-  (is (= ":a: Tempo=90@0\n" (out ":a ctx")) "a stored name, its chain")
-  (is (= ":a: Tempo=90@0\n" (out ":a R@ ctx")) "or the seq fetched with R@")
+  (is (= ":a: !Tempo:90@0\n" (out ":a ctx")) "a stored name, its chain")
+  (is (= ":a: !Tempo:90@0\n" (out ":a R@ ctx")) "or the seq fetched with R@")
   (is (re-find #"something stored" (:error (run "7 ctx"))) "anything else is refused"))
 
 (deftest java-s-first-run-preferences-line-is-quiet
@@ -616,7 +616,7 @@
 
 (deftest the-dotted-play-signs-say-what-replaced-them
   (doseq [[old new] [[".>" "->"] [".>+" "->+"] [".>>" "-|>"] [".>>+" "-|>+"] [".<" "<-"] [".<<" "<<-"]]]
-    (is (= (str old ": isn't a word; write " new) (:error (run (str "[c] " old)))) old)))
+    (is (= (str old ": isn't a word; write " new) (first (str/split-lines (:error (run (str "[c] " old)))))) old)))
 
 ;; R! refuses to redefine an id other stored parts use; R!! does it and says which
 (deftest r!-refuses-what-r!!-says
@@ -687,7 +687,7 @@
       (is (re-find #"^c is a" (run-out "about c")) "a bare letter reads as a name, not a note")
       (is (not (re-find #"\d" (run-out "marks tempo"))) "names only"))
     (testing "where it can appear is the grammar's: notes are in [ ] only"
-      (is (re-find #"^Leaf is a rule of the grammar and can appear in \[ \]\." (run-out "about Leaf")))
+      (is (re-find #"(?m)^Leaf is a rule of the grammar and can appear in \[ \]\." (run-out "about Leaf")))
       (is (re-find #"^TempoMark is a rule of the grammar and can appear in \^\{ \}, \{ \} and \[ \]\." (run-out "about TempoMark"))))
     (testing "a string and a quoted name say the same"
       (is (= (run-out "about tempo") (run-out "\"tempo\" about")))
@@ -719,27 +719,25 @@
     (testing "! with nothing to store into says what it needs"
       (is (re-find #"needs" (:error (run [] "!")))))))
 
-(deftest a-voice-input-is-the-reference-colon-voice-slash-input
+(deftest a-voice-input-is-an-entry-of-its-scope-colon-voice-slash-input
   (inputs/set-inputs! :bass [["onsets" 5] ["pulses" 8] ["seed" 42]])
-  (let [was (inputs/alive! (constantly true))]   ; no engine here: the voice is taken as playing
-   (try
+  (try
     (let [run (fn [in] (swap! e/state assoc :stack []) (let [res (e/eval-input in)] (assoc res :stack (:stack @e/state))))]
-      (testing "read it, store into it"
-        (is (= [5] (:stack (run ":bass/onsets @"))))
-        (is (nil? (:error (run "7 :bass/onsets !"))))
-        (is (= [7] (:stack (run ":bass/onsets @"))))
+      (testing "read it, store into it, as any key of the tctx"
+        (is (= [5] (:stack (run ":bass/onsets T@"))))
+        (is (nil? (:error (run "7 :bass/onsets T!"))))
+        (is (= [7] (:stack (run ":bass/onsets T@"))))
         (is (= 8 (inputs/value :bass "pulses")) "the others are as they were"))
       (testing "it prints as written"
         (is (= ":bass/onsets" (p/show (first (:stack (run ":bass/onsets")))))))
       (testing "a plain :bass is still the id"
         (is (= [:bass] (:stack (run ":bass")))))
-      (testing "an input that is not there says which are"
-        (is (re-find #"^:bass/pulse: :bass has no input pulse -- onsets, pulses, seed" (:error (run ":bass/pulse @")))))
-      (testing "a voice without inputs says so"
-        (is (re-find #"^:drums/onsets: no voice :drums has inputs -- voices with inputs: :bass" (:error (run ":drums/onsets @")))))
+      (testing "a :voice/name that is none of the voice's inputs is a key of its scope in the tctx"
+        (is (= [:bass/pulse] (:stack (run ":bass/pulse"))))
+        (is (= [:drums/onsets] (:stack (run ":drums/onsets"))) "also for a voice with no inputs"))
       (testing "without the colon, an unknown word points at it"
         (is (re-find #"did you mean :bass/onsets\?" (:error (run "bass/onsets @"))))))
-    (finally (inputs/clear! :bass) (inputs/alive! was)))))
+    (finally (inputs/clear! :bass) (reset! (:envelopes-atom live/tctx) {}))))
 
 (deftest a-precondition-of-a-function-is-a-refusal-not-a-crash
   (swap! e/state assoc :stack [])
@@ -799,7 +797,32 @@
     (is (re-find #"'x is a namespace already" (:error (e/eval-input "'numeric.rng 'x reqalgo"))))
     (is (re-find #"no namespace musics.algo.nothing.here" (:error (e/eval-input "'nothing.here reqalgo"))))))
 
-;; ---- a voice that is a function of beat ($beat in the word's stack effect) ----
+(deftest a-namespace-may-have-an-alias-of-several-parts
+  (let [ev (fn [in] (swap! e/state assoc :stack []) (e/eval-input in))]
+  (swap! e/state assoc :stack [])
+  (testing "an alias of dotted parts, 'rhythmic.pattern 'r.p reqalgo, names its words r.p/euclid"
+    (is (re-find #"musics\.algo\.rhythmic\.pattern as r\.p/" (with-out-str (ev "'rhythmic.pattern 'r.p reqalgo"))))
+    (is (= "'[1 0 0 1 0 0 1 0]" (p/show (first (:ok (ev "3 8 r.p/euclid"))))))
+    (is (re-find #"unknown word: pattern/euclid" (:error (ev "3 8 pattern/euclid"))) "the alias replaces the last name"))
+  (testing "the words are in the list under that alias, and a word of it can be defined on"
+    (is (re-find #"r\.p/ \(\d+\)" (with-out-str (ev "words"))))
+    (ev ": riff ( $n -- l ) $n 8 r.p/euclid ;")
+    (is (= "'[1 0 0 0 0 0 0 0]" (p/show (first (:ok (ev "1 riff")))))))
+  (testing "a longer alias, and one a namespace has already, is refused as a plain one is"
+    (is (re-find #"musics\.algo\.rhythmic\.sieve as r\.s\.x/" (with-out-str (ev "'rhythmic.sieve 'r.s.x reqalgo"))))
+    (is (re-find #"'r\.p is a namespace already" (:error (ev "'rhythmic.sieve 'r.p reqalgo")))))
+  (testing "an alias is parts of letters, digits, - and _ joined by single dots"
+    (doseq [bad ["'r..p" "'.p" "'p." "'1p" "'r.1p"]]
+      (is (:error (ev (str "'rhythmic.pattern " bad " reqalgo"))) bad)))
+  (testing "a quoted name of several parts alone is the namespace, unless a name is below it (then it is its alias)"
+    (swap! e/state assoc :stack [5])
+    (is (nil? (:error (e/eval-input "'numeric.rng reqalgo"))) "not taken for an alias of the 5 below it")
+    (is (= [5] (:stack @e/state))))
+  (testing "it reloads under the same alias, and require takes one too"
+    (is (re-find #"as r\.p/" (with-out-str (ev "'rhythmic.pattern 'r.p reqalgo"))))
+    (is (re-find #"as n\.r/" (with-out-str (ev "'musics.algo.numeric.rng 'n.r require")))))))
+
+;; ---- a voice that is a function of onset ($onset in the word's stack effect) ----
 
 (defn- top-of [input] (p/show (peek (:ok (run input)))))
 
@@ -811,12 +834,12 @@
     (is (= 8 (c/ctx-value-chain [live/tctx] :steps 0)))
     (run "'( :steps 2 * ) :twice T!")
     (is (= 16 (c/ctx-value-chain [live/tctx] :twice 0)) "a quotation computes it from another key")
-    (run "'( :beat 4 * int ) :quarters T!")
-    (is (= [0 2 4] (mapv #(c/ctx-value-chain [live/tctx] :quarters %) [0 1/2 1])) "and :beat is the beat it is asked at")
+    (run "'( :onset 4 * int ) :quarters T!")
+    (is (= [0 2 4] (mapv #(c/ctx-value-chain [live/tctx] :quarters %) [0 1/2 1])) "and :onset is the onset it is asked at")
     (is (re-find #"the key is a keyword" (:error (run "8 'steps T!"))))
     (testing "T@ gives a computed key as the quotation, not run; T@@ runs it"
       (is (= "'( :steps 2 * )" (str/trim (top-of ":twice T@"))) "as it was stored")
-      (is (= "16" (str/trim (top-of ":twice T@@"))) "run, at beat 0")
+      (is (= "16" (str/trim (top-of ":twice T@@"))) "run, at onset 0")
       (is (= "8" (str/trim (top-of ":steps T@"))) "a value is itself")
       (is (= "8" (str/trim (top-of ":steps T@@"))))
       (is (re-find #"is not in the tctx" (:error (run ":nothing T@@")))))
@@ -832,6 +855,142 @@
     (is (re-find #"the key is a keyword" (:error (run "8 'steps T_"))))
     (finally (clear-tctx!))))
 
+(deftest a-key-written-with-a-voice-before-the-slash-is-in-that-voices-scope
+  (try
+    (run "8 :steps T!")
+    (run "5 :bass/steps T!")
+    (testing "it is stored under the qualified keyword, beside the shared one"
+      (is (= 8 (c/ctx-value-chain [live/tctx] :steps 0)))
+      (is (= 5 (c/ctx-value-chain [live/tctx] :bass/steps 0))))
+    (testing "T@ gives the voice's value, else the shared one"
+      (is (= "5" (str/trim (top-of ":bass/steps T@"))))
+      (is (= "8" (str/trim (top-of ":lead/steps T@"))) "a voice with none of its own reads the shared one"))
+    (testing "T@@ reads through the voice's scope, and a computed key asks the voice's chain"
+      (run "'( :steps 2 * ) :twice T!")
+      (is (= "5" (str/trim (top-of ":bass/steps T@@"))))
+      (is (= "10" (str/trim (top-of ":bass/twice T@@"))) "the shared :twice, from the bass's :steps")
+      (is (= "16" (str/trim (top-of ":lead/twice T@@"))))
+      (is (= "16" (str/trim (top-of ":twice T@@"))) "the shared reading is unchanged"))
+    (testing "a computed key can be written in a scope"
+      (run "'( :steps 3 + ) :bass/more T!")
+      (is (= "8" (str/trim (top-of ":bass/more T@@"))))
+      (is (re-find #"is not in the tctx" (:error (run ":lead/more T@")))))
+    (testing "T_ takes it out of the scope, and the voice reads the shared one again"
+      (run ":bass/steps T_")
+      (is (= "8" (str/trim (top-of ":bass/steps T@@"))))
+      (is (re-find #"is not in the tctx" (:error (run ":bass/steps T_")))))
+    (finally (clear-tctx!))))
+
+(deftest a-voice-named-with-dots-reads-the-group-it-is-in
+  (try
+    (run "8 :steps T!")
+    (run "4 :drums/steps T!")
+    (run "5 :drums.kick/steps T!")
+    (run "'( :steps 3 + ) :drums/more T!")
+    (testing "the key is stored as written, a Clojure keyword with dots in its namespace"
+      (is (= 5 (c/ctx-value-chain [live/tctx] (keyword "drums.kick" "steps") 0)))
+      (is (= ":drums.kick/steps" (str/trim (top-of ":drums.kick/steps")))))
+    (testing "T@ gives the voice's own, else its group's, else the shared one"
+      (is (= "5" (str/trim (top-of ":drums.kick/steps T@"))))
+      (is (= "4" (str/trim (top-of ":drums.snare/steps T@"))) "a voice of the group with none of its own")
+      (is (= "8" (str/trim (top-of ":other/steps T@")))))
+    (testing "T@@ runs through the voice and its groups: the group's computed key sees the voice's :steps"
+      (is (= "8" (str/trim (top-of ":drums.kick/more T@@"))) "5 + 3")
+      (is (= "7" (str/trim (top-of ":drums.snare/more T@@"))) "4 + 3, the group's own :steps")
+      (is (re-find #"is not in the tctx" (:error (run ":other/more T@@"))) ":more is the group's, not the shared tctx's"))
+    (testing "a group is read and taken out as a block with its voices nested"
+      (is (= "@{ :more '( :steps 3 + ) :steps 4 :kick @{ :steps 5 } }" (str/trim (top-of ":drums T@"))))
+      (run ":drums.kick/steps T_")
+      (is (= "4" (str/trim (top-of ":drums.kick/steps T@@"))) "taken out, the group answers"))
+    (finally (clear-tctx!))))
+
+(deftest a-scope-is-written-out-in-the-tctx-literal-and-reads-back
+  (try
+    (testing "a voice's keys written nested are stored as its keys, and printed back nested"
+      (run "@{ :steps 8 :bass @{ :steps 5 :density 3 } :lead @{ :density 2 } } :tctx R!")
+      (is (= 5 (c/ctx-value-chain [live/tctx] :bass/steps 0)))
+      (is (= 2 (c/ctx-value-chain [live/tctx] :lead/density 0)))
+      (is (= "@{ :steps 8 :bass @{ :density 3 :steps 5 } :lead @{ :density 2 } }" (str/trim (top-of ":tctx R@")))))
+    (testing "the flat spelling reads as the same thing"
+      (run "@{ :steps 8 :bass/steps 5 :bass/density 3 :lead/density 2 } :tctx R!")
+      (is (= "@{ :steps 8 :bass @{ :density 3 :steps 5 } :lead @{ :density 2 } }" (str/trim (top-of ":tctx R@")))))
+    (testing "a group nests with dots: :drums.kick is the voice :kick of the group :drums"
+      (run "@{ :drums @{ :steps 4 :kick @{ :steps 8 } } } :tctx R!")
+      (is (= 8 (c/ctx-value-chain [live/tctx] (keyword "drums.kick" "steps") 0)))
+      (is (= "@{ :drums @{ :steps 4 :kick @{ :steps 8 } } }" (str/trim (top-of ":tctx R@")))))
+    (testing "a key written twice, nested or not, is refused"
+      (is (re-find #"is written twice" (:error (run "@{ :bass @{ :steps 1 } :bass/steps 2 } :tctx R!")))))
+    (finally (clear-tctx!))))
+
+(deftest a-block-of-settings-is-written-for-a-voice-and-read-and-cleared-as-one
+  (try
+    (run "8 :steps T!")
+    (run "7 :bass/keep T!")
+    (testing "@{ … } :bass T! writes every entry under the voice and leaves its other keys"
+      (run "@{ :steps 5 :density 3 :more '( :steps 3 + ) } :bass T!")
+      (is (= [5 3 7] (mapv #(c/ctx-value-chain [live/tctx] % 0) [:bass/steps :bass/density :bass/keep])))
+      (is (= 8 (c/ctx-value-chain [live/tctx] :steps 0)) "the shared one is as it was")
+      (is (= "8" (str/trim (top-of ":bass/more T@@"))) "a quotation is a computed key"))
+    (testing ":bass T@ is everything the tctx holds for the bass, as an @{ }"
+      (is (= "@{ :density 3 :keep 7 :more '( :steps 3 + ) :steps 5 }" (str/trim (top-of ":bass T@")))))
+    (testing "a group inside the block nests under the voice"
+      (run "@{ :steps 4 :kick @{ :steps 8 } } :drums T!")
+      (is (= 8 (c/ctx-value-chain [live/tctx] (keyword "drums.kick" "steps") 0)))
+      (is (= "@{ :steps 4 :kick @{ :steps 8 } }" (str/trim (top-of ":drums T@")))))
+    (testing "a block is for a voice, not a key of one"
+      (is (re-find #"a block of settings is written for a voice" (:error (run "@{ :a 1 } :bass/steps T!")))))
+    (testing ":bass T_ takes out everything the bass has, the others are left"
+      (run ":bass T_")
+      (is (nil? (c/ctx-value-chain [live/tctx] :bass/steps 0)))
+      (is (= 8 (c/ctx-value-chain [live/tctx] :steps 0)))
+      (is (= 4 (c/ctx-value-chain [live/tctx] :drums/steps 0)))
+      (is (re-find #"is not in the tctx" (:error (run ":bass T_"))) "and there is then nothing to take out")
+      (is (re-find #"is not in the tctx" (:error (run ":bass T@")))))
+    (testing "a shared key called like a voice is the key, as before"
+      (run "3 :bass T!")
+      (run "5 :bass/steps T!")
+      (is (= "3" (str/trim (top-of ":bass T@"))))
+      (run ":bass T_")
+      (is (= 5 (c/ctx-value-chain [live/tctx] :bass/steps 0)) "T_ took out the shared key, not the voice"))
+    (finally (clear-tctx!))))
+
+(deftest a-block-is-refused-whole-when-one-entry-breaks-a-range
+  (try
+    (inputs/set-inputs! :w [["onsets" 3] ["pulses" 8]] {:onsets {:type :int :min 0 :max 32}})
+    (run "@{ :onsets 5 } :w T!")
+    (is (= 5 (inputs/value :w "onsets")) "an input in its range is stored")
+    (testing "none of a refused block is written, whichever entry comes first"
+      (is (re-find #"onsets: 99 should be at most 32" (:error (run "@{ :pulses 9 :extra 1 :onsets 99 } :w T!"))))
+      (is (= 5 (inputs/value :w "onsets")))
+      (is (= 8 (inputs/value :w "pulses")) "the entry before the bad one was not written either")
+      (is (nil? (c/ctx-value-chain [live/tctx] :w/extra 0))))
+    (finally (inputs/clear! :w) (clear-tctx!))))
+
+(deftest an-at-brace-literal-writes-a-tctx-and-tctx-R!-makes-it-the-sessions
+  (try
+    (run "7 :old T!")
+    (is (= ":tctx" (str/trim (top-of "@{ :onsets 3 :pulses 8 :half '( :pulses 2 / int ) :pitches '[60 62] } :tctx R!"))))
+    (is (= 3 (c/ctx-value-chain [live/tctx] :onsets 0)) "a value")
+    (is (= 4 (c/ctx-value-chain [live/tctx] :half 0)) "a quotation is a computed key")
+    (is (nil? (c/ctx-value-chain [live/tctx] :old 0)) "it replaces the tctx, it does not add to it")
+    (testing ":tctx R@ writes it back, in key order, and that reads again"
+      (let [text "@{ :half '( :pulses 2 / int ) :onsets 3 :pitches '[60 62] :pulses 8 }"]
+        (is (= text (str/trim (top-of ":tctx R@"))))
+        (run "@{ } :tctx R!")
+        (is (= "@{ }" (str/trim (top-of ":tctx R@"))) "an empty one empties the tctx")
+        (run (str text " :tctx R!"))
+        (is (= text (str/trim (top-of ":tctx R@"))))))
+    (testing "T! and the literal are one table"
+      (run "9 :steps T!")
+      (is (re-find #":steps 9" (top-of ":tctx R@"))))
+    (testing "what it refuses"
+      (is (re-find #":b has no value" (:error (run "@{ :a 1 :b } :tctx R!"))))
+      (is (re-find #"a key is a keyword" (:error (run "@{ 1 2 } :tctx R!"))))
+      (is (re-find #":a is written twice" (:error (run "@{ :a 1 :a 2 } :tctx R!"))))
+      (is (re-find #"store it as :tctx" (:error (run "@{ :a 1 } R!"))))
+      (is (re-find #"holds the session's tctx" (:error (run "[c d] :tctx R!")))))
+    (finally (clear-tctx!))))
+
 (deftest R_-is-forget
   (run "[gone: c d] R!")
   (run "clear :gone R_")
@@ -840,34 +999,233 @@
 
 (deftest a-word-with-beat-in-its-stack-effect-is-a-voice-that-is-a-function-of-beat
   (try
-    (run ": tick ( $beat $base -- note ) | '[1/4] '[1] $base $beat 4 * int + * zip ;")
-    (testing "the word gives one leaf for the beat it is asked at, the other inputs as they are now"
-      (let [f (#'live/beat-source "tick" :v ["beat" "base"])
-            at (fn [beat base]
+    (run ": tick ( $onset $base -- note ) | '[1/4] '[1] $base $onset 4 * int + * zip ;")
+    (testing "the word gives one leaf for the onset it is asked at, the other inputs as they are now"
+      (let [f (#'live/onset-source "tick" :v ["onset" "base"])
+            at (fn [onset base]
                  (inputs/set-inputs! :v [["base" base]])
-                 (-> (f beat (c/getter [live/tctx] beat)) :pitches first))]
-        (is (= [60 62 64] [(at 0 60) (at 1/2 60) (at 1 60)]) "a function of the beat")
+                 (-> (f onset (c/getter [(live/tctx-scope :v) live/tctx] onset)) :pitches first))]
+        (is (= [60 62 64] [(at 0 60) (at 1/2 60) (at 1 60)]) "a function of the onset")
         (is (= 70 (at 0 70)) "and of an input, read at each leaf")))
-    (testing "a keyword argument the tctx holds is its value, at the leaf's beat"
-      (run ": tock ( $beat -- note ) | '[1/4] '[1] :base :bump + * zip ;")
+    (testing "a keyword argument the tctx holds is its value, at the leaf's onset"
+      (run ": tock ( $onset -- note ) | '[1/4] '[1] :base :bump + * zip ;")
       (run "60 :base T!")
-      (run "'( :beat 4 * int ) :bump T!")
+      (run "'( :onset 4 * int ) :bump T!")
       (inputs/set-inputs! :w [])
-      (is (= [60 62] (mapv #(-> ((#'live/beat-source "tock" :w ["beat"]) % (c/getter [live/tctx] %)) :pitches first) [0 1/2]))))
-    (testing "it starts as a voice: $beat is the voice's own, the stack gives the rest"
+      (is (= [60 62] (mapv #(-> ((#'live/onset-source "tock" :w ["onset"]) % (c/getter [live/tctx] %)) :pitches first) [0 1/2]))))
+    (testing "it starts as a voice: $onset is the voice's own, the stack gives the rest"
       (binding [engine/*engine* (engine/engine nil (repo/registry) :ROOT)]
        (with-redefs [engine/receiver (atom :silent)]
         (let [r (run "60 'tick :v ->")]
           (is (nil? (:error r)) (:error r))
           (is (some? (engine/voice-at :v)))
-          (is (= ["base"] (inputs/names :v)) "beat is not an input a slider moves")
+          (is (= ["base"] (inputs/names :v)) "onset is not an input a slider moves")
           (is (= 60 (inputs/value :v "base")))
           (run ":v stop")))))
     (testing "a start that cannot be heard is refused"
-      (run ": bad ( $beat -- note ) 1 0 / ;")
+      (run ": bad ( $onset -- note ) 1 0 / ;")
       (binding [engine/*engine* (engine/engine nil (repo/registry) :ROOT)]
         (with-redefs [engine/receiver (atom :silent)]
           (is (re-find #"division by zero" (:error (run "'bad :v2 ->"))))
           (is (nil? (engine/voice-at :v2)) "and no voice started"))))
     (finally (clear-tctx!) (inputs/clear! :v) (inputs/clear! :w))))
 
+
+(deftest later-starts-a-voice-that-is-a-function-of-onset-later
+  (try
+    (run ": tick ( $onset $base -- note ) | '[1/4] '[1] $base $onset 4 * int + * zip ;")
+    (let [origin-of (fn [eng] (:origin (get @(:streams eng) [:v])))
+          started   (fn [input]
+                      (let [eng (engine/engine nil (repo/registry) :ROOT)]
+                        (binding [engine/*engine* eng]
+                          (with-redefs [engine/receiver (atom :silent)]
+                            (let [t0 (System/nanoTime)
+                                  r  (run input)]
+                              (is (nil? (:error r)) (:error r))
+                              (let [secs (/ (- (origin-of eng) t0) 1e9)]
+                                (run ":v stop")
+                                secs))))))]
+      (testing "its time 0 is the delay from now, in whole notes at the tempo it plays under"
+        (is (< 0.29 (started "60 'tick 1/8 later :v ->") 0.4) "1/8 at the default 100: 0.3 s")
+        (is (< 0.14 (started "60 'tick ^{ !tempo:200 } 1/8 later :v ->") 0.2) "at 200 half of that")
+        (is (< (started "60 'tick :v ->") 0.05) "without it, now"))
+      (testing "the number is a length, and only an onset word can start later"
+        (is (re-find #"needs a length" (:error (run "0 later"))))
+        (is (re-find #"needs a length" (:error (run "\"x\" later"))))
+        (is (re-find #"only a word with \$onset" (:error (run "[c d] 1/8 later :m ->"))))
+        (is (re-find #"goes with -> or ->\+" (:error (run "60 'tick 1/8 later :v -|>"))))
+        (is (= "1/8 later" (top-of "1/8 later")))))
+    (finally (inputs/clear! :v))))
+
+(deftest an-input-of-an-onset-voice-is-read-through-its-scope-and-may-be-a-function-of-time
+  (try
+    (run ": tick ( $onset $base -- note ) | '[1/4] '[1] $base * zip ;")
+    (inputs/set-inputs! :v [["base" 60]])
+    (let [f  (#'live/onset-source "tick" :v ["onset" "base"])
+          at (fn [onset] (-> (f onset (c/getter [(live/tctx-scope :v) live/tctx] onset)) :pitches first))]
+      (is (= [60 60] [(at 0) (at 1)]) "the entry the start wrote")
+      (testing "an input can be computed from the onset, as any key of the tctx"
+        (run "'( :onset 4 * int 60 + ) :v/base T!")
+        (is (= [60 62 64] [(at 0) (at 1/2) (at 1)])))
+      (testing "without an entry of its own the voice reads the shared tctx"
+        (c/tctx-forget live/tctx :v/base)
+        (run "70 :base T!")
+        (is (= 70 (at 0)))))
+    (finally (inputs/clear! :v) (reset! (:envelopes-atom live/tctx) {}))))
+
+(deftest a-word-that-leaves-an-empty-seq-has-finished
+  (try
+    (run ": brief ( $onset -- leaf ) $onset 1 < '( | '[1/4] '[60] zip ) '( [] ) if ;")
+    (let [f (#'live/onset-source "brief" :v ["onset"])
+          g #(c/getter [live/tctx] %)]
+      (inputs/set-inputs! :v [])
+      (is (some? (f 0 (g 0))) "a leaf while there is something to play")
+      (is (nil? (f 1 (g 1))) "and nothing at the end: the voice finishes there"))
+    (finally (inputs/clear! :v))))
+
+(deftest a-chord-symbol-spells-its-tones-by-degree
+  (let [show #(p/show (first (:ok (run %))))]
+  (is (= "<C4 E4 G4 B&4>1" (show "C4/1:7")) "the seventh of C is a B, flat")
+  (is (= "<C4 E&4 G4 B&4>1" (show "C4/1:m7")))
+  (is (= "<B&3 D4 F4 A&4>4" (show "B&3:7")))
+  (is (= "<F#3 A#3 C#4 E4>4" (show "F#3:7")) "sharps where the root's letters call for them")
+  (is (= "<C4 E&4 G&4 B&&4>4" (show "C4:dim7")) "a double flat")
+  (is (= "<C4 E4 G4 B&4 D&5>4" (show "C4:7.9-")) "an added flat ninth")
+  (is (= "<E3 C4 G4 B&4>4" (show "C4:7/E")) "a bass note keeps its place")))
+
+(deftest floating-point-values-print-with-two-decimals
+  (is (= "0.52\n" (out "0.5234 .")) ". prints a float with two decimals")
+  (is (= "1.00\n" (out "1.0 ."))  "a whole float too")
+  (is (= "1/3\n" (out "1/3 .")) "a ratio is not a float")
+  (is (= "7\n" (out "7 .")) "nor an integer")
+  (is (= "'[0.50 1.25 3.00]\n" (out "'[0.5 1.25 3.0] .")) "inside a list")
+  (is (= "0> 2.50\n1> 0.33\n----\n" (out "0.3333 2.5 .s")) ".s too, top first")
+  (testing "text that is read again keeps every digit"
+    (is (= "0.5234" (p/show 0.5234)))
+    (is (= "'[0.5234]" (p/show (first (:ok (run "'[0.5234]"))))))))
+
+;; ---- a setting that changes while a voice plays: :steps 3 5@4 ----
+
+(deftest a-key-in-a-block-can-take-points-in-time
+  (testing "a value then points: 3 from the start, 5 from four whole notes on"
+    (let [s (peek (:ok (run "@{ :steps 3 5@4 }")))]
+      (is (= [[:steps (v/->Curve [[0 3] [4 5]])]] (:entries s)))
+      (is (= "@{ :steps 3 5@4 }" (p/show s)) "what is printed reads back the same"))
+    (is (= "@{ :steps 3 5@4 7@9 }" (p/show (peek (:ok (run "@{ :steps 3 5@4 7@9 }")))))))
+  (testing "the time is in whole notes, a ratio or a number"
+    (is (= [0 1/4 30] (map first (:points (second (first (:entries (peek (:ok (run "@{ :k 1 2@1/4 3@120/4 }")))))))))))
+  (testing "a first point written with a time holds before it"
+    (is (= [[4 5]] (:points (second (first (:entries (peek (:ok (run "@{ :k 5@4 }"))))))))))
+  (testing "points must follow each other in time"
+    (is (re-find #"do not follow each other" (:error (run "@{ :steps 3 5@4 6@2 }"))))
+    (is (re-find #"do not follow each other" (:error (run "@{ :steps 3 5@0 }"))))))
+
+(deftest a-curve-is-stored-as-an-envelope-the-voice-reads-at-its-own-onset
+  (run "@{ :steps 3 5@4 } :tctx R!")
+  (let [env (get @(:envelopes-atom (live/tctx-node!)) :steps)]
+    (is (instance? musics.domain.context.Envelope env))
+    (is (= [3 3 5 5] (map #((c/getter [(live/tctx-node!)] %) :steps) [0 3 4 9])) "a step: held until the next point"))
+  (testing "T@ gives it back as written, T@@ the value at the onset asked (0 outside a voice)"
+    (is (= "@{ :steps 3 5@4 }" (p/show (peek (:ok (run ":tctx R@"))))))
+    (is (= "3 5@4" (p/show (peek (:ok (run ":steps T@"))))))
+    (is (= 3 (peek (:ok (run ":steps T@@"))))))
+  (testing "in a voice's scope, in front of the shared one"
+    (run "@{ :steps 1 :bass @{ :steps 9 2@1 } } :tctx R!")
+    (is (= "@{ :steps 1 :bass @{ :steps 9 2@1 } }" (p/show (peek (:ok (run ":tctx R@"))))))
+    (is (= "9 2@1" (p/show (peek (:ok (run ":bass/steps T@"))))))))
+
+(deftest a-block-written-for-a-voice-takes-points-too
+  (run "@{ :steps 5 8@2 } :bass T!")
+  (is (= "9 2@1" (do (run "@{ :steps 9 2@1 } :bass T!") (p/show (peek (:ok (run ":bass/steps T@")))))))
+  (run "7 :bass/steps T!")
+  (is (= 7 (peek (:ok (run ":bass/steps T@")))) "a plain write replaces the whole curve"))
+
+(deftest a-computed-key-follows-a-curve-at-the-onset-of-the-leaf-asking
+  (try
+    (run "@{ :steps 3 5@4 :bass @{ :steps 9 2@1/2 } } :tctx R!")
+    (run "'( :steps 2 * ) :twice T!")
+    (let [at (fn [voice on k] ((c/getter (live/tctx-chain voice) on) k))]
+      (testing "the shared voices: 3 until four whole notes, then 5"
+        (is (= [6 6 10 10] (map #(at :lead % :twice) [0 1/2 4 9]))))
+      (testing "the bass has its own curve, and the shared computed key asks it"
+        (is (= [18 4 4] (map #(at :bass % :twice) [0 1/2 9])))))
+    (finally (clear-tctx!))))
+
+(deftest a-point-with-a-mark-is-a-ramp-to-the-next-point
+  (testing "< climbs, > falls, the time as for any point"
+    (is (= [[0 3 :up] [4 9 :down] [8 3]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3< 9@4> 3@8 }")))))))))
+    (is (= "@{ :steps 3< 9@4 }" (p/show (peek (:ok (run "@{ :steps 3< 9@4 }"))))) "printed as written")
+    (is (= "@{ :steps 3 5@1< 9@4 }" (p/show (peek (:ok (run "@{ :steps 3 5@1< 9@4 }")))))))
+  (testing "refused: no next point, a later point with no time"
+    (is (re-find #"glides to the next point" (:error (run "@{ :steps 3 5@4< }"))))
+    (is (re-find #"can't read" (:error (run "@{ :steps 3 5<@4 }"))) "the mark comes after the time, one order")
+    (is (re-find #"needs its time" (:error (run "@{ :steps 3< 9< }")))))
+  (testing "stored as an envelope that glides: the value between two points is in between"
+    (run "@{ :steps 3< 9@4 :bass @{ :steps 8> 2@2 } } :tctx R!")
+    (let [at (fn [voice on] ((c/getter (live/tctx-chain voice) on) :steps))]
+      (is (= [3 6 9 9] (map #(at :lead %) [0 2 4 9])))
+      (is (= [8 5 2] (map #(at :bass %) [0 1 3])) "a falling one, in the bass's scope"))
+    (is (= "@{ :steps 3< 9@4 :bass @{ :steps 8> 2@2 } }" (p/show (peek (:ok (run ":tctx R@"))))))
+    (is (= "3< 9@4" (p/show (peek (:ok (run ":steps T@"))))))))
+
+(deftest a-whole-number-input-gliding-between-two-points-is-read-rounded
+  (try
+    (run ": climb ( $onset $steps -- note ) | '[1/4] '[1] 60 $steps + * zip ;")
+    (let [f  (#'live/onset-source "climb" :v ["onset" "steps"])
+          at (fn [onset]
+               (-> (f onset (c/getter (live/tctx-chain :v) onset)) :pitches first))]
+      (inputs/set-inputs! :v [["steps" 0]] {:steps {:type :int :min 0 :max 16}})
+      (run "@{ :steps 0< 4@1 } :v T!")
+      (is (= [60 61 62 64 64] (map at [0 1/4 3/8 1 3])) "1/4 of the way is 1, 3/8 is 1.5 and reads as 2")
+      (testing "a computed key reads it as it is, not rounded"
+        (run "'( :steps 1 * ) :now T!")
+        (is (= 3/2 ((c/getter (live/tctx-chain :v) 3/8) :now)))))
+    (finally (inputs/clear! :v) (clear-tctx!))))
+
+(deftest an-instruction-with-a-timed-ramp-prints-back-as-written
+  (doseq [t ["^{ !vol:45<7/2:90 }" "^{ !vol:45@2<7/2:90 }" "^{ !vol:mf<s:4:ff }" "^{ !vol:50@1< }" "^{ !vol:50@1 }"]]
+    (is (= t (p/show (peek (:ok (run t))))) t))
+  (is (= "^{ !vol:45<7/2:90 }" (p/show (peek (:ok (run "^{ !vol:45<14/4:90 }"))))) "a duration prints reduced"))
+
+(deftest a-ramp-written-with-its-length-and-target-in-a-curve
+  (testing "3<4:9 is 3 climbing over four whole notes to 9, held from there"
+    (is (= [[0 3 :up] [4 9]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3<4:9 }")))))))))
+    (is (= "@{ :k 3< 9@4 }" (p/show (peek (:ok (run "@{ :k 3<4:9 }"))))) "printed as the two points"))
+  (testing "with a time after the value, 3@2<4:9, and as a later point"
+    (is (= [[2 3 :up] [6 9]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3@2<4:9 }")))))))))
+    (is (= [[0 1] [2 3 :down] [3 1]] (:points (second (first (:entries (peek (:ok (run "@{ :k 1 3@2>1:1 }"))))))))))
+  (testing "the ramp's end is a point: it must come before the next one"
+    (is (re-find #"do not follow each other" (:error (run "@{ :k 3<4:9 5@2 }"))))
+    (is (= [[0 3 :up] [4 9] [6 1]] (:points (second (first (:entries (peek (:ok (run "@{ :k 3<4:9 1@6 }")))))))))))
+
+(deftest edge-cases-of-a-curve-in-the-tctx
+  (testing "negative, float and ratio values; the span a ratio"
+    (is (= "@{ :k -3< -9@4 }" (p/show (peek (:ok (run "@{ :k -3<4:-9 }"))))))
+    (is (= "@{ :k 0.5< 1.5@2 }" (p/show (peek (:ok (run "@{ :k 0.5<2:1.5 }"))))))
+    (is (= "@{ :k 1/2< 3/2@4 }" (p/show (peek (:ok (run "@{ :k 1/2<4:3/2 }"))))))
+    (is (= "@{ :k 3< 9@1/4 }" (p/show (peek (:ok (run "@{ :k 3<1/4:9 }")))))))
+  (testing "a ramp of no length, one divided by 0, a gap, two points at one time: refused, naming the points"
+    (is (re-find #"3@0< 9@0" (:error (run "@{ :k 3<0:9 }"))))
+    (is (re-find #"nothing divides by 0" (:error (run "@{ :k 3<1/0:9 }"))))
+    (is (re-find #"3@2 4@2" (:error (run "@{ :k 3@2 4@2 }"))))
+    (is (re-find #"3@0< 9@4 5@4" (:error (run "@{ :k 3<4:9 5@4 }"))) "the end of the ramp is a point of its own")
+    (is (re-find #"which 4@9< has none" (:error (run "@{ :k 3<4:9 4@9< }"))))
+    (is (re-find #"needs its time" (:error (run "@{ :k 1 5<2:7 }")))))
+  (testing "a point after a ramp's end, and one that is itself a ramp"
+    (is (= "@{ :k 3< 9@4 5@5 }" (p/show (peek (:ok (run "@{ :k 3<4:9 5@5 }"))))))
+    (is (= "@{ :k 3< 9@4 6@5< 1@7 }" (p/show (peek (:ok (run "@{ :k 3<4:9 6@5<2:1 }")))))))
+  (testing "nothing else: not a space, a float length, a text or a dynamic mark as the target"
+    (doseq [t ["@{ :k 3 <4:9 }" "@{ :k 3<0.5:9 }" "@{ :k 3<4:\"a\" }" "@{ :k 3<4:mf }" "@{ :k 3<4:9< }"]]
+      (is (re-find #"can't read" (:error (run t))) t))))
+
+(deftest a-curve-whose-first-point-is-later-says-nothing-before-it
+  (try
+    (run "@{ :k 1 :bass @{ :k 3@2<4:9 } } :tctx R!")
+    (let [at (fn [voice on] ((c/getter (live/tctx-chain voice) on) :k))]
+      (testing "the bass reads the shared key until its own curve starts"
+        (is (= [1 3 6 9] (map #(at :bass %) [0 2 4 6]))))
+      (testing "a voice with no curve of its own reads the shared one throughout"
+        (is (= [1 1 1] (map #(at :lead %) [0 2 6])))))
+    (run "@{ :j 3@2<4:9 } :tctx R!")
+    (is (nil? ((c/getter [(live/tctx-node!)] 0) :j)) "a shared key with no earlier value is not there yet")
+    (finally (clear-tctx!))))

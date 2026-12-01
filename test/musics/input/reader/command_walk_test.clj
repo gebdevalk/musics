@@ -49,21 +49,21 @@
 ;; explicit new one is written again.
 
 (deftest a-tuplet-scales-its-notes
-  (testing "3:2( ... ): three in the time of two, each note at 2/3 of its written value"
-    (let [ts (wrapped-tokens "a4 3:2( c8 d e ) f")]
+  (testing "3:2[ ... ]: three in the time of two, each note at 2/3 of its written value"
+    (let [ts (wrapped-tokens "a4 3:2[ c8 d e ] f")]
       (is (= [1/4 1/12 1/12 1/12 1/8] (map :duration ts)) "f after it inherits the written eighth, unscaled")
       (is (= [nil 2/3 2/3 2/3 nil] (map :ratio ts)) "the notes inside keep the factor, to print as a tuplet")))
   (testing "rests and drums inside are scaled too"
-    (is (= [1/12 1/12 1/12] (map :duration (wrapped-tokens "3:2( c8 r x )")))))
+    (is (= [1/12 1/12 1/12] (map :duration (wrapped-tokens "3:2[ c8 r x ]")))))
   (testing "5/4: five in the time of four"
-    (is (every? #(= 1/20 (:duration %)) (wrapped-tokens "5:4( a16 b c d e )"))))
+    (is (every? #(= 1/20 (:duration %)) (wrapped-tokens "5:4[ a16 b c d e ]"))))
   (testing "nested tuplets multiply"
-    (is (= [1/12 1/36 1/36 1/36] (map :duration (wrapped-tokens "3:2( c8 3:2( d16 e f ) )")))))
+    (is (= [1/12 1/36 1/36 1/36] (map :duration (wrapped-tokens "3:2[ c8 3:2[ d16 e f ] ]")))))
   (testing "a note's own factor applies within the tuplet's"
-    (is (= [1/18] (map :duration (wrapped-tokens "3:2( c8*2/3 )"))))))
+    (is (= [1/18] (map :duration (wrapped-tokens "3:2[ c8*2/3 ]"))))))
 
 (deftest a-note-value-is-a-power-of-two
-  (is (thrown-with-msg? Exception #"/3 is no note value.*3:2\( c8 d e \)" (wrapped-tokens "c3")))
+  (is (thrown-with-msg? Exception #"/3 is no note value.*3:2\[ c8 d e \]" (wrapped-tokens "c3")))
   (is (thrown-with-msg? Exception #"/20 is no note value" (wrapped-tokens "c20")))
   (is (= [2 4] (map :duration (wrapped-tokens "c\\breve d\\longa"))) "breve and longa read"))
 
@@ -97,7 +97,7 @@
 (deftest transpose-shifts-pitches
   (testing "transpose c d shifts pitches up by 2 semitones"
     (let [base  (wrapped-tokens "c4 d4")
-          trans (wrapped-tokens "transpose c d ( c4 d4 )")]
+          trans (wrapped-tokens "transpose c d [ c4 d4 ]")]
       (is (= 2 (count trans)))
       (is (= (mapv (partial + 2) (:pitches (first base)))
              (:pitches (first trans))))
@@ -106,7 +106,7 @@
 
   (testing "transpose c g shifts pitches up by 7 semitones"
     (let [base  (wrapped-tokens "c4")
-          trans (wrapped-tokens "transpose c g ( c4 )")]
+          trans (wrapped-tokens "transpose c g [ c4 ]")]
       (is (= (mapv (partial + 7) (:pitches (first base)))
              (:pitches (first trans)))))))
 
@@ -116,7 +116,7 @@
   (testing "reverses a flat run of leaves -- order only, pitches/durations
             on each leaf itself are untouched"
     (let [base (wrapped-tokens "c4 d4 e4")
-          rev  (wrapped-tokens "retrograde ( c4 d4 e4 )")]
+          rev  (wrapped-tokens "retrograde [ c4 d4 e4 ]")]
       (is (= (reverse (mapv :pitches base)) (mapv :pitches rev)))
       (is (= (mapv :duration base) (mapv :duration rev))
           "same durations, just in reverse order along with everything else"))))
@@ -125,7 +125,7 @@
 ;; (builder/deep-children!); a part referenced from outside changes as a copy.
 
 (deftest reverse-recurses-into-nested-lines
-  (let [{:keys [tree]} (v/read-domain "[verse: retrograde ( c4 [inner: d4 e4] f4 )]")
+  (let [{:keys [tree]} (v/read-domain "[verse: retrograde [ c4 [inner: d4 e4] f4 ]]")
         verse (get tree :verse)
         inner (get tree :inner)]
     (is (= [65 :inner 60] (mapv (fn [c] (if (keyword? c) c (first (:pitches c)))) (:children verse)))
@@ -133,7 +133,7 @@
     (is (= [[64] [62]] (mapv :pitches (:children inner))) "and the seq inside it too")))
 
 (deftest transpose-recurses-and-copies-a-reference
-  (let [{:keys [tree]} (v/read-domain "[mot: c4 d4] [song: transpose c d ( e4 [inner: f4] :mot repeat 2 [g4] )]")
+  (let [{:keys [tree]} (v/read-domain "[mot: c4 d4] [song: transpose c d [ e4 [inner: f4] :mot repeat 2 [g4] ]]")
         song (get tree :song)
         [_ inner-id copy-id it] (:children song)]
     (is (= [[67]] (mapv :pitches (:children (get tree inner-id)))) "a nested seq moves")
@@ -143,36 +143,35 @@
     (is (= [[69]] (mapv :pitches (:children (:source it)))) "a repeat's body moves")))
 
 (deftest a-name-inside-a-nameless-body-is-refused
-  (doseq [t ["[transpose c d ( x: c4 d4 )]" "[retrograde ( x: c4 d4 )]" "[3:2( x: c8 d e )]"]]
+  (doseq [t ["[transpose c d [ x: c4 d4 ]]" "[retrograde [ x: c4 d4 ]]" "[3:2[ x: c8 d e ]]"]]
     (is (thrown-with-msg? Exception #"x: a name inside .* would be lost" (v/read-domain t)) t))
   (testing "a seq of its own inside it keeps its name"
-    (is (contains? (:tree (v/read-domain "[transpose c d ( [x: c4 d4] )]")) :x))))
+    (is (contains? (:tree (v/read-domain "[transpose c d [ [x: c4 d4] ]]")) :x))))
 
 (defn- pitches-of [text id] (mapv (comp first :pitches) (:children (get (:tree (v/read-domain text)) id))))
 
 (deftest transpose-by-semitones
-  (is (= [65 67] (pitches-of "[x: transpose 5 ( c4 d4 )]" :x)))
-  (is (= [48 50] (pitches-of "[x: transpose -12 ( c4 d4 )]" :x))))
+  (is (= [65 67] (pitches-of "[x: transpose 5 [ c4 d4 ]]" :x)))
+  (is (= [48 50] (pitches-of "[x: transpose -12 [ c4 d4 ]]" :x))))
 
 (deftest the-row-forms
   (testing "a name and its letter"
-    (doseq [[long short want] [["retrograde" "R" [67 64 62 60]] ["inversion" "I" [60 58 56 53]]
-                               ["retrograde-inversion" "RI" [53 56 58 60]] ["mirror" "M" [66 64 62 59]]]]
-      (is (= want (pitches-of (str "[x: " long " ( c4 d4 e4 g4 )]") :x)) long)
-      (is (= want (pitches-of (str "[x: " short " ( c4 d4 e4 g4 )]") :x)) short)))
-  (is (= [65 63 61 58] (pitches-of "[x: I 5 ( c4 d4 e4 g4 )]" :x)) "I5: inverted, then up 5")
+    (doseq [[long short want] [["retrograde" nil [67 64 62 60]] ["inversion" nil [60 58 56 53]]
+                               ["retrograde-inversion" nil [53 56 58 60]] ["mirror" nil [66 64 62 59]]]]
+      (is (= want (pitches-of (str "[x: " long " [ c4 d4 e4 g4 ]]") :x)) long)
+      (when short
+        (is (= want (pitches-of (str "[x: " short " [ c4 d4 e4 g4 ]]") :x)) short))))
+  (is (= [65 63 61 58] (pitches-of "[x: inversion 5 [ c4 d4 e4 g4 ]]" :x)) "I5: inverted, then up 5")
   (testing "R alone is still a bar's rest"
     (is (= [:REST 64 62] (mapv #(if (= :REST (:type %)) :REST (first (:pitches %)))
-                               (:children (get (:tree (v/read-domain "[x: R1 R ( d4 e4 )]")) :x))))))
-  (is (= [true false] (mapv :tied (remove #(= 62 (first (:pitches %))) (:children (get (:tree (v/read-domain "[x: R ( c4~ c8 d4 )]")) :x)))))
+                               (:children (get (:tree (v/read-domain "[x: R1 retrograde [ d4 e4 ]]")) :x))))))
+  (is (= [true false] (mapv :tied (remove #(= 62 (first (:pitches %))) (:children (get (:tree (v/read-domain "[x: retrograde [ c4~ c8 d4 ]]")) :x)))))
       "a tie turns round with its notes")
-  (is (thrown-with-msg? Exception #"jumps" (v/read-domain "[R ( c4 d4 $ e4 DC )]"))))
+  (is (thrown-with-msg? Exception #"jumps" (v/read-domain "[retrograde [ c4 d4 $ e4 DC ]]"))))
 
-(deftest transpose-rotate-and-shuffle-by-their-names
-  (is (= [65 67] (pitches-of "[x: transpose 5 ( c4 d4 )]" :x)))
-  (is (= [62 64] (pitches-of "[x: transpose c d ( c4 d4 )]" :x)))
-  (is (= [62 64 65 60] (pitches-of "[x: rotate 1 ( c4 d4 e4 f4 )]" :x)))
-  (is (= #{60 62 64} (set (pitches-of "[x: shuffle ( c4 d4 e4 )]" :x)))))
+(deftest transpose-by-its-name
+  (is (= [65 67] (pitches-of "[x: transpose 5 [ c4 d4 ]]" :x)))
+  (is (= [62 64] (pitches-of "[x: transpose c d [ c4 d4 ]]" :x))))
 
 (deftest choose-takes-one-weight-per-element
   (is (= [3 1] (:weights (get (:tree (v/read-domain "[x: choose 3,1 [[c4] [d4]]]"))
@@ -180,15 +179,13 @@
   (is (thrown-with-msg? Exception #"1 weights for 2 elements" (v/read-domain "[choose 3 [[c4] [d4]]]")))
   (is (thrown-with-msg? Exception #"must not all be 0" (v/read-domain "[choose 0,0 [[c4] [d4]]]"))))
 
-(deftest shuffle-and-rotate-now
-  (is (= #{60 62 64 65} (set (pitches-of "[x: shuffle ( c4 d4 e4 f4 )]" :x))))
-  (is (= [62 64 65 60] (pitches-of "[x: rotate 1 ( c4 d4 e4 f4 )]" :x)))
+(deftest rotate-stays-a-part
   (is (= 1 (:rotate (get (:tree (v/read-domain "[x: rotate 1 [c4 d4]]")) (first (:children (get (:tree (v/read-domain "[x: rotate 1 [c4 d4]]")) :x))))))
       "rotate n [ … ] stays a part, rotated as it plays"))
 
 (deftest reverse-refuses-a-repeat-with-endings
   (is (thrown-with-msg? Exception #"volta endings can't be played backwards"
-                        (v/read-domain "[retrograde ( c4 repeat 2 [d4 e4] volta [f4] )]"))))
+                        (v/read-domain "[retrograde [ c4 repeat 2 [d4 e4] volta [f4] ]]"))))
 
 ;; ── Key-implied accidentals ─────────────────────────────────
 ;; A bare (unmarked) pitch letter resolves against the active key's own
@@ -254,7 +251,7 @@
     (let [t (first-wrapped-token "p4")]
       (is (d/skeleton? t))
       (is (= 1/4 (:duration t)))
-      (is (= 1 (:value t)) "fixed default value for now -- see doc/md/decisions.md")))
+      (is (= 1 (:value t)) "fixed default value for now -- see doc/md/why/decisions.md")))
   (testing "duration follows the same rules as any other leaf -- an
             explicit Duration, or falling back to the last one written"
     (let [ts (wrapped-tokens "p4 p8 p")]
@@ -285,7 +282,7 @@
     ;; should spell as f#, not gb (D major's own signature is sharps,
     ;; but more importantly pc 6 really is F# *in this key's scale*,
     ;; not just an arbitrary sharp-vs-flat sign guess).
-    (let [t (first (leaf-tokens "[!key:D.major transpose c d ( e4 )]"))]
+    (let [t (first (leaf-tokens "[!key:D.major transpose c d [ e4 ]]"))]
       (is (= "f#4" (:id t))))))
 
 ;; ── Grace ───────────────────────────────────────────────────
@@ -788,7 +785,7 @@
             (the wrapping [ ] does spend exactly one, for itself --
             transpose can no longer sit bare at Program's own top
             level, see musics.ebnf's own TopElement comment)"
-    (let [{:keys [auto-ids]} (v/read-domain "[transpose c d ( c4 d4 e4 )]")]
+    (let [{:keys [auto-ids]} (v/read-domain "[transpose c d [ c4 d4 e4 ]]")]
       (is (= {:SEQ 1} auto-ids)))))
 
 (deftest repeat-source-still-gets-a-real-id
@@ -816,14 +813,14 @@
 (deftest reverse-standalone-instruction-survives-and-sticks
   (testing "!f inside reverse reaches :v's own context, and is still in
             effect for a later sibling outside the reverse block"
-    (let [seq-c (first-token "[retrograde ( !f c4 d4 e4 ) d4]")
+    (let [seq-c (first-token "[retrograde [ !f c4 d4 e4 ] d4]")
           ctx   (:context seq-c)]
       (is (= 70 (c/ctx-value-chain [ctx root-ctx] "volume" 0.0)))
       (is (= 70 (c/ctx-value-chain [ctx root-ctx] "volume" 100.0))))))
 
 (deftest transpose-instruction-survives-and-sticks
   (testing "Same as reverse, for transpose"
-    (let [seq-c (first-token "[transpose c d' ( !f c4 d4 ) d4]")
+    (let [seq-c (first-token "[transpose c d' [ !f c4 d4 ] d4]")
           ctx   (:context seq-c)]
       (is (= 70 (c/ctx-value-chain [ctx root-ctx] "volume" 100.0))))))
 
@@ -928,7 +925,7 @@
 
 (deftest a-glued-dynamic-stays-on-its-note-inside-transient-commands
   (testing "reverse"
-    (let [seq-c (first-token "[retrograde ( c4\\f d4 e4 ) d4]")
+    (let [seq-c (first-token "[retrograde [ c4\\f d4 e4 ] d4]")
           ctx   (:context seq-c)]
       (is (= [nil nil {:volume 70} nil] (map :overrides (:children seq-c))) "c4 keeps it, now third")
       (is (= 0.8 (c/ctx-value-chain [ctx root-ctx] "volume" 100.0)) "the context is untouched")))
@@ -948,3 +945,44 @@
     "c' d F"             [[72] [74] [77]]
     "C D"                [[60] [62]]
     "C5/1:7 | F:7"       [[72 76 79 82] nil [77 81 84 87]]))
+
+(deftest a-value-with-its-timed-ramp-is-one-instruction
+  (let [at (fn [text t] (c/ctx-value-chain [(:context (first-token text)) root-ctx] "volume" t))]
+    (testing "!vol:45<4:85: 45 at the start, a ramp over four whole notes, 85 held after"
+      (is (= [45 65 85 85] (map #(at "[!vol:45<4:85 c4]" %) [0 2 4 9]))))
+    (testing "its time stands right after the value: 45 at two, ramping from there"
+      (is (= [0.8 45 50 55 65 65] (map #(at "[!vol:45@2<4:65 c4]" %) [0 2 3 4 6 9]))
+          "before its time the context says nothing of it, the root's volume is read")
+      (is (= 85 (at "[!vol:45@2<14/4:85 c4]" 11/2)) "the ramp ends at 2 + 14/4"))
+    (testing "a dynamic mark starts it, a curve letter shapes it"
+      (is (= [60 80] (map #(at "[!vol:mf<4:ff c4]" %) [0 4])))
+      (is (= 60 (at "[!vol:mf<s:4:ff c4]" 0))))
+    (testing "the same as a bare mark and the point it ramps to"
+      (is (= (map #(at "[!vol:45@2< !vol:65@6 c4]" %) [2 3 4 6])
+             (map #(at "[!vol:45@2<4:65 c4]" %) [2 3 4 6]))))
+    (testing "a start that is not a number or a dynamic mark is refused"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"a ramp starts from a number or a dynamic mark"
+                            (first-token "[!tempo:4=120<4:90 c4]"))))))
+
+(deftest a-bare-mark-takes-its-time-before-it-and-only-so
+  (let [at (fn [text t] (c/ctx-value-chain [(:context (first-token text)) root-ctx] "volume" t))]
+    (is (= [50 70 90] (map #(at "[!vol:50@2< !vol:90@4 c4]" %) [2 3 4])))
+    (is (thrown? Exception (first-token "[!vol:50<@2 !vol:90@4 c4]")) "mark then time is not a form")))
+
+(deftest edge-cases-of-a-value-with-its-timed-ramp
+  (let [at (fn [text k t] (c/ctx-value-chain [(:context (first-token text)) root-ctx] k t))]
+    (testing "negative and float values, a falling ramp, a product for the time and the length"
+      (is (= [-1.0 0.0 1.0] (map #(at "[!pan:-1.0<4:1.0 c4]" "panning" %) [0 2 4])))
+      (is (= [0.5 -0.25 -1.0] (map #(at "[!pan:0.5<4:-1.0 c4]" "panning" %) [0 2 4]) ) "a float target below zero")
+      (is (= [45 90] (map #(at "[!vol:45@2*2<2*2:90 c4]" "volume" %) [4 8])) "@2*2 is 4, <2*2 is 4"))
+    (testing "two ramps in a row, and one that starts inside another"
+      (is (= [45 90 45] (map #(at "[!vol:45<4:90 !vol:90@4<4:45 c4]" "volume" %) [0 4 8])))
+      (is (= 20 (at "[!vol:45<4:90 !vol:20@2<2:30 c4]" "volume" 2)) "the second ramp's start replaces the first's point at 2"))
+    (testing "refused: no length, a length divided by 0, a start that is a name but no dynamic mark"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"a ramp needs a length above 0" (first-token "[!vol:45<0:90 c4]")))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"nothing divides by 0" (first-token "[!vol:45<1/0:90 c4]")))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"nothing divides by 0" (first-token "[!vol:45@1/0 c4]")))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"not from violin" (first-token "[!instrument:violin<4:90 c4]"))))
+    (testing "refused by the grammar: a space before the time or the mark, a time after the target, a note's own override"
+      (doseq [t ["[!vol:45 @2<4:90 c4]" "[!vol:45@2 <4:90 c4]" "[!vol:45<4:90@2 c4]" "[!vol:45<4: c4]" "[!vol:45<:90 c4]" "[!key:D.major@2< c4]" "[!key:D.major<4:90 c4]" "[c4\\vol:45<4:90]"]]
+        (is (thrown? Exception (first-token t)) t)))))

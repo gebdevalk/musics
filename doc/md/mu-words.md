@@ -21,12 +21,13 @@ as plain functions called by name (`pattern/euclid`): see
 | **quotations** | `loop` `+loop` (`i` `j` `k`) `if` `when` `each` `reduce`; `'dup` quotes a word, `execute` runs it (a quoted word, or a quotation or function) |
 | **memory** | `'name` `:=` `\name` `R!` `R!!` `R@` (`store` `overwrite` `fetch`) |
 | **defining, namespaces** | `:` `;` `use` `in` `require` |
-| **playback** | `->` or `play` (stops what plays first), `->+` or `play+` (joins it now), `-\|>` or `play-next` (in its place, from the next boundary), `-\|>+` or `play-next+` (joins it, from the next boundary), `stop` (or `:bass stop`, one voice), `pause` (pause, or resume if paused), `resume`; voices: `voices` or `<<-`, `playing` or `<-`, `hush`, `solo` |
-| **live** | a play word with a quotation `'( … )` under its voice and context plays live: `x '( 5 + ) :up ->`, `\| '( … ) :riff ->` from nothing (a mark, or nothing, under the quotation); `retree` (`'( 7 + ) :up retree`) gives the voice another quotation, which goes on at its position. A word written with `$` inputs plays live too, its inputs the voice's changeable values: `5 8 'riff :bass ->`, `:bass/onsets @`, `3 :bass/onsets !` (checked against the range of the algo parameter of the same name), `:bass settings`, `:bass gui` (a window of its inputs, a control each, under the algo it belongs to), `:bass ->` starts it again with the inputs as they are -- `musics.mu.live`, `musics.mu.voice`, `musics.mu.inputs` |
+| **playback** | `->` or `play` (stops what plays first), `->+` or `play+` (joins it now), `-\|>` or `play-next` (in its place, from the next boundary), `-\|>+` or `play-next+` (joins it, from the next boundary), `stop` (or `:bass stop`, one voice), `pause` (pause, or resume if paused), `resume`, `later` (`1/8 later` before a play word's voice: a start delay in whole notes, for a voice that is a function of onset); voices: `voices` or `<<-`, `playing` or `<-`, `hush`, `solo` |
+| **live** | a play word with a quotation `'( … )` under its voice and context plays live: `x '( 5 + ) :up ->`, `\| '( … ) :riff ->` from nothing (a mark, or nothing, under the quotation); `retree` (`'( 7 + ) :up retree`) gives the voice another quotation, which goes on at its position. A word written with `$` inputs plays live too, its inputs the voice's changeable values: `5 8 'riff :bass ->`, `:bass/onsets T@`, `3 :bass/onsets T!` (an entry of the voice's scope in the tctx, checked against the range of the algo parameter of the same name; it stays when the voice ends), `:bass settings`, `:bass gui` (the settings window scrolled to the bass's section: a control for each input, in its range), `:bass ->` starts it again with the inputs as they are -- `musics.mu.live`, `musics.mu.voice`, `musics.mu.inputs` |
 | **synthesizer** | `fluidsynth`, `gervill` (Java's own), `echo` (print each note as it sounds -- `x\38 Acoustic Snare`, `\i:40 violin  C4` -- or stop) |
 | **soundfonts** | the `soundfont` namespace: `soundfonts` (the `.sf2` files, numbered), `list-soundfonts` (number and name, aligned), `soundfont` (a file in quotes, or a number from `soundfonts`), `list-groups` (General MIDI's groups of eight), `try-soundfonts` ( [x] [n] [pick] -- ): x, or a phrase of its own, through every instrument of every soundfont, as an audition -- n one soundfont, a pick `'[56 63]` programs, `"brass"` a group, `"horn"` the instruments named so |
-| **tctx** | `T!` (`8 :steps T!`; a quotation, `'( :steps 2 * ) :twice T!`, is a computed key), `T@` (`:steps T@`; a computed key as its quotation), `T@@` (`:twice T@@`, run), `T_` (`:steps T_` takes a key out): the keyword-keyed settings a voice that is a function of the beat reads |
-| **repo** | `ids` `usages` `ctx` `defaults`; `forget` `rename` |
+| **tctx** | `@{ :key value … }` (a tctx written out; `:tctx R!` makes it the session's, replacing it, `:tctx R@` writes the session's back, keys in order), `T!` (`8 :steps T!`; a quotation, `'( :steps 2 * ) :twice T!`, is a computed key), `T@` (`:steps T@`; a computed key as its quotation), `T@@` (`:twice T@@`, run), `T_` (`:steps T_` takes a key out), each also with a voice before the slash (`5 :bass/steps T!`: the bass's own, read before the shared one, which `:lead/steps T@` falls back to); a voice's keys as a block, `@{ :steps 5 :density 3 } :bass T!` (none written when one is refused), read as one `:bass T@` and taken out as one `:bass T_`; a key that changes while a voice plays takes points in a block, `@{ :steps 3 5@4 } :bass T!` (3 from the start, 5 from four whole notes on: `@t` counts whole notes from the start of the voice that reads it, `@1/4` a quarter note; steps, in time order; a `<` or `>` after a number is a ramp to the next point, `:steps 3< 9@4`, or `:steps 3<4:9` with its length and target; the time comes right after the value, `3@2<4:9`), `:bass/steps T@` gives `3 5@4`, and a plain write replaces the curve; in `@{ }` a voice nests, `:bass @{ :steps 5 }` is `:bass/steps 5`, and `:tctx R@` prints it so; a voice named with dots, `:drums.kick`, reads its own keys, then those of its group `:drums`, then the shared ones: the keyword-keyed settings a voice that is a function of the onset reads |
+| **repo** | `ids` `usages` `ctx` `defaults` `defaults-text` (the defaults as a `^{ }` literal); `forget` (`R_`) `rename` |
+| **editing** | `edit` (the top of the stack into the next prompt as text, to change and run again) |
 | **help** | `about` (what a name is and where it can appear: `about tempo` says it is a musical parameter and can appear in `^{ }`, `{ }` and `[ ]`; also a mark, a word, an instrument, a drum, a scale, a grammar rule; `pitch`, `duration`, `articulation` are properties of a note, a duration also the length of a seq), `settings tempo` (a parameter's range, default and how it is written; `:riff settings` is still a live voice's), `marks tempo` (the marks that set it, by value), `help` (mu in a few seqs; `help dup` or `'dup help` is `see`; other text, `"chord" help`, lists the words whose name or description mention it), `words`, `see` (`"dup" see` or `'dup see`: the stack effect, then what the word does -- every built-in word has a description, and a word that gives its first argument back changed or rebuilt shows it primed: `( x n -- x' )` for `take`, `sort`, `times`, `+`; a defined word shows its source), `cls` (the screen; the stack stays); `use` and `in` take a name in quotes or quoted too (`'pitch use`) |
 
 Stack effects:
@@ -47,6 +48,10 @@ Stack effects:
 | `.s` | `( -- )` | show the stack, one item a line, top first, numbered as `pick` counts (`0> …`) |
 | `.` | `( a -- )` | print the top and discard it |
 
+`.` and `.s` print a floating point value with two decimals (`0.5234` shows `0.52`, `1.0` shows
+`1.00`); the value itself keeps every digit, and text that is read again (`edit`, a saved session)
+writes it in full.
+
 **Numbers** are the grammar's three primitives: Int, Float and Ratio
 (`7`, `0.5`, `1/4`), with Clojure's numeric tower: exact by default
 (`1 4 /` gives `1/4`), ratios stay ratios, a float makes the result
@@ -66,11 +71,11 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
 | Action | Words |
 |---|---|
 | **make** | `range` (or `..`: `35 82 ..`, 35 up to 81) `iterate` `scale` |
-| **form** | `cycle` `[*]` `[/]` `[+]` `[%]` `[?]` `[~]` `[n]` `{n}` `{+}` `[:]` `[!]` `[||]` `[|]` `[\]` `[H]` `[T]` `take` `tail` `take-last` `drop-last` `rotate` `shuffle` `concat` `flatten` `interleave` `partition` `split-at` `sputter`; `slice` `splice` `within`; `put` `insert` `delete` `cut` |
+| **form** | `cycle` `[*]` `[/]` `[+]` `[%]` `[?]` `[~]` `[n]` `{n}` `^{n}` `{+}` `[!]` `[||]` `[|]` `[\]` `[H]` `[T]` `take` `tail` `take-last` `drop-last` `rotate` `shuffle` `perms` `concat` `flatten` `interleave` `partition` `split-at` `sputter`; `slice` `splice` `within`; `put` `insert` `delete` `cut` |
 | **value** | `+` `-` `*` `/` `cresc` `dim` `map` `transpose` `inversion` |
 | **selection** | `filter` `remove` `take-while` `drop-while` `distinct` `dedupe` `choose-n` `choose-from` `select`; `mute` |
-| **assemble** | `par` `chord` `zip` `>ctx` `sounds` `with` `delay` `delays`; `times` `volta` `vary` |
-| **access** | `head` `last` `nth` (`@`) `length`; by time: `duration` `at` `bar` `bars`; numbers of a stream: `sum` `mean` `max` `min` `sort` `intervals`; searching: `find` `index-of` `indexes`; pitch classes: `classes` `prime-form` `interval-vector` `profile` `key-of` `chord-name`; rhythm: `pulses`; one note: `pitch` `duration` `volume` `articulation` `instrument` `drum`; every note of a line: `pitches` `durations` (a rest's too) `volumes` `articulations` `instruments` `drums` (a rest's nil), back onto a seq with `zip`; `as-drums` (notes made drums); what a note plays with, `:volume setting` `:instrument setting` … (`setting`,); `with` writes one |
+| **assemble** | `par` `chord` `zip` `>ctx` `sounds` `with` `delay` `delays`; `times` `volta` `tremolo` `vary`; `grace` `acciaccatura` `appoggiatura` `slashedGrace` `afterGrace`; `walking-bass` (a bass walked under a seq of chords, new each time) |
+| **access** | `head` `last` `nth` (`@`) `length`; by time: `duration` `at` `bar` `bars`; numbers of a stream: `sum` `mean` `max` `min` `sort` `intervals`; searching: `find` `index-of` `indexes`; pitch classes: `classes` `prime-form` `interval-vector` `profile` `key-of` `chord-name`; rhythm: `pulses`; one note: `pitch` `duration` `volume` `articulation` `instrument` `drum`; every note of a line: `pitches` `durations` (a rest's too) `volumes` `articulations` `instruments` `drums` (a rest's nil), back onto a seq with `zip`; `as-drums` (notes made drums); names: `find-instrument` `find-drum` `find-kit` (list what a name or its start can mean, one a line; `""` lists all); what a note plays with, `:volume setting` `:instrument setting` … (`setting`,); `with` writes one |
 
 - **Form tools act on positions**, never values, so they work on any
   material; value tools read values (numbers, or what a pitch or
@@ -96,16 +101,14 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   drops it, and `cut` (`[_]`) drops a range like `slice`'s:
   `[c d e] 1 g !` gives `[c g e]`, `[c d e] 1 g insert` `[c g d e]`,
   `[c d e] 1 _` `[c e]`, `[c d e f g] 1 3 [_]` `[c f g]`; `@` is `nth`.
-  With a **reference** (`:bass/onsets`, a live voice's input) on top, `@`
-  alone reads it and `!` stores the value under it: `7 :bass/onsets !`.
   `5 variable five` is Forth's variable, starting with a value (the name is
   read as `see` reads it): `five` pushes the place, `five @` reads it and
   `3 five !` stores. A second name for the place is a plain definition,
   `: six five ;`, and `: speed :bass/onsets ;` does the same for a voice's
   input: one place under two names, so a store through either is read by
-  both, with no second value to keep equal. `5 value five` is Forth's value:
-  `five` pushes 5, and `7 to five` changes it. `save-session` writes both
-  as `7 value five` and `3 variable v`, with what they hold (one whose value
+  both, with no second value to keep equal. A value for the session is bound with
+  `'five 5 :=` and written again to change it; `\five` is the value. `save-session` writes a
+  variable as `3 variable v` and a binding as `'five 5 :=`, with what they hold (one whose value
   can't be written as text is skipped and named).
   The value stays one element (`[c d] 1 [e f] !` is `[c [e f]]`);
   `splice` spreads. An index may be a path, a data list that goes
@@ -256,6 +259,11 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   `indexes` is every place instead of the first, as a list, a quotation or
   a value again: `[C4 E4 C4 E4] C4 indexes` is `'[0 2]`, `'[3 5 1 5] 5
   indexes` `'[1 3]`, none an empty `'[]`; `indexes length` is how many match.
+- **`[n]` `{n}` `^{n}` gather the top n**: `[c d] [e f] [2]` is `[[c d] [e f]]`, `{2}` puts them side by side, `^{ !mf } ^{ !tempo:90 } ^{2}` joins
+  contexts into `^{ !mf !tempo:90 }` (each instruction keeps its own `@time`, an id is dropped). n is 2 or more, written as a digit string.
+- **`perms` gives every order**: `[b c d] perms` is the six groups `( b c d ) ( b d c ) ( c b d ) ( c d b ) ( d b c ) ( d c b )`, the written
+  order first and each note keeping its own length, as a seq; a list gives a list of lists. Two to six elements (720 orders): more are refused.
+  `perms :tri R!! drop` stores them, and `shuffle`, `[?]`, `take` or `[R]` then act on the groups as units.
 - **Delaying**: `delay` puts a rest of d whole notes in front of a seq,
   d any rational (`[c d] 1/4 delay` is `[r4 C4 D4]`, `1/3 delay` a rest
   as a tuplet), its own settings staying first; a note becomes a seq.
@@ -372,8 +380,8 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   and the symbols on material (`+` `-` `*` `/`, `cresc` `dim`) are in
   `music`; playing in `play`; rating in `rate`.
 - **A text command and its word do the same thing**, prefix in the
-  text and postfix on the stack: `transpose c d ( c e g )` is
-  `[c e g] c d transpose`, `retrograde ( c d e )` is `[c d e] [R]`,
+  text and postfix on the stack: `transpose c d [ c e g ]` is
+  `[c e g] c d transpose`, `retrograde [ c d e ]` is `[c d e] [R]`,
   and `repeat 3 [a b] volta [[c] [d]]` is
   `[a b] 3 times [c] [d] volta`. `times` (`[*]`) gives one
   repeat played n times, counting the plays as the text and LilyPond
@@ -391,9 +399,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   the third shuffled -- the endings following, unchanged. It is written
   out as a seq of the passes, not a `repeat volta`; for changes that
   add up pass by pass, use `iterate`.
-- **Repeat signs and jumps are text**: `[: a b :]` is `repeat 2
-  [a b]`, kept as written (`[: c d :] 2 +` gives `[: D4/4 E4 :]`), and
-  `$`, `DS`, `DC`, `Fine`, `Coda` are marks inside a literal, `[c $ d
+- **Jumps are text**: `$`, `DS`, `DC`, `Fine`, `Coda` are marks inside a literal, `[c $ d
   DS e]` playing `c d d e`; `./.`, alone in its bar (a bar line before
   it, a bar line or the end after), plays the bar before it again
   (`[c d | ./. | ./. | e]`). A tool that reorders a seq can
@@ -469,7 +475,7 @@ note); the same symbol in brackets acts on the whole seq (`[a b] 3
 [*]` plays the seq three times, `[c d e] [R]` reverses it). Every bracketed word
 is a symbol, and has a named twin, a name Clojure could carry too:
 `[R]` `retrograde`, `[I]` `inversion`, `[RI]` `retrograde-inversion`,
-`[~]` `cycle`, `[:]` `repeats`, `[!]` `unfold`, `[||]` `barred`, `[|]` `choosing`, `[\]` `alternating`, `[[]]`
+`[~]` `cycle`, `[!]` `unfold`, `[||]` `barred`, `[|]` `choosing`, `[\]` `alternating`, `[[]]`
 `measures`, `[*]` `times`, `[/]` `parts`, `[+]` `concat`, `!` `put`, `_` `delete`, `[_]` `cut`, `@` `nth`,
 `[H]` `head`, `[T]` `tail`, `[%]` `rotating` (as it plays; `rotate` now), `[M]` `mirror`, `[?]` `shuffling` (as it plays; `shuffle` now), and on each element `+` `-` `*` `/`. Playback, which acts on
 what plays rather than on a seq, is written with `->`: `->` now, `-|>` at
@@ -488,7 +494,6 @@ the next boundary, a `+` joining instead of replacing (`play`, `play+`,
 | `[%]` | the text's `rotate n [ … ]`, one step further each time it plays (`rotating`); data and streams are rotated now. `rotate` rotates music now, wrapping around | `[a b c d] 1 rotate` gives `[B3/4 C4 D4 A3]`, `[c d e] 1 [%] [~]` a new rotation every pass |
 | `[?]` | the whole in a new random order each time it plays, the text's `shuffle [ … ]` (data shuffled now, as `shuffle`) | `[a b c d] [?] [~]` gives `repeat ~ [shuffle [A3/4 B3 C4 D4]]`: every pass shuffled |
 | `[~]` | the whole endlessly, `repeat ~ [ … ]`: a loop, played until `stop` | `[c d] [~] ->`, `[c d] [~] \|\| -\|>+` |
-| `[:]` | the whole in repeat signs, played twice | `[c d] [:]` gives `[: C4/4 D4 :]` |
 | `[!]` | the whole written out as it plays: repeats as their passes, jumps and `./.` followed | `[c4 $ d e DS f] [!]` gives `[C4/4 D4 E4 D4 E4 F4]` |
 | `[[]]` | the whole split by its meter into its measures, each a seq of its own, cut and tied as `[\|\|]` does; a setting carries on as it did, a ramp ends at its measure | `[c2 d2 e2] [[]]` gives `[[C4/2 D4] [E4]]` |
 | `[\|\|]` | the whole barred by its meter (its own `!Meter:`, else the defaults'): a `\|` every bar, a note or drum across one cut and tied | `[c2. d2] [\|\|]` gives `[C4/2. D4/4~ \| D4]` |
@@ -524,9 +529,9 @@ the next boundary, a `+` joining instead of replacing (`play`, `play+`,
   (`c4 3/2 *` gives `C4/4.`). Otherwise it is a tuplet: in a seq,
   consecutive notes sharing a factor print as one group, written values
   with the count before them, `[c8 d e] 2/3 *` as
-  `[3:2(C4/8 D4 E4)]`, as the text writes a tuplet; a lone note
+  `[3:2[C4/8 D4 E4]]`, as the text writes a tuplet; a lone note
   as its value with the factor, `C4/8*2/3`. The factor is the one the
-  note carries (`3:2( )`, `c8*2/3`, `*`, `/`), else the standard one
+  note carries (`3:2[ ]`, `c8*2/3`, `*`, `/`), else the standard one
   for its length (2/3, 4/5, 4/7, 8/9), so it prints back as written.
   A note value is a power of two: `c3` is refused, with a hint.
 - A rest moves in time but not in pitch: `r4 2 +` is `r4`, `r4 2 *` is
@@ -582,10 +587,12 @@ above the prompt. The keys are three neighbours, unshifted to rate
 ### Algos
 
 The algorithms of `musics/algo/` are plain Clojure functions, called by name with
-their arguments on the stack (the tutorial and `doc/md/raw-algo-cookbook.md` work
+their arguments on the stack (the tutorial and `doc/md/algo-cookbook.md` work
 through them). `"rhythmic.pattern" reqalgo` makes the public functions of
 `musics.algo.rhythmic.pattern` words, `pattern/euclid`; a quoted name works too,
-dots and all, and an alias follows it (`'rhythmic.pattern 'p reqalgo`).
+dots and all, and an alias follows it (`'rhythmic.pattern 'p reqalgo`). The alias may have
+several parts joined by dots, `'rhythmic.pattern 'r.p reqalgo`, and then the words are `r.p/euclid`;
+it replaces the default name, so `pattern/euclid` is not there too.
 `see pattern/euclid` shows the stack effect, read from the function's own
 argument names: `( onsets pulses -- euclid )`.
 
@@ -624,11 +631,11 @@ argument names: `( onsets pulses -- euclid )`.
   quotation is also a function of what it is given, so it can be a fitness
   function (`'( sum 5 - abs negate ) process/genetic`); `( '( … ) '( … ) )`
   gathers quotations into a list (the constraints of `melody/constrained`).
-- **A shared seed**: `7 rng/seed` makes the random words after it repeat
+- **A shared seed**: `7 rng/seed` makes the random words after it repeat; in a computed tctx key they draw from a seed of the key, the voice and the beat (`7 :seed T!`, `8 :bass/seed T!`, `:none` for the clock), the session's when none is written
   (`"numeric.rng" reqalgo` first).
 - **Live**: a quotation under a play word, or a word written with `$` inputs,
   plays live (see Live in the table above); an input is read and stored as
-  `:bass/onsets @`, `7 :bass/onsets !`, checked against the range of the algo
+  `:bass/onsets T@`, `7 :bass/onsets T!`, checked against the range of the algo
   parameter of the same name, and `:bass settings` and `:bass gui` show them.
 - **Instruments and drums** are two worlds: an instrument is a program,
   its notes pitches; a drum is a key of the kit (`!kit:brush`). Zipped

@@ -39,6 +39,7 @@ what is still open, and [mu-words.md](mu-words.md) has every word.
 | `M:3/4` `T:8=200` `K:D.major` `vol:mf` | a setting alone: `name:value`, no space, as `!name:value` writes it in a seq | pushed as the context `^{ !M:3/4 }`: `x M:3/4 with` lays it under x. A leaf wins (`c:m7` is a chord) |
 | `:motif` | a repo name (an id) | pushed as a name |
 | `'( dup 12 transpose )` | a quotation: code held, not run | pushed |
+| `[c4 ( d e ) f]` | a grouping: notes grouped as one element of a seq. Inside `[ ]` only; at the top level `( )` is the group below | stays in the seq, inline, with no id and no name; it may hold instructions that apply to it alone (`( !pp d e )`), and what it does not set comes from the seq around it. `length`, `take`, `rotate` and `[R]` move it as one element, its notes keep their order; `+`, `[I]` and `[M]` change the notes inside |
 | `( [c d] 2 times [e] [f] volta )` | a group: run now | what it leaves, gathered by its first value: music into one seq, numbers, keywords and data lists into a data list `'[ ]` (`( 60 12 + 62 )` is `'[72 62]`); an empty `()` gathers the stack the same way, what lies above the nearest `\|` else all of it |
 | `'motif` | a name, held (for `:=`) | pushed |
 | `\motif` | the value bound to that name | pushed |
@@ -52,9 +53,9 @@ refused, since bare `a` would always be the note.
 
 **Top level against literals.** At the top level a bare name is a word
 (`transpose`, postfix, from the stack). Inside `[ ]`, `{ }` and `^{ }`
-the text is `.mus` text, unchanged: `transpose c d ( … )` is the text
+the text is `.mus` text, unchanged: `transpose c d [ … ]` is the text
 command (at the top level it is refused, pointing at
-`[transpose c d ( … )]` or the word, `x c d transpose`), `\name` a variable (the value bound to it, see Memory), `:name` a reference, `c4\f` a glued
+`[transpose c d [ … ]]` or the word, `x c d transpose`), `\name` a variable (the value bound to it, see Memory), `:name` a reference, `c4\f` a glued
 dynamic, `!mf` an instruction. Text pasted from a `.mus` file means
 what it means in the file.
 
@@ -78,7 +79,9 @@ is a name, `name:` an id. `!` is only ever an instruction (`!mf`).
   parts of a parallel (`| [c d] [e f] par`), `chord` its notes, and the bare
   `()`; a play word reads its count as a bar line's strength. Inside brackets `|` is a bar line, as in the text. `( c4 d
   e )` is the same seq as `[c4 d e]`: a group runs what is inside it and
-  gathers the result, a seq of music or a list of numbers.
+  gathers the result, a seq of music or a list of numbers. Inside a seq's own
+  brackets `( … )` is something else, a **grouping**: `[c4 ( d e ) f]`, notes
+  grouped as one element, with no name (see the table in section 2).
 - **Words don't run inside a literal**: a literal is musics text, read
   before anything runs. A known word inside one is an error that names
   it and shows the way: `( [a b] [?] [c d] [?] )`.
@@ -91,6 +94,10 @@ is a name, `name:` an id. `!` is only ever an instruction (`!mf`).
   seq, the same spelling as in a seq (`!tempo:4=120`, `!tempo<16:140`,
   `!allegro`, `!tempo:140@4`). Several: `^{ !mf !tempo:89 } with`. mu never
   writes `:ROOT`.
+- **A tctx is written `@{ :onsets 3 :half '( :onsets 2 / ) }`**: pairs of a keyword and a value (a quotation is a
+  computed key), run now like a `( … )`. It is a value of its own (a `^{ }` has string keys), and
+  `:tctx R!` makes it the session's tctx, replacing the entries; `:tctx R@` gives them back in this form, keys in order. A key can take points in time, `:steps 3 5@4`: 3 from the start, 5 from four whole notes on
+  (`@` counts whole notes from the start of the voice that reads it, as a context's `@` does from its own); each value is held until the next point, unless it is a ramp, `3< 9@4`, gliding to the next one.
 - **`with` on a voice** changes what plays: `:bass !tempo:140 with`,
   `:bass :Tempo 140 with` or `:bass ^{ !mf !tempo:90 } with` write the settings
   in front of the voice's own music and swap it in at the end of its pass, as
@@ -152,7 +159,7 @@ is a name, `name:` an id. `!` is only ever an instruction (`!mf`).
   `t` a length in whole notes, `id` a stored name, `flag` true or false,
   numbered when two share one (`n1 n2 -- n3`).
 - **Quotations** are `'( … )`, the quoted counterpart of `'[ … ]` (held
-  data): held code, run by `call`, `if`, `each`, `map` …
+  data): held code, run by `execute`, `if`, `each`, `map` …
 - **`loop`** is Forth's `do … loop` with a quotation for its body:
   `limit start '( … ) loop` runs the body once for each whole number from
   `start` up to, not including, `limit`, with `i` the index, `j` the index of the
@@ -165,20 +172,20 @@ is a name, `name:` an id. `!` is only ever an instruction (`!mf`).
 - **A live word**: a word whose inputs are all `$` plays as a voice, its
   inputs the voice's changeable values: `5 8 'riff :bass ->` (the quoted
   name keeps it from running now; the voice needs a name). `:bass/onsets`
-  is a **reference** to one input (`@` reads it, `!` stores into it, heard
-  from the voice's next note); `:bass settings` and `:bass gui` list them
+  is one input, an entry of the voice's scope in the tctx (`T@` reads it, `T!`
+  stores into it, heard from the voice's next note); `:bass settings` and `:bass gui` (the settings window at that voice's section) list them
   with the range of the algo parameter of the same name; `:bass ->` starts
   the voice again with the inputs as they are. See the tutorial, "A word as
   a live voice".
-- **A voice as a function of the beat**: a live word with `$beat` among its inputs
-  is asked for **one leaf at the beat the voice has reached** (`60 'tick :v ->`; the
-  stack gives the other inputs, `$beat` is the voice's own), and every lookup for the
-  leaf, producing it or resolving it, is made at that beat. Its settings are the
+- **A voice as a function of the onset**: a live word with `$onset` among its inputs
+  is asked for **one leaf at the onset the voice has reached** (`60 'tick :v ->`; the
+  stack gives the other inputs, `$onset` is the voice's own), and every lookup for the
+  leaf, producing it or resolving it, is made at that onset. Its settings are the
   **tctx**, a table of keyword keys (`T!`, `T@`, `T@@`, `T_`); a
   context's keys are strings, so `:density` and `"density"` are different keys. Inside
   such a voice a keyword argument of a word that the tctx holds is its value
   (`:onsets 8 pattern/euclid`). See the tutorial, "A voice as a function of the
-  beat", and `doc/md/pull-voice.md`.
+  onset", and `doc/md/pull-voice.md`.
 
 **Namespaces**:
 - a word is qualified as `ns/word` (`music/cycle`, `pattern/euclid`);
@@ -237,9 +244,6 @@ followed by nothing, a duration or `*n`.
   before that part runs, so `'m [c d] := [\m e]` works on one line; a
   literal before the `:=` that binds its name is refused. After a `:=`
   the reading starts afresh (durations, relative pitch).
-- A name bound to another (`'dp 'duration-pulse :=`) is a short
-  name for an algo param: `@^{ dp:1/8 }` is read, kept and shown as
-  `@^{ duration-pulse:1/8 }`.
 - A literal stored with `R!` takes what its bound names bring with it.
 - **Storing in the repo**, by precedence:
   1. `[c4 d e] :motif R!`: an explicit name;

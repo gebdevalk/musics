@@ -24,7 +24,7 @@
    exactly one way. Moved out of musics.engine on 2026-09-10:
    before this, the engine's own file mixed real-time execution
    (async, voices, MIDI) with this purely-functional grammar+preview
-   layer, which needed none of it -- see doc/md/decisions.md for the
+   layer, which needed none of it -- see doc/md/why/decisions.md for the
    fuller reasoning."
   (:require [clojure.string :as str]
             [musics.algo.numeric.counter :as counter]
@@ -50,7 +50,7 @@
    music (a play arg's leading ^{ }, or one in front of a seq in the
    text), which stays first in the chain -- in front of the music's own
    contexts and of each note's baked ones -- so it wins for the keys it
-   sets (doc/md/decisions.md, 2026-10-15)."
+   sets (doc/md/why/decisions.md, 2026-10-15)."
   [link]
   (boolean (:override? (if (vector? link) (first link) link))))
 
@@ -263,13 +263,14 @@
 (defrecord Source [f tctx ctx])
 
 (defn source
-  "A form for a voice fed by a function of beat: musics.events asks (f beat get)
-   for one leaf (or rest, or drum) at the beat the voice is at, and plays it; nil
+  "A form for a voice fed by a function of onset: musics.events asks (f onset get)
+   for one leaf (or rest, or drum) at the onset the voice is at, and plays it; nil
    ends the voice. get is a memoized lookup (musics.domain.context/getter) over
-   the chain at that beat: ctx (a voice's own Context, nil for none) first, then
+   the chain at that onset: ctx (a voice's own Context, nil for none) first, then
    the music's contexts and :ROOT's; tctx (a Context with keyword keys, nil for
-   none) in front of them for the lookup only, so the leaf's own context values
-   are read by resolve at the same beat."
+   none, or a vector of them, nearest first: a voice's scope in front of the session's)
+   in front of them for the lookup only, so the leaf's own context values
+   are read by resolve at the same onset."
   ([f] (->Source f nil nil))
   ([f tctx] (->Source f tctx nil))
   ([f tctx ctx] (->Source f tctx ctx)))
@@ -638,13 +639,9 @@
     (nil? node)        "??"
     (d/bar? node)      (apply str (repeat (:count node) "|"))
     (d/jump? node)     (d/jump-text node)
-    (d/iterator? node) (let [{n :count :keys [alternative bars]} (:params node)]
-                         (str (if bars
-                                (let [src (:source node)]
-                                  (str "[: " (when (:id src) (str (name (:id src)) ": "))
-                                       (str/join " " (keep #(show-node repo %) (d/children repo src))) " :]"))
-                                (str "repeat " (when (= :TREMOLO (:type node)) "tremolo ")
-                                     (if (= n :infinite) "~" n) " " (show-node repo (:source node))))
+    (d/iterator? node) (let [{n :count :keys [alternative]} (:params node)]
+                         (str (str "repeat " (when (= :TREMOLO (:type node)) "tremolo ")
+                                   (if (= n :infinite) "~" n) " " (show-node repo (:source node)))
                               (when alternative (str " volta " (show-node repo alternative)))))
     (d/container? node)
     (let [kids (d/children repo node)]

@@ -57,15 +57,18 @@
   (is (re-find #"the body is a quotation" (top "3 0 5 loop")))
   (is (re-find #"needs whole numbers" (top "2.5 0 '( i ) loop"))))
 
-(deftest value-and-variable-are-forths
-  (is (= "5 7" (top "5 value five five 7 to five five")) "a value pushes itself; to changes it")
+(deftest variable-is-forths-and-binding-is-the-value
   (is (= "5 3" (top "5 variable v v @ 3 v ! v @")) "a variable pushes its place: @ reads, ! stores")
   (is (= "9" (top "5 variable v : w v ; 9 w ! v @"))
       "a second name is a definition: the same place, so there is one value, not two kept equal")
   (is (= "5 6" (top "5 variable left 5 variable right 6 right ! left @ right @")) "two variables are two places")
-  (is (re-find #"c is a note" (top "2 value c")) "a note's name can't be a word")
-  (is (re-find #"write the name after it" (top "2 3 value")))
-  (is (re-find #"v is not a value" (top "5 variable v 7 to v")) "to changes only a value"))
+  (is (re-find #"write the name after it" (top "2 3 variable")))
+  (testing "a value for the session is bound with := and written again to change it"
+    (is (= "5 7" (top "'five 5 := \\five 'five 7 := \\five")))
+    (is (= "15 17" (top "'n 5 := : addn ( x -- y ) \\n + ; 10 addn 'n 7 := 10 addn")) "a word sees the new value"))
+  (testing "value and to are no more"
+    (is (re-find #"unknown word: value -- it is now written 'name x :=" (top "5 value five")))
+    (is (re-find #"unknown word: to -- it is now written 'name x :=" (top "7 to five")))))
 
 (deftest a-tool-in-a-fresh-session
   (with-fresh-registries
@@ -81,7 +84,7 @@
 
 (deftest bar-lines-through-the-tools
   (is (= "[C4/4 D4 E4]" (top "( [c d | e] '( ) each )")) "elements are notes: the bar is not one")
-  (is (= "repeat 2 [3:1(C4/4 D4) |]" (top "[c d |] 1/3 * 2 [*]")) "a word that changes each note keeps the seq whole"))
+  (is (= "repeat 2 [3:1[C4/4 D4] |]" (top "[c d |] 1/3 * 2 [*]")) "a word that changes each note keeps the seq whole"))
 
 (deftest times-and-repeat
   (is (= "repeat 3 [A3/4 B3]" (top "[a b] 3 times")) "3 times is the text's repeat 3 [a b]")
@@ -89,15 +92,13 @@
   (is (= "repeat 2 [C4/4]" (top "c 2 times")) "a note is repeated as a seq")
   (is (re-find #"times: needs 1 or more times" (top "[a b] 0 times")))
   (is (re-find #"unknown word: repeat -- it is now written times" (top "[a b] 3 repeat")) "one word for it, as the sign [*]")
-  (is (= "[: A3/4 B3 :]" (top "[a b] repeats")) "repeats: in repeat signs, played twice")
   (is (= "repeat 3 [A3/4 B3] volta [C4]" (top "[a b] 3 times [c] volta"))
       "volta takes the endings above the repeat")
   (is (= "repeat 3 [A3/4 B3 C4 D4] volta [[C4/2 B3 A3] [A3/4]]"
          (top "[a b c d] 3 times [c2 b a] [a4] volta"))
       "several endings, grouped as LilyPond groups them")
-  (is (= "[: C4/4 D4 :] volta [[E4] [F4]]" (top "[: c d :] [e] [f] volta")) "repeat signs take them too")
   (testing "it reads back as itself"
-    (doseq [t ["[a b] 3 times [c] volta" "[a b c d] 3 times [c2 b a] [a4] volta" "[: c d :] [e] [f] volta"]]
+    (doseq [t ["[a b] 3 times [c] volta" "[a b c d] 3 times [c2 b a] [a4] volta" "[c d] 2 times [e] [f] volta"]]
       (let [shown (top t)] (is (= shown (top shown)) t))))
   (is (= "repeat 3 [!K:D.major B3/4 C#4] volta [[D4] [F#4]]" (top "[a b] 3 times [c] [e] volta 2 +"))
       "+ reaches into its body and endings")
@@ -112,7 +113,7 @@
   (is (= "[[B3/4 A3] [C4] [B3 A3] [C4]]" (top "[a b] 2 times [c] volta '( retrograde ) vary"))
       "every pass the quotation of the body as written, each followed by its ending")
   (is (= "[[!K:D.major B3/4 C#4] [!K:D.major B3 C#4] [!K:D.major B3 C#4]]" (top "[a b] 3 times '( 2 + ) vary")) "no endings")
-  (is (= "[[3:1(A3/4 B3)] [C4] [3:1(A3 B3)] [C4]]" (top "[a b] 2 times [c] volta '( 1/3 * ) vary"))
+  (is (= "[[3:1[A3/4 B3]] [C4] [3:1[A3 B3]] [C4]]" (top "[a b] 2 times [c] volta '( 1/3 * ) vary"))
       "* too: each pass scaled, the endings not")
   (let [shown (top "[a b] 2 times [c] volta '( 1/3 * ) vary")]
     (is (= shown (top shown)) "reads back the same"))
@@ -243,7 +244,7 @@
 (deftest every-sign-has-a-twin
   (doseq [[sign word input] [["[R]" "retrograde" "[c d e g]"] ["[I]" "inversion" "[c d e g]"]
                              ["[RI]" "retrograde-inversion" "[c d e g]"] ["[~]" "cycle" "[c d]"]
-                             ["[:]" "repeats" "[c d]"] ["[!]" "unfold" "[c d] [:]"] ["[||]" "barred" "[c2 d2 e2]"]
+                             ["[!]" "unfold" "[c d] 2 [*]"] ["[||]" "barred" "[c2 d2 e2]"]
                              ["[[]]" "measures" "[c2 d2 e2]"] ["[*]" "times" "[c d] 3"] ["[/]" "parts" "[c d e f] 2"]
                              ["[+]" "concat" "[c] [d]"]
                              ["[%]" "rotating" "[c d e] 1"] ["[M]" "mirror" "[c d e g]"]]]
@@ -296,19 +297,19 @@
   (is (re-find #"unknown word: ALT|can't read" (top "ALT [[c d] [e f]]")) "ALT is gone"))
 
 (deftest the-texts-words
-  (is (= "[!K:F.major F4/4 G4]" (top "[c d] 5 transpose")) "transpose by semitones, as transpose 5 ( … )")
+  (is (= "[!K:F.major F4/4 G4]" (top "[c d] 5 transpose")) "transpose by semitones, as transpose 5 [ … ]")
   (is (= "[!K:D.major D4/4 E4]" (top "[c d] c d transpose")) "or by the interval between two notes")
   (is (= "rotate 1 [C4/4 D4 E4]" (top "[c d e] 1 rotating")) "rotating: the text's rotate n [ … ]")
   (is (= "rotate 1 [C4/4 D4 E4]" (top "rotate 1 [c d e]")) "which reads back")
   (is (= (top "[c d e] [?]") (top "[c d e] shuffling")) "shuffling is [?]")
-  (is (= "[F4/4 E4 D4 C4]" (top "[retrograde ( c d e f )]")) "the text's row forms inside a literal")
+  (is (= "[F4/4 E4 D4 C4]" (top "[retrograde [ c d e f ]]")) "the text's row forms inside a literal")
   (testing "TRP, SFL and ROT are no more: not words, not the text's commands"
     (is (re-find #"unknown word: TRP -- it is now written transpose" (top "[c d] 5 TRP")))
     (is (re-find #"unknown word: ROT -- it is now written rotate" (top "[c d e] 1 ROT")))
     (is (re-find #"unknown word: SFL -- it is now written shuffle" (top "[c d] SFL")))
     (is (re-find #"can't read" (top "[TRP 5 ( c d )]")))
     (is (re-find #"can't read" (top "[SFL [c d]]")))
-    (is (= "[F4/4 G4]" (top "[transpose 5 ( c d )]")) "the long names do it")))
+    (is (= "[F4/4 G4]" (top "[transpose 5 [ c d ]]")) "the long names do it")))
 
 (deftest errors-say-what-is-wrong-and-where
   (testing "a count is 0 or more"
@@ -373,8 +374,7 @@
   (is (= "{[C4/4 D4] [E4] [F4]}" (top "[c d] {[e] [f]} {+}")) "a seq is one part")
   (is (= "{!ff [C4/4] [D4] [E4] [F4]}" (top "{!ff [c] [d]} {[e] [f]} {+}")) "the first keeps its settings"))
 
-(deftest repeat-signs-written-out-and-barred
-  (is (= "[: C4/4 D4 :]" (top "[c d] [:]")) "[:] puts the whole in repeat signs")
+(deftest repeats-written-out-and-barred
   (is (= "[[C4/4 D4] [E4] [C4 D4] [F4]]" (top "[c4 d] 2 times [e] [f] volta [!]")) "[!] writes the passes out")
   (is (= "[C4/4 D4 E4 D4 E4 F4]" (top "[c4 $ d e DS f] [!]")) "jumps followed")
   (is (= "[C4/4 D4 | C4 D4 | E4]" (top "[c4 d | ./. | e] [!]")) "./. written out")
@@ -723,15 +723,18 @@
   (is (str/includes? (top "3 find-drum") "needs the start of a name")))
 
 (defn- velocities
-  "[beat velocity] of each note music x (mu text) plays."
+  "[onset velocity] of each note music x (mu text) plays."
   [x]
-  (mapv (juxt :beat :velocity) (filter #(= :note (:kind %)) (mt/events (peek (e/run-text [] x))))))
+  (mapv (juxt :onset :velocity) (filter #(= :note (:kind %)) (mt/events (peek (e/run-text [] x))))))
 
 (deftest a-control-becomes-a-context
   (testing "the steps follow each other by the durations"
     (is (= "^{ !volume:50 !volume:70@1 !volume:90@2 }" (top "| :duration '[1/1 ./. 2/1] :volume '[50 70 90] >ctx")))
     (is (= "^{ !volume:50 !volume:70@1 !volume:90@2 }" (top "| :duration '[1/1] [~] :volume '[50 70 90] >ctx")) "a looping duration: a step a bar")
     (is (= "^{ !Tempo:120 !Tempo:90@1/2 !panning:-1.0 !panning:1.0@1/2 }" (top "| :duration '[1/2] :Tempo '[120 90] :pan '[-1.0 1.0] >ctx")) "several keys")
+    (is (= "^{ !Tempo:120 }" (top "| :duration 1/2 :Tempo 120 >ctx")) "a single value is a column of one")
+    (is (= "^{ !articulation:1.0 }" (top "| :duration 1 :articulation 1.0 >ctx")) "the articulation of a note, its share of its length, is a key here")
+    (is (= (top "| :duration '[1/2] :Tempo '[120] :pan '[-1.0] >ctx") (top "| :duration 1/2 :Tempo 120 :pan -1.0 >ctx")))
     (is (= "^{ !K:D.major !K:G.major@1 }" (top "| :duration '[1/1] :key '[\"D.major\" \"G.major\"] >ctx")) "a key"))
   (testing "the longest finite column sets the length, the shorter ones cycle"
     (is (= "^{ !volume:50 !volume:70@1/4 !volume:50@1/2 }" (top "| :duration '[1/4 1/4 1/4] :volume '[50 70] >ctx")))
@@ -819,8 +822,7 @@
   (testing "a word written in Clojure with word! is named too"
     (is (re-find #"^reduce: needs a seq, a list or a stream, got 0" (top "0 '[1 2 3] '( + ) reduce"))))
   (testing "nothing to repeat is said so, not as a failed rebuild"
-    (is (re-find #"^times: an empty seq has nothing to repeat" (top "[] 2 [*]")))
-    (is (re-find #"^\[:\]: an empty seq has nothing to repeat" (top "[] [:]"))))
+    (is (re-find #"^times: an empty seq has nothing to repeat" (top "[] 2 [*]"))))
   (testing "data stays data: a note is refused where a list of numbers is"
     (is (re-find #"^!: a data list holds numbers, names and lists, not music: C4" (top "'[1 2 3] 1 c !")))
     (is (= "'[1 9 3]" (top "'[1 2 3] 1 9 !"))))
@@ -1011,3 +1013,50 @@
   (is (= "'[p4~ 1/4 1/4 r8~ 1/8]" (top "[c4~ c4 d4 r8~ e8] durs")) "a tied note a skeleton, a tied rest a tied Rest")
   (is (= "[C4/4~ C4 D4 r8~ E4]" (top "[c4~ c4 d4 r8~ e8] dup durs swap pits zip")) "taken apart and zipped, tied music is itself again")
   (is (= "'[1/4 1/4]" (top "[c4 d4] durs")) "untied notes stay plain numbers"))
+
+(deftest leaf-is-zip-for-one-note
+  (is (= "[E4/16]" (top "1/16 64 leaf")) "a duration and a pitch")
+  (is (= (top "'[1/16] '[64] :volume '[80] :pan '[-1] zip")
+         (top "| 1/16 64 :volume 80 :pan -1 leaf")) "the parts after them are :part value pairs, as zip's")
+  (is (= "[r16]" (top "'bridge 'b reqalgo '[0] 1/16 b/pul>evnt 0 @ 64 leaf")) "a rest for the duration is a rest, the other values unused")
+  (swap! e/state assoc :stack [])
+  (is (re-find #"wants its value" (:error (e/eval-input "| 1/16 64 :volume leaf"))))
+  (swap! e/state assoc :stack [])
+  (is (re-find #"needs a duration and a pitch" (:error (e/eval-input "1/16 leaf")))))
+
+(deftest an-instrument-part-may-be-a-list-of-programs
+  (is (= "[C4/4\\instrument:57,60]" (top "| 1/4 60 :instrument '[57 60] leaf")) "two timbres at once, as \\i:57,60")
+  (is (= "[C4/4\\instrument:57]" (top "| 1/4 60 :instrument 57 leaf")) "one stays one"))
+
+(deftest shuffling-a-stored-seq-gives-a-new-anonymous-one
+  (e/eval-input "[q: c d e f] R!")
+  (is (= "shuffle [C4/4 D4 E4 F4]" (top ":q R@ [?]")) "no name of its own: q: is stored already")
+  (is (= ":g shuffle [C4/4 ( D4 E4 ) F4]" (top "[g: c ( d e ) f] R! :g R@ [?]")) "a group stays one element"))
+
+(deftest perms-gives-every-order-as-groups
+  (is (= "[( B3/4 C4 ) ( C4 B3 )]" (top "[b c] perms")) "two notes, two groups, the written order first")
+  (is (= "[( B3/4 C4 D4 ) ( B3 D4 C4 ) ( C4 B3 D4 ) ( C4 D4 B3 ) ( D4 B3 C4 ) ( D4 C4 B3 )]" (top "[b c d] perms")))
+  (is (= "6" (top "[c d e] perms length")) "n! groups")
+  (is (= "24" (top "[c d e f] perms length")))
+  (is (= "[( C4/4 D4/8 E4 ) ( C4/4 E4/8 D4 ) ( D4 C4/4 E4/8 ) ( D4 E4 C4/4 ) ( E4/8 C4/4 D4/8 ) ( E4 D4 C4/4 )]"
+         (top "[c4 d8 e] perms")) "each note keeps its own length")
+  (is (= "'['[1 2] '[2 1]]" (top "'[1 2] perms")) "a list gives a list of lists")
+  (is (re-find #"7 elements make 5040 orders -- 6 elements at most" (:error (e/eval-input "[c d e f g a b] perms"))))
+  (is (re-find #"needs an element" (:error (e/eval-input "'[] perms")))))
+
+(deftest contexts-join-the-top-n
+  (is (= "^{ !mf !tempo:90 }" (top "^{ !mf } ^{ !tempo:90 } ^{2}")) "two contexts, their instructions in order")
+  (is (= "^{ !mf !tempo:90 !volume:70 }" (top "^{ !mf } ^{ !tempo:90 } ^{ !volume:70 } ^{3}")))
+  (is (= "^{ !mf !tempo:90 }" (top "[a: c d] ^{ !mf } ^{ !tempo:90 } ^{2} swap drop")) "only the top n")
+  (is (re-find #"takes contexts" (:error (e/eval-input "[c d] ^{ !mf } ^{2}"))))
+  (is (re-find #"takes 2 or more" (:error (e/eval-input "^{ !mf } ^{1}"))))
+  (is (re-find #"nothing|needs|takes" (:error (e/eval-input "^{ !mf } ^{3}")))))
+
+(deftest tremolo-and-grace-words-are-the-texts-postfix
+  (is (= (top "repeat tremolo 8 [c16 d]") (top "[c16 d] 8 tremolo")) "tremolo: the text's repeat tremolo n [ x ]")
+  (is (re-find #"repeat tremolo 8 " (top "[c16 d] 8 tremolo")))
+  (is (re-find #"whole number above 0" (top "[c16 d] 0 tremolo")))
+  (doseq [kind ["grace" "acciaccatura" "appoggiatura" "slashedGrace"]]
+    (is (= (top (str "[" kind " c16 d4]")) (top (str "c16 d4 " kind))) kind))
+  (is (= (top "[afterGrace d4 c16]") (top "d4 c16 afterGrace")) "afterGrace: the main note first")
+  (is (re-find #"needs two notes" (top "[c d] c4 grace"))))

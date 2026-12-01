@@ -6,6 +6,11 @@ defines the literals, `resources/musics/mu.ebnf`, appended to it, the
 top level -- a `.mus` file is mu input, read as the mu prompt reads.
 Every example in this document is checked against it.
 
+This is the reader's reference for what you write. How the comment and
+variable rules were designed is in [grammar-notes.md](grammar-notes.md); the
+same grammar written for a coding agent, with what the walker does with each
+rule, is `resources/musics/CLAUDE.md`.
+
 ```
 text
   │
@@ -39,10 +44,11 @@ parses.
 | `{ }` | `Parallel` | simultaneous parts |
 | `^{ }` | `Context` | a named set of instructions (a context/envelope definition), replayed where it's referenced |
 | `'[ ]` | `Data` | a data container of plain values; `nil` is no value, a `'[ ]` inside is a list (`'[60 nil '[60 64]]`), and a `:keyword` may stand beside any value (`'[40 :Sea 73]`) |
-| `( )` | `Scope` | the body of `transpose`, the row forms (`retrograde`/`R`, `inversion`/`I`, `retrograde-inversion`/`RI`, `mirror`/`M`), `shuffle ( )` and `rotate n ( )`: changed now, never a container of its own |
+| `( )` | `Grouping` | notes grouped as one element of a seq, `[c4 ( d e ) f]`: inline, with no id, and its own instructions (`( !pp d e )`) apply to the group alone. Order words (`[R]`, `rotate`, `shuffle`, `take`) move it whole; pitch words (`+`, `[I]`, `[M]`) reach inside |
+| `[ ]` after `transpose`, a row form or a tuplet count | `OpBody` | the body of `3:2[ c8 d e ]`, `transpose`, `retrograde`, `inversion`, `retrograde-inversion`, `mirror`: changed now, the result spliced, never a container of its own |
 
 `( )` also closes and opens a slur when it's glued onto a note
-(`c4( d e)`), which can never be confused with a `Scope`.
+(`c4( d e)`), which can never be confused with a `Scope` or a `Grouping`.
 
 Sequences, parallels and contexts can carry an **Id**, which registers
 them under that name; a **Reference** `:name` uses a registered part:
@@ -125,15 +131,15 @@ implies nothing, so a piece without `!key:` is unaffected.
 
 A note without a duration takes the previous one. A note value is a
 power of two (`1 2 4 8 16 32 64 128`), dotted or not, or `\breve`/
-`\longa`. A tuplet is a count before a group: `3:2( c8 d e )` is
-three eighths in the time of two, `5:4( c16 d e f g )` five
+`\longa`. A tuplet is a count before a group: `3:2[ c8 d e ]` is
+three eighths in the time of two, `5:4[ c16 d e f g ]` five
 sixteenths in the time of four. A single note can carry a factor of its
 own, `*Ratio`, inherited by the following notes until a new duration is
 written: `c8*2/3` is a triplet eighth.
 
 ```mus
 [c4 d e f]                 // all quarters
-[3:2( c8 d e ) f4]        // an eighth-note triplet, then a quarter
+[3:2[ c8 d e ] f4]        // an eighth-note triplet, then a quarter
 [c8*2/3 d e f4]            // the same, as factors on the notes
 ```
 
@@ -184,6 +190,9 @@ written: `c8*2/3` is a triplet eighth.
 - A chord symbol keeps the duration and the relative-pitch chain going,
   as a note does. A note without a quality stays a note; `:M` makes it
   a major triad.
+- A chord prints with each tone spelled by its degree: the letter is the
+  root's moved up `step - 1`, so `C4/1:7` is `<C4 E4 G4 B&4>1` (the seventh
+  of C is a B, flat) and `C4/1:m7` is `<C4 E&4 G4 B&4>1`, not with sharps.
 
 ### Rests and drums
 
@@ -270,7 +279,13 @@ the key name directly; an optional curve letter follows the direction
 [!vol<16:ff c4 d e f]              // timed: over 16 (whole notes) to ff
 [!vol<s:16:ff c4 d e f]            // timed, with a curve
 [!vol:mf< c4 d !vol:ff e]          // set a value and start a ramp from it
+[!vol:45<4:90 c4 d e f]            // a value and its timed ramp, one instruction: 45, then over 4 to 90
+[!vol:45@2<14/4:90 c4 d e f]       // the same from two whole notes on: time right after the value
 ```
+
+The time of an instruction, `@t` in whole notes, comes right after the value and before the
+mark, in every form: `!vol:50@1<`, `!vol:45@2<14/4:90`. A value with its ramp starts from a number or a
+dynamic mark, for any key written `!key:value` (not `!key:` for a tonic, and not a tempo mark).
 
 The timed form's duration is a whole-note count, a product (`16*4`) or
 a ratio (`16/1`); its target a dynamic mark or a number.
@@ -280,16 +295,16 @@ a ratio (`16/1`); its target a dynamic mark or a number.
 Backslash-prefixed, LilyPond-style.
 
 ```mus
-[transpose c d ( c4 e g )]                   // shift by the interval c -> d
-[retrograde ( c4 d e f )]                    // backwards (also R ( … ))
-[transpose 5 ( c4 d e )]                     // transpose by 5 semitones
+[transpose c d [ c4 e g ]]                   // shift by the interval c -> d
+[retrograde [ c4 d e f ]]                    // backwards (also retrograde [ … ])
+[transpose 5 [ c4 d e ]]                     // transpose by 5 semitones
 repeat 2 [c4 d e f]
 repeat 4 [c8 d]
 repeat 2 [c4 d] volta [e2]
 repeat 3 [c4 d] volta [[e2] [f2]]  // several endings
 repeat tremolo 4 [c16 d]                     // measured tremolo
 repeat ~ [c4 d]                              // endlessly
-[: c4 d :] volta [[e2] [f2]]                 // repeat signs: repeat 2 [c4 d]
+repeat 2 [c4 d] volta [[e2] [f2]]            // with endings
 [c4 $ d e DS f]                              // plays c d e d e f
 [c4 d Fine e DC]                             // plays c d e c d
 [c4 Coda d e DC Coda f]                      // plays c d e c f
@@ -297,7 +312,7 @@ repeat ~ [c4 d]                              // endlessly
 [grace c16 d4 acciaccatura e16 f4 afterGrace g4 a16]
 ```
 
-- `transpose` and the row forms take a `Scope` `( )` body. It's spliced
+- `transpose` and the row forms take an `OpBody` `[ ]` body. It's spliced
   into the parent, never registered as a part of its own. Neither
   reaches into a part referenced inside that body.
 - `repeat` (`repeat 2 [ ]`, or `repeat tremolo 8 [ ]`) and its endings, `volta`, take a
@@ -308,8 +323,7 @@ repeat ~ [c4 d]                              // endlessly
   ones before, the earliest passes sharing the first. One ending
   follows every pass; several are written one bracket each inside the
   volta's, `volta [[e2] [f2]]`.
-- `repeat ~` repeats endlessly and takes no `volta`. `[: … :]` is
-  `repeat 2 [ … ]` written in repeat signs, and prints back that way.
+- `repeat ~` repeats endlessly and takes no `volta`.
 - Jump marks sit inside a sequence and take no time: `$` the segno,
   `DS` and `DC` the jump back to it or to the sequence's start, `Fine`
   where the return pass stops, `Coda` twice (the return pass leaves at

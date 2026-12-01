@@ -39,7 +39,7 @@
         "or with + and a letter")
     (is (= [[:SignedInt "+5"]] (items "+5")) "+ and a digit stays a number")
     (is (= [[:Word "tool/[*]"]] (items "tool/[*]")) "ns/symbol word")
-    (doseq [w ["->" "->+" "-|>" "-|>+" "[*]" "[/]" "[+]" "[%]" "[?]" "[~]" "{+}" "[M]" "[H]" "[T]" "[!]" "[|]" "[||]" "[\\]" "[:]" "[I]" "[RI]" "*" "+" "-" "/" "," "." ".s" ".." "<>" "<-" "->" "<<-" "<" ">" ">>" ">>+" ">+" "<<" "1+" "1-" "2dup" "2drop" "-rot" "<=" ">=" "=" "R!" "R@" "!" "@" "[_]"]]
+    (doseq [w ["->" "->+" "-|>" "-|>+" "[*]" "[/]" "[+]" "[%]" "[?]" "[~]" "{+}" "[M]" "[H]" "[T]" "[!]" "[|]" "[||]" "[\\]" "[I]" "[RI]" "*" "+" "-" "/" "," "." ".s" ".." "<>" "<-" "->" "<<-" "<" ">" ">>" ">>+" ">+" "<<" "1+" "1-" "2dup" "2drop" "-rot" "<=" ">=" "=" "R!" "R@" "!" "@" "[_]"]]
       (is (= [[:Word w]] (items w)) w))))
 
 (deftest an-empty-line-and-the-measures-word
@@ -58,7 +58,7 @@
   (is (= [:Parallel] (tags "{[c d] [e f]}")))
   (is (= [:Context] (tags "^{ !ff !tempo:120 }")))
   (is (= [:Data] (tags "'[60 64 67]")))
-  (is (= :transpose (ffirst (rest (first (items "[transpose c d ( c d e ) f]")))))
+  (is (= :transpose (ffirst (rest (first (items "[transpose c d [ c d e ] f]")))))
       "the text command inside a literal")
   (is (= :Dynamic (-> (items "[c4\\f d]") first second last first))
       "a glued dynamic inside a literal"))
@@ -111,3 +111,19 @@
   (doseq [t ["[c d ]]" "c4 ) d" "dup ;"]]
     (is (and (g/failure? (g/parse t)) (not (g/incomplete? t))) (str "wrong: " (pr-str t))))
   (is (not (g/incomplete? "[c d e]")) "complete"))
+
+(deftest a-word-may-be-written-with-a-dotted-namespace
+  (is (= [[:Word [:WordName "r.p/euclid"]]] (items "r.p/euclid")))
+  (is (= [[:Word [:WordName "a.b.c/f"]]] (items "a.b.c/f")))
+  (testing "a dot that is not followed by a name and a slash is what it was"
+    (is (= :KeyValue (ffirst (items "D.major"))))
+    (is (= [:SignedFloat "0.5"] (first (items "0.5"))))
+    (is (= :Note (ffirst (items "c4."))) "a dotted note")
+    (is (= :Note (ffirst (items "C4/8"))) "an absolute note with a duration")))
+
+(deftest a-voice-may-be-named-with-dots-for-the-group-it-is-in
+  (is (= [[:IdName "drums.kick"]] (items ":drums.kick")))
+  (is (= [[:IdName "drums.kick" "steps"]] (items ":drums.kick/steps")))
+  (is (= [[:IdName "a.b.c" "x"]] (items ":a.b.c/x")))
+  (is (= [[:IdName "bass"]] (items ":bass")) "a plain name is as it was")
+  (is (= [[:IdName "bass" "steps"]] (items ":bass/steps"))))

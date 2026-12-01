@@ -9,9 +9,9 @@
 
 MuInput = <ws>? (MuItem (<ws> MuItem)*)? <ws>?
 
-<MuItem> = Definition / Quotation / TopCommand / Group / Retrograde / Measures / EmptyLine / Parallels / Lines / QuotedName
-         / Composite / repeat / RepeatBars / tuplet / shuffle / rotate / choose / alternate / KeyValue / Leaf / Mark / MuNumber / BareDuration / StringLit
-         / KeyLit / AssignLit / IdName / VarRef / PcSet / Local / LooseInstruction / Word
+<MuItem> = Definition / Quotation / TopCommand / Group / Settings / Retrograde / Measures / EmptyLine / Parallels / Lines / Contexts / QuotedName
+         / Composite / repeat / tuplet / shuffle / rotate / choose / alternate / KeyValue / Leaf / Mark / MuNumber / BareDuration / StringLit
+         / IdName / VarRef / PcSet / Local / LooseInstruction / Word
 
 (* : name ( $a b -- c ) body ;  -- a $name before -- is bound as a local and taken off
    the stack, a plain one stays on it; after -- a name is a result (x the same, x' changed,
@@ -33,6 +33,32 @@ Quotation = <"'("> <ws>? (MuItem (<ws> MuItem)*)? <ws>? <')'>
    ( … ) 1 + moves all of it, a repeat's endings too. *)
 Group = <'('> <ws>? (MuItem (<ws> MuItem)*)? <ws>? <')'>
 
+(* @{ :onsets 3 :pulses 8 :half '( :pulses 2 / int ) } -- a tctx written out: pairs of
+   :key and a value (a number, a list, a string, a quotation for a computed key), run now
+   like a ( … ), what they leave read as the pairs. :tctx R! makes it the session's
+   tctx, :tctx R@ gives the session's back in this form. A tctx has keyword keys, a
+   context (^{ }) string ones, which is why the two have brackets of their own. A key may
+   hold more than a value: :steps 3 5@4, the points of a setting that changes over time. *)
+Settings = <'@{'> <ws>? (SettingsItem (<ws> SettingsItem)*)? <ws>? <'}'>
+<SettingsItem> = PointValue / MuItem
+
+(* 5@4 -- a value that takes effect at a time, in whole notes from the start of the voice that
+   reads it (@4 four whole notes, @1/4 a quarter note, as a context's @ counts them): after a
+   key and its value, the points of a setting that changes while the voice plays, :steps 3 5@4
+   is 3 from the start and 5 from four whole notes on. A < or > after a number makes it a ramp,
+   gliding to the next point as a context's ! instruction does: :steps 3< 9@4 climbs from 3 to 9
+   over four whole notes, 9> 3@8 falls back over the next four. The time comes right after the
+   value, 3@2< 9@4, and a ramp with its length and target, as a context
+   writes !vol:45@2<14/4:90, is 3@2<4:9: 3 at two, climbing over four whole notes to 9, which
+   it holds. Only inside a @{ }. *)
+PointValue = MuNumber PointAt? PointRamp PointSpan
+           | MuNumber PointAt PointRamp
+           | MuNumber PointRamp
+           | MuNumber PointAt
+PointAt    = <'@'> DurationExpr
+PointRamp  = '<' | '>'
+PointSpan  = DurationExpr <':'> MuNumber
+
 <MuNumber>  = SignedRatio / SignedFloat / SignedInt
 
 (* repeat 2 [ … ] -- the text's repeat, read as one value (what
@@ -45,14 +71,6 @@ Group = <'('> <ws>? (MuItem (<ws> MuItem)*)? <ws>? <')'>
    its scale always given (a bare D is the note). # sharp, & flat. *)
 KeyValue = #'[A-Ga-g][#&]?\.[a-zA-Z][a-zA-Z0-9_\-]*'
 
-(* M:3/4, T:8=200, vol:mf, K:D.major -- a setting written alone, as !M:3/4
-   writes it in a line but without the !, nothing between name, : and the
-   value: read as the context ^{ !M:3/4 } (the parse is rewritten, see
-   musics.mu.grammar), so x M:3/4 with lays it under x. A leaf wins over
-   it (c:m7 is a chord), and name: with a space after it is still an id. *)
-KeyLit    = KeyName <':'> KeySpec At?
-AssignLit = AssignName <':'> Value RampMark? At?
-
 (* | -- a mark on the stack: a gathering word (zip, >ctx) takes what lies
    above the nearest one, PostScript's mark; | … |||| also name the bar
    line >> waits for. A bar line is written inside brackets, [c d | e f],
@@ -61,7 +79,7 @@ Mark = #'\|{1,4}'
 
 (* :motif -- a repo name, pushed as a name (for R! and R@). :bass/onsets --
    the input of a live voice, a reference: @ reads it, ! stores into it. *)
-IdName = <':'> #'[a-zA-Z][a-zA-Z0-9_]*' (<'/'> #'[a-zA-Z][a-zA-Z0-9_\-?]*')?
+IdName = <':'> #'[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)*' (<'/'> #'[a-zA-Z][a-zA-Z0-9_\-?]*')?
 
 (* 'motif -- a name, held: what := binds a value to, or the word execute
    runs: 'dup, '+, 'reverse. \motif, musics text's VarRef, is the
@@ -82,11 +100,11 @@ PcNums    = #'[0-9TE]+(?: +[0-9TE]+)*'
 (* $a -- a local, inside a word's body. *)
 Local = <'$'> #'[a-zA-Z_][a-zA-Z0-9_\-]*'
 
-(* transpose c d ( … ), R ( … ), grace c16 d4 … outside any brackets:
-   musics text's commands, written inside a line ([transpose c d ( … )]);
+(* transpose c d [ … ], retrograde [ … ], grace c16 d4 … outside any brackets:
+   musics text's commands, written inside a line ([transpose c d [ … ]]);
    parsed so they can be refused with a clear message, never taken for
    the words of those names, which run on what is already on the stack. *)
-TopCommand = transpose / row-form / grace / shuffle-now / rotate-now
+TopCommand = transpose / row-form / grace
 
 (* An instruction outside any brackets: parsed so it can be refused with
    a clear message, never run. *)
@@ -108,8 +126,11 @@ EmptyLine = <'['> <ws>? <']'>
 Parallels = <'{'> #'[0-9]+' <'}'>
 (* [2] [3] … [n] -- the top n one after another, a seq of n elements. *)
 Lines = <'['> #'[0-9]+' <']'>
+(* ^{2} ^{3} … ^{n} -- the top n contexts joined into one ^{ }, their
+   instructions in the order they lay. *)
+Contexts = <'^{'> #'[0-9]+' <'}'>
 (* A word: a name or one of the symbol words, either possibly ns/…; a
    name may start with + (+octave, say), ? or > before a letter (>ctx). *)
 Word     = WordName | SymbolWord
-<SymbolWord> = #'(?:[a-zA-Z_][a-zA-Z0-9_\-?>+]*/)?(?:-\|>\+|-\|>|->\+|->|<<-|<-|\.>>\+|\.>>|\.>\+|\.>|\.<<|\.<|>>\+|>>|>\+|1\+|1-|2dup|2drop|-rot|\[\[\]\]|\[RI\]|\[R\]|\[I\]|\[\*\]|\[/\]|\[\+\]|\{\+\}|\[%\]|\[\?\]|\[~\]|\[M\]|\[H\]|\[T\]|\[!\]|\[\|\|\]|\[\|\]|\[\\\]|\[:\]|\*\*|\*|\+|-|/|,|\.s|\.\.|\.|<<|<>|<=|>=|:=|=|<|>|T!|T@@|T@|R!!|R!|R@|!|@|\[_\])'
-WordName = #'(?:[a-zA-Z_][a-zA-Z0-9_\-?>+]*/)?(?:[a-zA-Z_][a-zA-Z0-9_\-?>+]*|[+>][a-zA-Z][a-zA-Z0-9_\-?>+]*|\?[a-zA-Z_][a-zA-Z0-9_\-?>+]*+(?![:./]))'
+<SymbolWord> = #'(?:[a-zA-Z_][a-zA-Z0-9_\-?>+]*/)?(?:-\|>\+|-\|>|->\+|->|<<-|<-|\.>>\+|\.>>|\.>\+|\.>|\.<<|\.<|>>\+|>>|>\+|1\+|1-|2dup|2drop|-rot|\[\[\]\]|\[RI\]|\[R\]|\[I\]|\[\*\]|\[/\]|\[\+\]|\{\+\}|\[%\]|\[\?\]|\[~\]|\[M\]|\[H\]|\[T\]|\[!\]|\[\|\|\]|\[\|\]|\[\\\]|\*\*|\*|\+|-|/|,|\.s|\.\.|\.|<<|<>|<=|>=|:=|=|<|>|T!|T@@|T@|R!!|R!|R@|!|@|\[_\])'
+WordName = #'(?:[a-zA-Z_][a-zA-Z0-9_\-?>+]*(?:\.[a-zA-Z_][a-zA-Z0-9_\-?>+]*)*/)?(?:[a-zA-Z_][a-zA-Z0-9_\-?>+]*|[+>][a-zA-Z][a-zA-Z0-9_\-?>+]*|\?[a-zA-Z_][a-zA-Z0-9_\-?>+]*+(?![:./]))'

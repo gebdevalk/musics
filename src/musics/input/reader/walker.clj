@@ -24,7 +24,7 @@
    command's own leading keyword text directly (grace is the one
    exception -- five near-identical shapes share one rule, so ITS own
    keyword text is the only way to tell them apart, see walk-grace) --
-   only find-child lookups by tag (from-pitch/to-pitch/Scope) --
+   only find-child lookups by tag (from-pitch/to-pitch/OpBody) --
    confirmed live, not assumed, when this file was written."
   (:require [musics.domain.context :as c]
             [musics.domain :as d]
@@ -33,7 +33,6 @@
             [musics.common.music-elements :as el]
             [musics.input.reader.leaf-parser :as leaf]
             [musics.input.reader.builder :as flat]
-            [musics.algo.numeric.random :as rnd]
             [clojure.string :as str]))
 
 ;; ============================================================
@@ -55,7 +54,7 @@
             n    (Integer/parseInt (apply str (remove #{\.} s)))]
         (when-not (= 1 (Integer/bitCount n))
           (throw (ex-info (str "/" n " is no note value: a note value is 1, 2, 4, 8, 16, ... -- "
-                               "a tuplet is written as one, 3:2( c8 d e ) for three in the time of two")
+                               "a tuplet is written as one, 3:2[ c8 d e ] for three in the time of two")
                           {:duration s})))
         (* (/ 1 n) (- 2 (/ 1 (bit-shift-left 1 dots))))))))
 
@@ -438,7 +437,7 @@
     (or (some-> (find-child ramp-children :Direction) second)
         (first (filter directions (filter string? ramp-children))))))
 
-(defn- parse-duration-expr-node
+(defn parse-duration-expr-node
   "Evaluate a DurationExpr parse node to a rational number.
    DurationExpr = DurationAtom (* DurationAtom)*
    Each DurationAtom wraps either an Int or a Ratio."
@@ -577,8 +576,8 @@
          walk-partial
          walk-note walk-chord walk-chord-symbol walk-rest walk-multi-rest walk-drum
          walk-bareword walk-primitive walk-container-field
-         walk-transpose walk-row-form walk-tuplet walk-shuffle walk-shuffle-now walk-rotate walk-rotate-now walk-choose walk-alternate
-         walk-repeat walk-repeat-bars walk-grace)
+         walk-transpose walk-row-form walk-tuplet walk-shuffle walk-rotate walk-choose walk-alternate
+         walk-repeat walk-grace)
 
 (def data-element-types
   "The closed vocabulary a Data container's elements -- and its own
@@ -636,6 +635,8 @@
         ;; its own header comment on what was dropped and why)
         :Context     (walk-context state children)
         :Sequence    (let [s (flat/push-container state :SEQ)]
+                       (->> (walk-children s children) flat/pop-container))
+        :Grouping    (let [s (flat/push-container state :GROUP)]
                        (->> (walk-children s children) flat/pop-container))
         :Parallel    (let [s (flat/push-container state :PAR)]
                        (->> (walk-children s children) flat/pop-container))
@@ -749,14 +750,11 @@
         ;; below)
         :transpose (walk-transpose state children)
         :repeat    (walk-repeat    state children)
-        :RepeatBars (walk-repeat-bars state children)
         :grace     (walk-grace     state children)
         :row-form  (walk-row-form  state children)
         :tuplet    (walk-tuplet    state children)
         :shuffle   (walk-shuffle   state children)
-        :shuffle-now (walk-shuffle-now state children)
         :rotate    (walk-rotate    state children)
-        :rotate-now (walk-rotate-now state children)
         :choose    (walk-choose    state children)
         :alternate (walk-alternate state children)
         ;; ---- Fallback: descend ----
@@ -905,12 +903,20 @@
   [state children]
   (or (at-time children) (duration state)))
 
+(defn- at-before-ramp?
+  "Is the @ of an instruction written before its ramp (!vol:50@1<, !vol:45@2<14/4:90)? The walker then
+   writes it in :raw itself, right after the value."
+  [children]
+  (let [at   (first (keep-indexed (fn [i c] (when (tag? c :At) i)) children))
+        ramp (first (keep-indexed (fn [i c] (when (or (tag? c :CombinedRamp) (#{"<" ">"} c)) i)) children))]
+    (boolean (and at ramp (< at ramp)))))
+
 (defn- with-at
   "walk on an instruction, its written @ kept on what it appends (:raw),
    so the context prints back as written."
   [walk state children]
   (let [s (walk state children)]
-    (if-let [t (at-time children)]
+    (if-let [t (and (not (at-before-ramp? children)) (at-time children))]
       (let [i (dec (count (:stack s)))]
         (update-in s [:stack i :children] (fn [cs] (conj (pop cs) (update (peek cs) :raw str "@" t)))))
       s)))
@@ -1009,11 +1015,31 @@
             chain     (flat/current-context-chain state)
             t         (point-time state children)
             ctx-key   (ck/canonical-key (keyword name-val))
-            dir       (ramp-direction children)
-            curve     (ramp-curve     children)
+            combined  (find-child children :CombinedRamp)
+            ramp-kids (concat children (rest combined))
+            dir       (ramp-direction ramp-kids)
+            curve     (ramp-curve     ramp-kids)
             ip        (if dir (resolve-ip curve dir) :fixed)
-            raw-mark  (when dir (str dir curve))]
-        (case val-tag
+            span      (when combined
+                        (when-not (or (#{:SignedInt :SignedFloat} val-tag)
+                                      (and (= :QualifiedName val-tag)
+                                           (let [names (map second (filter #(tag? % :Name) (rest val-node)))]
+                                             (and (= 1 (count names)) (leaf/resolve-dynamic (first names))))))
+                          (throw (ex-info (str "!" name-val ": a ramp starts from a number or a dynamic mark (!vol:45<4:90), not from "
+                                               (if (= :QualifiedName val-tag) (str/join "." (map second (filter #(tag? % :Name) (rest val-node)))) (name val-tag)))
+                                          {:key (keyword name-val)})))
+                        (let [target-node (find-child (rest combined) :Target)
+                              dur         (parse-duration-expr-node (find-child (rest combined) :DurationExpr))]
+                          (when-not (pos? dur)
+                            (throw (ex-info (str "!" name-val ": a ramp needs a length above 0, !vol:45<4:90") {:key (keyword name-val)})))
+                          {:dur    dur
+                           :target (ck/conform ctx-key (parse-target-node target-node))
+                           :written (second (second target-node))}))
+            at-first  (when (at-before-ramp? children) (str "@" (at-time children)))
+            raw-mark  (when dir
+                        (str at-first dir curve
+                             (when span (str (when curve ":") (:dur span) ":" (:written span)))))]
+        (cond-> (case val-tag
           :Ramp
           (let [ramp-children (rest val-node)
                 curve         (ramp-curve      ramp-children)
@@ -1126,7 +1152,9 @@
                                     :raw  (str "!" name-val ":" val)})
 
           (flat/append-child state {:type :assignment :key (keyword name-val)
-                                    :val val :raw (str "!" name-val ":" (pr-str val))})))
+                                    :val val :raw (str "!" name-val ":" (pr-str val))}))
+          ;; a ramp written with its value: where it ends, its target, held from there
+          span (as-> st (do (c/ctx-append ctx (name ctx-key) (+ t (:dur span)) (:target span) :fixed) st))))
       state)))
 
 (defn- walk-key-assignment [state children]
@@ -1240,6 +1268,25 @@
                     (find-all-children (rest removal-node) :Step))]
     (apply dissoc step-map steps)))
 
+(defn- tone-spellings
+  "{midi [letter acc]} for the tones of a chord symbol, each spelled by its degree: the
+   root's letter moved up step - 1 letters (the seventh of C is a B, so C7 has B&, not A#).
+   Empty when the symbol doesn't start with a letter, or a tone would need more than two
+   accidentals."
+  [token step-map root-midi]
+  (let [letters data/letter-order
+        root    (some-> (and (string? token) (re-find #"^[A-Ga-g]" token)) str/lower-case first)
+        i0      (when root (.indexOf ^java.util.List (vec letters) root))]
+    (if (or (nil? i0) (neg? i0))
+      {}
+      (into {}
+            (for [[step off] step-map
+                  :let [l   (nth letters (mod (+ i0 (dec step)) 7))
+                        d   (mod (- (+ root-midi off) (data/diatonic-pcs l)) 12)
+                        acc (if (> d 6) (- d 12) d)]
+                  :when (<= -2 acc 2)]
+              [(+ root-midi off) [l acc]])))))
+
 (defn- walk-chord-symbol
   "Walk one chord symbol -- root Pitch + optional Duration + ':'
    quality (LilyPond's own chordmode modifier word or its shorthand -- see
@@ -1288,6 +1335,7 @@
           [root-midi root-last] (resolve-pitch-from-tree (rest root-node) state)
           ks          (written-key state)
           chord-midis (mapv #(+ root-midi %) intervals)
+          spell-of    (tone-spellings token step-map root-midi)
           _           (reset! (:last-pitch state) root-last)
           final-midis
           (if bass-node
@@ -1310,6 +1358,7 @@
                             ;; a chord symbol follows the key by its root:
                             ;; :key-root tells rekey to move every tone by
                             ;; the root's step, keeping the quality
+                            (seq spell-of) (assoc :spelling (mapv #(get spell-of %) final-midis))
                             ks        (assoc :key ks :key-root root-midi)
                             overrides (assoc :overrides overrides))))))
 
@@ -1412,7 +1461,7 @@
 ;; ============================================================
 ;; transpose/reverse never read a command's own leading keyword text --
 ;; only find-child lookups by tag -- so neither cares whether the
-;; source spelled a Scope's own body with a nested Sequence/Reference/
+;; source spelled an OpBody's own body with a nested Sequence/Reference/
 ;; leaf run.
 
 (defn- walk-shuffle
@@ -1431,32 +1480,7 @@
 (defn- movable? [c]
   (or (keyword? c) (d/iterator? c) (and (map? c) (#{:PITCHED :REST :DRUM :LEAF} (:type c)))))
 
-(defn- reorder-movable
-  "children with the movable ones (movable?) put in the order f gives them."
-  [children f]
-  (let [cs  (vec children)
-        idx (filterv #(movable? (cs %)) (range (count cs)))]
-    (reduce (fn [v [i x]] (assoc v i x)) cs (map vector idx (f (mapv cs idx))))))
-
-(defn- rotated [n xs] (let [v (vec xs) k (if (seq v) (mod n (count v)) 0)] (into (subvec v k) (subvec v 0 k))))
-
 (defn- signed-int [node] (Long/parseLong (str/replace (second node) #"^\+" "")))
-
-(defn- walk-shuffle-now
-  "shuffle ( … ) -- its notes, seqs and repeats in a random order, now
-   (musics.algo.numeric.random, so a seed repeats it)."
-  [state children]
-  (let [s (-> state (flat/push-container :REVERSE) (walk-children (rest (find-child children :Scope))))
-        idx (dec (count (:stack s)))]
-    (-> (update-in s [:stack idx :children] reorder-movable rnd/shuffle) flat/pop-container)))
-
-(defn- walk-rotate-now
-  "rotate n ( … ) -- its notes, seqs and repeats rotated n places, now."
-  [state children]
-  (let [n (signed-int (find-child children :SignedInt))
-        s (-> state (flat/push-container :REVERSE) (walk-children (rest (find-child children :Scope))))
-        idx (dec (count (:stack s)))]
-    (-> (update-in s [:stack idx :children] reorder-movable (partial rotated n)) flat/pop-container)))
 
 (defn- walk-rotate
   "rotate n [ … ] -- a seq of its own, marked :rotate n, so playback
@@ -1503,13 +1527,13 @@
   (marked-line state children :alternate))
 
 (defn- walk-tuplet
-  "n:m( ... ) -- n notes in the time of m: every note inside, at any
+  "n:m[ ... ] -- n notes in the time of m: every note inside, at any
    depth of tuplets, plays at m/n of its written value (and keeps the
    factor as :ratio, see tag-ratio, so it prints back as a tuplet). The
    body is spliced into the parent like reverse's."
   [state children]
   (let [[n m]  (map #(Long/parseLong %) (str/split (second (find-child children :TupletCount)) #":"))
-        scope  (find-child children :Scope)
+        scope  (find-child children :OpBody)
         outer  @(:tuplet state)]
     (when (or (zero? n) (zero? m)) (throw (ex-info (str n ":" m " is no tuplet") {:tuplet [n m]})))
     (reset! (:tuplet state) (* outer (/ m n)))
@@ -1580,7 +1604,7 @@
     (transpose-leaf interval (respell-fn ks))))
 
 (def ^:private row-forms
-  {"retrograde" :R "R" :R "inversion" :I "I" :I "retrograde-inversion" :RI "RI" :RI "mirror" :M "M" :M})
+  {"retrograde" :R "inversion" :I "retrograde-inversion" :RI "mirror" :M})
 
 (defn- mirror-leaf
   "A note mirrored around axis: a pitch p becomes 2·axis - p."
@@ -1642,7 +1666,7 @@
   [state children]
   (let [form      (row-forms (second (find-child children :row-name)))
         n         (if-let [st (find-child children :semitones)] (signed-int (find-child (rest st) :SignedInt)) 0)
-        s2        (-> state (flat/push-container :REVERSE) (walk-children (rest (find-child children :Scope))))
+        s2        (-> state (flat/push-container :REVERSE) (walk-children (rest (find-child children :OpBody))))
         body      (peek (:stack s2))
         ps        (flat/deep-pitches s2 (:children body))
         axis      (when (seq ps)
@@ -1659,7 +1683,7 @@
         flat/pop-container)))
 
 (defn- walk-transpose [state children]
-  (let [scope-node (find-child children :Scope)]
+  (let [scope-node (find-child children :OpBody)]
     (if scope-node
       (let [interval   (semitones-of children)
             s1         (flat/push-container state :TRANSPOSE)
@@ -1736,9 +1760,8 @@
   "(repeat N [body] (volta [endings])?), or (repeat tremolo N [body])
    -- one rule, tremolo marked by its word. Field names: `count` (the
    repeat count), `alternative` (the endings, :repeat-type :volta).
-   Both take a real Sequence body. extra goes into a repeat's params."
-  ([state children] (walk-repeat state children nil))
-  ([state children extra]
+   Both take a real Sequence body."
+  [state children]
   (let [repeat-type  (some #{"volta" "tremolo"} children)
         count-node   (find-child children :count)
         count-int    (when count-node (find-child (rest count-node) :Int))
@@ -1776,18 +1799,8 @@
               params (cond-> {:count       count-val
                               :repeat-type :volta}
                              alt (assoc :alternative alt))]
-          (make-iterator s4 :REPEAT seq-composite (merge params extra))))
-      state))))
-
-(defn- walk-repeat-bars
-  "[: ... :] (volta [...])? -- repeat 2 [ ... ], marked
-   :bars so it prints back in repeat signs."
-  [state children]
-  (let [alt (find-child children :alternative)]
-    (walk-repeat state
-                 (cond-> [[:count [:Int "2"]] (into [:Sequence] (remove #(tag? % :alternative) children))]
-                   alt (conj alt))
-                 {:bars true})))
+          (make-iterator s4 :REPEAT seq-composite params)))
+      state)))
 
 ;; ============================================================
 ;; Public API
@@ -1809,7 +1822,7 @@
    play it. Wrapped, it's an ordinary addressable part."
   [node]
   (and (vector? node)
-       (or (contains? top-level-leaf-tags (first node)) (#{:repeat :RepeatBars :tuplet} (first node)))))
+       (or (contains? top-level-leaf-tags (first node)) (#{:repeat :tuplet} (first node)))))
 
 (defn- wrap-bare-leaf
   "A bare top-level Leaf is walked into a freshly pushed, ordinary :SEQ
