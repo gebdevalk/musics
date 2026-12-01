@@ -199,9 +199,8 @@
 ;; ============================================================
 
 (defn- zoomable-slider
-  "A param slider paired with a 'z' (in) and a 'Z' (out) button -- see musics.gui.state/zoom!'s
-   own docstring for the circular in/in/in/out-to-the-beginning
-   behavior it drives. bounds is id's own [:zoom key] entry, or nil to
+  "A param slider paired with one 'Z' button: three clicks zoom in, the fourth is the whole range
+   again -- see musics.gui.state/zoom-cycle!. bounds is id's own [:zoom key] entry, or nil to
    use spec's full :min/:max (the un-zoomed default).
    The slider itself is wrapped in ui/recreate-on-key-changed, keyed by
    [lo hi] -- see that component's own docstring: JavaFX's Slider skin
@@ -222,8 +221,8 @@
                         :value value
                         :on-change {:event/type :set-param :id id :key key}
                         :on-reset {:event/type :reset-param :id id :key key}))}
-        (ui/button {:text "z" :tooltip "zoom in" :on-action {:event/type :zoom :id id :key key}})
-        (ui/button {:text "Z" :tooltip "zoom out" :on-action {:event/type :zoom-out :id id :key key}})]})))
+        (ui/button {:text "Z" :tooltip "zoom in, three clicks, then back to the whole range"
+                    :on-action {:event/type :zoom-cycle :id id :key key}})]})))
 
 (defn- choice-control
   "A combo-specs control, as the editor window shows it: a switch (a toggle between its two names,
@@ -1162,8 +1161,7 @@
                       (state/close-popup! (:id event) (:key event)))
     :set-param      (state/set-param! (:id event) (:key event) (ui/slider-value event))
     :set-combo      (state/set-combo! (:id event) (:key event) (or (:value event) (:fx/event event)))
-    :zoom           (state/zoom! (:id event) (:key event))
-    :zoom-out       (state/zoom-out! (:id event) (:key event))
+    :zoom-cycle     (state/zoom-cycle! (:id event) (:key event))
     :toggle-hot     (state/toggle-hot! (:id event))
     :toggle-unified (state/toggle-unified! (:id event))
     :toggle-collapsed (state/toggle-collapsed! (:id event))

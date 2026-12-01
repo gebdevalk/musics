@@ -79,7 +79,7 @@
           (is (= [10 20] ((juxt :x :y) (:desc v))))
           (is (= [:utility false] ((juxt :style :resizable) (:desc v))) "a close button only, and no resizing")
           (is (= :close-popup (get-in v [:desc :on-close-request :event/type])))
-          (is (= 3 (count (:children slider-row))) "the slider, z and Z")
+          (is (= 2 (count (:children slider-row))) "the slider and its one Z")
           (is (= ["default" "Close"] (map :text (:children buttons))) "no HOT: the window's decides")))
       (testing "a dropdown: the dropdown, then HOT and Close, no default"
         (let [v (view :ROOT :Meter [:Meter])

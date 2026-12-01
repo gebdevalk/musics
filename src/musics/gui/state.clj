@@ -627,11 +627,11 @@
 
 (defn zoom!
   "Narrow key's visible slider range on id, centered on its current
-   value ('z'): each call halves the smaller of (distance to current
+   value (zoom-cycle!'s clicks): each call halves the smaller of (distance to current
    max) / (distance to current min) around the current value, up to
    four steps -- a range that would go under key's own :zoom-floor
-   stays as it is, it does not wrap. Each step is remembered, so
-   zoom-out! walks them back. Purely a display-range concern -- never
+   stays as it is, it does not wrap. Each step is remembered, and
+   zoom-cycle! takes them all back. Purely a display-range concern -- never
    touches the real Context, only [:watched id :zoom key], which
    param-rows reads instead of the static spec bounds when it's
    present."
@@ -650,20 +650,21 @@
                   (assoc-in [:watched id :zoom key] {:min new-min :max new-max})))))
   nil)
 
-(defn zoom-out!
-  "One step back from zoom! ('Z'): the range key had before the last
-   'z', the whole range at the end of the way. Display range only."
+(defn zoom-cycle!
+  "The one zoom button ('Z') of an editor window: three clicks narrow key's visible range on id, each
+   as zoom! does, and the fourth takes it back to the whole range, where the next click starts again.
+   A range already as narrow as it can go (zoom!'s floor) is taken back at once rather than
+   left as it is, so a click always does something. Display range only."
   [id key]
-  (let [steps (get-in @*state [:watched id :zoom-steps key])]
-    (swap! *state
-           (fn [s]
-             (let [before (peek steps)
-                   s (if (seq steps)
-                       (update-in s [:watched id :zoom-steps key] pop)
-                       s)]
-               (if before
-                 (assoc-in s [:watched id :zoom key] before)
-                 (update-in s [:watched id :zoom] dissoc key))))))
+  (let [steps (count (get-in @*state [:watched id :zoom-steps key]))
+        before (get-in @*state [:watched id :zoom key])]
+    (if (< steps 3)
+      (do (zoom! id key)
+          (when (= before (get-in @*state [:watched id :zoom key]))
+            (swap! *state #(-> % (update-in [:watched id :zoom] dissoc key)
+                               (update-in [:watched id :zoom-steps] dissoc key)))))
+      (swap! *state #(-> % (update-in [:watched id :zoom] dissoc key)
+                         (update-in [:watched id :zoom-steps] dissoc key)))))
   nil)
 
 ;; ============================================================

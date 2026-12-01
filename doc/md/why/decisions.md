@@ -4057,3 +4057,6 @@ Replaces the override of the entry above (`toggle-popup-hot!` and the per-window
 
 **2026-12-01 — The editor windows are utility stages that cannot be resized: no hide and no resize buttons.**
 A small window that holds one row's controls has nothing to hide or enlarge; it is closed with `Close`, Esc or its close button. `:style :utility` (JavaFX's utility decoration: a close button only) and `:resizable false` on its stage. The style is fixed when the stage is created, which is when the window opens; how a window manager draws a utility window is its own business (some still draw a minimize button), the code asks for the least.
+
+**2026-12-01 — An editor window has one zoom button: Z goes in three times, the fourth click is the whole range.**
+It had `z` (in, up to four steps, stopping at the floor) and `Z` (one step back). With two buttons, reaching the whole range again took as many clicks as were made, and a fifth `z` did nothing. `zoom-cycle!` (`musics.gui.state`) calls `zoom!` for the first three clicks and clears the zoom on the fourth; a range already at `zoom!`'s floor is cleared at once, so a click always does something. `zoom-out!` and the `:zoom`/`:zoom-out` events are gone from the windows (the Settings window has its own buttons, unchanged).

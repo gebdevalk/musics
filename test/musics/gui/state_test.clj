@@ -86,7 +86,7 @@
         (is (= 100.0 (get-in @gs/*state [:watched :ROOT :params :Tempo])) "music-data's tempo default")
         (finally (reset! gs/*state saved))))))
 
-(deftest zoom-goes-four-steps-in-stops-and-z-walks-back
+(deftest zoom-goes-four-steps-in-and-stops
   (with-fresh-session
     (let [saved @gs/*state
           zoom #(get-in @gs/*state [:watched :ROOT :zoom :Tempo])
@@ -99,8 +99,27 @@
           (is (some? spans) "four steps in")
           (gs/zoom! :ROOT :Tempo)
           (is (= spans (span)) "a fifth does not wrap, it stays"))
-        (dotimes [_ 4] (gs/zoom-out! :ROOT :Tempo))
-        (is (nil? (zoom)) "four Z are back at the whole range")
-        (gs/zoom-out! :ROOT :Tempo)
-        (is (nil? (zoom)) "and no further")
         (finally (reset! gs/*state saved))))))
+
+(deftest the-one-zoom-button-goes-in-three-times-and-the-fourth-click-is-back-to-the-whole-range
+  (with-fresh-session
+    (let [saved @gs/*state
+          zoom #(get-in @gs/*state [:watched :ROOT :zoom :Tempo])
+          span #(let [z (zoom)] (when z (- (:max z) (:min z))))]
+      (try
+        (gs/watch! "ROOT")
+        (gs/set-param! :ROOT :Tempo 165.0)
+        (gs/zoom-cycle! :ROOT :Tempo)
+        (let [s1 (span)]
+          (is (some? s1) "the first click narrows it")
+          (gs/zoom-cycle! :ROOT :Tempo)
+          (let [s2 (span)]
+            (is (< s2 s1) "the second narrows it further")
+            (gs/zoom-cycle! :ROOT :Tempo)
+            (is (< (span) s2) "and the third")))
+        (gs/zoom-cycle! :ROOT :Tempo)
+        (is (nil? (zoom)) "the fourth is the whole range")
+        (gs/zoom-cycle! :ROOT :Tempo)
+        (is (some? (zoom)) "the fifth starts again")
+        (finally (reset! gs/*state saved))))))
+
