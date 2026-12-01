@@ -434,13 +434,32 @@ anything you type can go in one.
 `gui` opens the GUI beside mu, on what mu plays, and closing it leaves
 mu running. Its main window holds the transport, a field to watch a
 stored part and the buttons that open the other windows:
-- **A watched part** gets a window of its own, its contexts as sliders
+- **A watched part** gets a window of its own, its contexts as rows
   that change what plays (`Root panel...` does the same for the
-  defaults).
-  Beside a slider, `z` narrows its range around the value (again and again, and
-  it wraps back to the whole range) and `Z` widens it: symmetrical around the
-  value, so a slider at 8 goes to 0..16, then -8..24, never past a range the
-  parameter has.
+  defaults). Every row is read-only: a number is `Label  value  ----*----`, a dropdown or a switch
+  its label and its current name (`Meter  4/4`, `Key  C  major`, `Instrument  piano  Kit  standard`).
+  A click on a row opens a small window with the slider, or the dropdowns of the row, `default` (for a slider, the key's default again) and `Close` (Esc too), and the row follows what
+  the window changes. The window is as wide as its widest row. A key of a watched part that changes
+  over time (`!vol:50< c4 !vol:90 d4`) is a drawing in the row in place of the bar, a line from point
+  to point with a dot on each (steps flat then a jump, ramps straight or curved), as wide as the bar;
+  the Settings window draws a tctx curve (`3< 9@4`) the same way. In a part's window a click on such a
+  row opens a larger drawing to edit: drag a dot to move a point (time snaps to a sixteenth of a whole
+  note and stays between its neighbours, the value to the key's range), double click the empty
+  space to add one, select a dot and press `delete point` to take it away (never down to one),
+  and pick the shape of the line that leaves it: step, linear, smooth, ease in, ease out. What is
+  edited is written to the part while its window is `HOT`, and kept as a preview while it is cold,
+  until the window is armed. The Settings window edits a tctx curve the same way: a click on the
+  drawing of a curve opens the editor in a small window of its own, as in a part's window (`Close`
+  or Esc closes it; a click on another curve changes what it edits), with the two shapes the text
+  can write, a step and a ramp. A drag is a write like any other: an input's range and its
+  ties (`onsets` at most `pulses`, at every time) are checked, and a point that would break them
+  stays where it was, the window saying why.
+  `HOT`/`cold` is the window's (the root panel's too): cold, a change moves the preview only,
+  and arming it writes all of them in one go. The small windows have no button of their own: what
+  is moved in one is written when the window it belongs to is hot.
+  Beside a slider in that window, `Z` cycles the view of the slider: a half of its range around the value,
+  a quarter, an eighth, then the whole range again, and so on round; a view slides to stay inside
+  the parameter's range, so a value at an end zooms too.
 - **Editor...**: text read as mu reads a file.
 - **Browser...**: the stored parts and their structure.
 - **Play Builder...**: what to play, and how, built by hand.

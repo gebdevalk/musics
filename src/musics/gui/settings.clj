@@ -20,6 +20,7 @@
    leaf, and one made elsewhere (8 :steps T!) moves the control."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
+            [musics.gui.envelope :as envelope]
             [musics.domain.context :as c]
             [musics.gui.components :as ui]
             [musics.gui.state :as state]
@@ -133,6 +134,8 @@
 ;; the window
 ;; ---------------------------------------------------------------------------
 
+(def ^:private editor-geometry {:width 600 :height 240 :margin 12})
+
 (defn- control
   "The control of one row. An input with a range is a slider in it (zoomed in the state's :zoom);
    a number without one a free slider (:ranges); a quotation, a function, a list or a string as
@@ -154,10 +157,14 @@
       :function
       (ui/label {:text (str shown "   (a function of time: read, not edited)")})
       :curve
-      (ui/label {:text (str shown " = "
-                            (str/join " " (map-indexed (fn [i [t [y ip]]] (str y (when-not (and (zero? i) (zero? t)) (str "@" t)) ({:lin-up "<" :lin-down ">"} ip)))
-                                                       @(:points-atom entry)))
-                            "   (changes over time: read, not edited)")})
+      (let [pts (envelope/points entry)]
+        (assoc (ui/button-row
+                 {:children (cond-> [(ui/label {:text (str shown " = "
+                                                           (str/join " " (map-indexed (fn [i [t y ip]] (str y (when-not (and (zero? i) (zero? t)) (str "@" t)) ({:lin-up "<" :lin-down ">"} ip)))
+                                                                                      pts)))})]
+                              (envelope/numeric? pts) (conj (ui/envelope-view {:pts pts})))})
+               :on-mouse-clicked {:event/type ::edit-curve :key key}
+               :style "-fx-cursor: hand;"))
       (ui/param-control {:setting key} key entry (cond-> {:type :edn} (and spec (:type spec)) (assoc :type (:type spec) :choices (:choices spec)))))))
 
 (defn- row [st {:keys [key scope input?] :as r}]
@@ -218,6 +225,11 @@
   (let [secs (sections)]
     (-> st (assoc :sections secs) (update :ranges with-ranges (entries secs)))))
 
+(defn initial-state-for-test
+  "The state a window starts with, for a test that drives its handler without a window."
+  []
+  (refresh {:showing true :theme :dark :ranges {} :zoom {}}))
+
 (defn- report! [st f]
   (try (f) (swap! st assoc :message nil)
        (catch Exception e (swap! st assoc :message (ex-message e)))))
@@ -238,6 +250,70 @@
 
 (defn- value-of [k] (get @(:envelopes-atom reg/tctx) k))
 
+(defn- editor-for
+  "The state of the editor of curve k (an Envelope of the tctx): its span in time fixed while it is open
+   (as the part windows' is), its range the spec's of an input, else the values' own, whole numbers
+   when the input is one or every value is."
+  [k entry]
+  (let [pts  (envelope/points entry)
+        spec (spec-of k)
+        vs   (map second pts)
+        [lo hi] (if (and spec (number? (:min spec)) (number? (:max spec))
+                         (Double/isFinite (double (:min spec))) (Double/isFinite (double (:max spec))))
+                  [(:min spec) (:max spec)]
+                  (envelope/free-range pts))]
+    {:key k :selected nil
+     :integral? (boolean (or (= :int (:type spec)) (and (nil? spec) (every? integer? vs))))
+     :bounds {:t-max (max 4 (* 2 (apply max (map first pts)))) :v-min lo :v-max hi}}))
+
+(defn- edit-curve!
+  "Replace curve k by (f pts) through the checks a write has (an input's range and its ties), or say why not."
+  [st k f]
+  (when-let [entry (value-of k)]
+    (when-let [pts' (f (envelope/points entry) (:editing @st))]
+      (report! st #(store! k (c/envelope-from (map (fn [[t v ip]] {:time t :value v :ip ip}) pts')))))))
+
+(defn- edit-opts [{:keys [bounds integral?]}]
+  {:v-min (:v-min bounds) :v-max (:v-max bounds) :integral? integral?})
+
+(defn- popup-view
+  "The small window that edits a curve of the tctx: the editor of ui/envelope-panel and Close (Esc too).
+   It is showing while the state has a curve being edited, so closing it is a change of the state and
+   it hides whatever the order of the state's watches. It opens where the click was."
+  [{:keys [editing theme pos message]}]
+  (let [k      (:key editing)
+        entry  (when k (value-of k))
+        pts    (when (instance? musics.domain.context.Envelope entry) (envelope/points entry))
+        ev     (fn [type] {:event/type type :key k})]
+    (cond->
+      {:fx/type :stage
+       :showing (boolean (and editing pts))
+       :title (str "Settings — " (when k (subs (str k) 1)))
+       :style :utility
+       :resizable false
+       :on-close-request {:event/type ::edit-close}
+       :scene
+       {:fx/type :scene
+        :stylesheets [(theme/stylesheet theme)]
+        :on-key-pressed {:event/type ::edit-key}
+        :root
+        {:fx/type :v-box
+         :spacing 8
+         :style "-fx-padding: 10;"
+         :children
+         (if pts
+           [(ui/envelope-panel
+              {:pts pts :selected (:selected editing) :geometry editor-geometry
+               :bounds (:bounds editing) :title (subs (str k) 1)
+               :fmt (if (:integral? editing) "%.0f" "%.2f")
+               :shapes envelope/tctx-shapes
+               :events {:select (ev ::env-select) :drag (ev ::env-drag) :add (ev ::env-add)
+                        :shape (ev ::env-shape) :remove (ev ::env-remove)}})
+            (ui/label {:text (or message "")})
+            (ui/button {:text "Close" :on-action {:event/type ::edit-close}})]
+           [(ui/label {:text ""})])}}}
+      pos (assoc :x (first pos) :y (second pos)))))
+
 (defn- handler [st]
   (fn [event]
     (case (:event/type event)
@@ -252,15 +328,45 @@
                      (swap! st update :zoom assoc k (ui/zoom-out-bounds (spec-of k) (get-in @st [:zoom k]) (value-of k)))
                      (swap! st (fn [s] (update s :ranges zoom-out k (:type event) (value-of k))))))
       ::reset    (report! st #(c/tctx-forget reg/tctx (:key event)))
+      ::edit-curve (let [e (:fx/event event)]
+                     (swap! st (fn [s] (cond-> (assoc s :editing (if (= (:key event) (get-in s [:editing :key]))
+                                                                   (:editing s)
+                                                                   (editor-for (:key event) (value-of (:key event)))))
+                                         ;; where the click was, for the window to open at
+                                         e (assoc :pos [(- (.getScreenX e) 60) (+ (.getScreenY e) 14)])))))
+      ::edit-close (swap! st dissoc :editing)
+      ::edit-key   (when (= "ESCAPE" (str (.getCode (:fx/event event)))) (swap! st dissoc :editing))
+      ::env-select (swap! st assoc-in [:editing :selected] (:idx event))
+      ;; :at [x y], in an event, is where the pointer is, when a caller (a test) has no mouse event
+      ::env-drag   (let [[x y] (or (:at event) (ui/pointer-in-parent (:fx/event event)))]
+                     (edit-curve! st (:key event)
+                                  (fn [pts ed]
+                                    (let [[t v] (envelope/unlayout (:geometry event) (:bounds ed) x y)]
+                                      (envelope/move-point pts (:idx event) t v (edit-opts ed))))))
+      ::env-add    (let [e (:fx/event event)]
+                     (when (or (:at event) (ui/add-click? e))
+                       (edit-curve! st (:key event)
+                                    (fn [pts ed]
+                                      (let [[t v] (envelope/unlayout editor-geometry (:bounds ed)
+                                                                     (if-let [[x _] (:at event)] x (.getX e))
+                                                                     (if-let [[_ y] (:at event)] y (.getY e)))
+                                            [pts' idx] (envelope/insert-point pts t v (edit-opts ed))]
+                                        (when idx (swap! st assoc-in [:editing :selected] idx) pts'))))))
+      ::env-remove (when-let [idx (get-in @st [:editing :selected])]
+                     (edit-curve! st (:key event) (fn [pts _] (envelope/remove-point pts idx)))
+                     (swap! st assoc-in [:editing :selected] nil))
+      ::env-shape  (when-let [idx (get-in @st [:editing :selected])]
+                     (edit-curve! st (:key event) (fn [pts _] (envelope/set-shape pts idx (:ip event)))))
       ::close    (close!)
       nil)))
 
 (defn close!
   "Close the settings window."
   []
-  (when-let [{:keys [state renderer]} @window]
+  (when-let [{:keys [state renderer popup]} @window]
     (remove-watch (:envelopes-atom reg/tctx) ::window)
-    (swap! state assoc :showing false)
+    (swap! state assoc :showing false :editing nil)
+    ((fx 'unmount-renderer) state popup)
     ((fx 'unmount-renderer) state renderer)
     (reset! window nil))
   nil)
@@ -278,8 +384,13 @@
                               :focus (some-> voice name)}))
            r  ((fx 'create-renderer)
                :middleware ((fx 'wrap-map-desc) view)
+               :opts {:fx.opt/map-event-handler (handler st)})
+           ;; the editor of a curve: a window of its own, showing while the state has one being edited
+           pr ((fx 'create-renderer)
+               :middleware ((fx 'wrap-map-desc) popup-view)
                :opts {:fx.opt/map-event-handler (handler st)})]
        (add-watch (:envelopes-atom reg/tctx) ::window (fn [_ _ _ _] (swap! st refresh)))
-       (reset! window {:state st :renderer r})
-       ((fx 'mount-renderer) st r)))
+       (reset! window {:state st :renderer r :popup pr})
+       ((fx 'mount-renderer) st r)
+       ((fx 'mount-renderer) st pr)))
    nil))

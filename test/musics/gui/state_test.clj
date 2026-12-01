@@ -86,21 +86,28 @@
         (is (= 100.0 (get-in @gs/*state [:watched :ROOT :params :Tempo])) "music-data's tempo default")
         (finally (reset! gs/*state saved))))))
 
-(deftest zoom-goes-four-steps-in-stops-and-z-walks-back
+(deftest the-one-zoom-button-is-a-cycle-whole-half-quarter-eighth-and-whole-again
   (with-fresh-session
     (let [saved @gs/*state
-          zoom #(get-in @gs/*state [:watched :ROOT :zoom :Tempo])
-          span #(let [z (zoom)] (when z (- (:max z) (:min z))))]
+          view  (fn [k] (get-in @gs/*state [:watched :ROOT :zoom k]))
+          width (fn [k] (when-let [z (view k)] (- (:max z) (:min z))))
+          spec  (fn [k] (get gs/param-specs k))]
       (try
         (gs/watch! "ROOT")
-        (gs/set-param! :ROOT :Tempo 165.0)
-        (dotimes [_ 4] (gs/zoom! :ROOT :Tempo))
-        (let [spans (span)]
-          (is (some? spans) "four steps in")
-          (gs/zoom! :ROOT :Tempo)
-          (is (= spans (span)) "a fifth does not wrap, it stays"))
-        (dotimes [_ 4] (gs/zoom-out! :ROOT :Tempo))
-        (is (nil? (zoom)) "four Z are back at the whole range")
-        (gs/zoom-out! :ROOT :Tempo)
-        (is (nil? (zoom)) "and no further")
+        (doseq [[k v] [[:Tempo 165.0] [:Tempo 30.0] [:Tempo 20.0] [:Tempo 300.0] [:volume 50.0]
+                       [:swing 0.5] [:humanization 0.1] [:octave 0.0] [:octave 3.0]]]
+          (gs/set-param! :ROOT k v)
+          (let [full  (- (:max (spec k)) (:min (spec k)))
+                click (fn [] (gs/zoom-cycle! :ROOT k) (width k))
+                seen  (vec (repeatedly 9 click))]
+            (is (= [(/ full 2) (/ full 4) (/ full 8) nil (/ full 2) (/ full 4) (/ full 8) nil (/ full 2)]
+                   (mapv #(some-> % double) seen))
+                (str k " at " v ": a half, a quarter, an eighth, the whole range, and again"))
+            (gs/zoom-cycle! :ROOT k)
+            (let [z (view k)]
+              (is (<= (:min (spec k)) (:min z) (:max z) (:max (spec k))) "the view stays inside the range"))
+            (is (<= (:min (view k)) (max (:min (spec k)) (min (:max (spec k)) v)) (:max (view k)))
+                "and holds the value, or the end of the range it is past")
+            (swap! gs/*state update-in [:watched :ROOT] dissoc :zoom :zoom-level)))
         (finally (reset! gs/*state saved))))))
+
