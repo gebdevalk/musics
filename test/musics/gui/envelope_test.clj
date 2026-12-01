@@ -3,7 +3,7 @@
   (:require [clojure.test :refer [deftest is testing]]
             [musics.domain.context :as c]
             [musics.gui.components :as ui]
-            [musics.gui.core :as core]
+            [musics.gui.views :as views]
             [musics.gui.envelope :as env]
             [musics.gui.state :as gs]
             [musics.mu.store :as store]
@@ -62,13 +62,13 @@
               pts   (get-in entry [:envelopes :volume])]
           (is (some? pts) "volume changes over the part")
           (is (< 1 (count pts)))
-          (let [rows (#'core/param-rows :verse entry)
+          (let [rows (views/param-rows :verse entry)
                 vol  (first (filter #(= :volume (get-in % [:on-mouse-clicked :key])) (filter #(= :h-box (:fx/type %)) rows))) ]
             (is (some #(= :pane (:fx/type %)) (:children vol)) "a drawing where the bar was")
             (is (not-any? #(= :slider (:fx/type %)) (:children vol)))
             (is (= :open-popup (get-in vol [:on-mouse-clicked :event/type])) "a click still opens the editor"))
           (is (nil? (get-in entry [:envelopes :Tempo])) "a value that does not change has none")
-          (is (some? (first (filter #(= :slider (:fx/type %)) (mapcat :children (filter #(= :h-box (:fx/type %)) (#'core/param-rows :verse entry))))))
+          (is (some? (first (filter #(= :slider (:fx/type %)) (mapcat :children (filter #(= :h-box (:fx/type %)) (views/param-rows :verse entry))))))
               "and keeps its bar"))
         (finally (reset! gs/*state saved))))))
 
@@ -190,8 +190,8 @@
 
 (deftest a-key-with-a-curve-opens-the-editor-and-a-plain-one-the-slider
   (in-part
-    (let [view ((#'core/popup-view :verse :volume [:volume] 0 0) @gs/*state)
-          kids (get-in view [:desc :scene :root :children])
+    (let [view ((views/popup-stage :verse :volume [:volume] 0 0) @gs/*state)
+          kids (get-in view [:scene :root :children])
           nodes (tree-seq coll? seq kids)]
       (is (some #(= :polyline (:fx/type %)) nodes) "the drawing")
       (is (= 3 (count (filter #(= :circle (:fx/type %)) nodes))) "a dot for each point")
