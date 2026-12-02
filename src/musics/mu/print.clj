@@ -13,12 +13,13 @@
             [musics.domain :as d]
             [musics.input.reader.leaf-parser :as lp]
             [musics.mu.value :as v]
+            [musics.pattern :as pattern]
             [musics.repo :as repo]))
 
 (defn auto-id?
   "An id the walker assigned (s1, p2, c1 …), not one that was written."
   [id]
-  (boolean (re-matches #"(?:[a-z]|repeat|tremolo|transpose|reverse|decorated)[0-9]+" (name id))))
+  (boolean (re-matches #"(?:[a-z]|pat|repeat|tremolo|transpose|reverse|decorated)[0-9]+" (name id))))
 
 (def ^:dynamic *names*
   "false: print music without its names (eq compares it so)."
@@ -118,6 +119,7 @@
                                    (if (= n :infinite) "~" n) " " (show-node repo src))
                               (when alternative (str " volta " (show-node repo alternative)))))
     (:raw node)        (:raw node)
+    (d/pattern? node)  (pattern/text node)
     (d/container? node)
     (case (:type node)
       :PAR     (str "{" (id-prefix node) (show-children repo node) "}")

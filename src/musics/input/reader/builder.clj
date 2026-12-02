@@ -98,7 +98,8 @@
   {:SEQ     "s"
    :PAR     "p"
    :CONTEXT "c"
-   :DATA    "d"})
+   :DATA    "d"
+   :PATTERN "pat"})
 
 (defn next-auto-id
   "Generate a unique container ID like :s1, :c1, etc."

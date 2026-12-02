@@ -584,6 +584,37 @@ A key works while you type: it leaves the seq alone and answers
 above the prompt. The keys are three neighbours, unshifted to rate
 (`,` `/` `.`) and shifted to move (`<` `?` `>`). A rating in an audition moves on to the next item.
 
+### Drum patterns
+
+A drum pattern (`musics.pattern`, words in `musics.grid`) is music of its own kind: a grid of
+cells, one row for each drum, time along the row. A cell is a sixteenth note (16 in a measure of
+4/4), so `"4/4" 4 grid` is 64 cells wide. A pattern is changed, stored (`R!`) and played like
+any music, **once**; a repeat around it repeats it (`2 times`, `[~]`), which nests as any repeat.
+
+| Word | Does |
+|---|---|
+| `grid` | ( meter [measures] -- pattern ) a new empty pattern, 4 measures unless given: `"4/4" 2 grid`, `"7/8" grid`, `"223" grid` (a meter as a string) |
+| `track` | ( pattern drum cells -- pattern' ) a drum's cells: `. ` off, `x` a hit, `>` accent, `^` marcato, `-` a ghost note. A string for one measure, or for any part that goes evenly into the pattern, goes round it; spaces and `\|` are for reading: `"kick" "x...\|x...\|x...\|x..."` |
+| `cell` | ( pattern drum i c -- pattern' ) cell i (from 0) of a drum set to c, a one-character string; the drum's track is made if it has none: `"snare" 4 ">" cell` |
+| `untrack` | ( pattern drum -- pattern' ) without the drum's track |
+| `hex` | ( pattern drum -- text ) the drum's hits as hex, a digit for each four cells, the first cell the high bit: four on the floor is `8888` a measure |
+
+A drum is its name (`"kick"`, `"snare"`, `"hhc"`, `"Bass Drum 1"`), a keyword (`:kick`) or its
+MIDI key. The rows are shown, and sorted, from the top by family and pitch: cymbals, hi-hats,
+percussion, toms, snares, kicks.
+
+```
+"4/4" 1 grid "kick" "x...x...x...x..." track "snare" "....x.......x..." track "hhc" "x.x.x.x.x.x.x.x." track :beat R!
+:beat R@ ->              the pattern, once
+:beat R@ 4 times ->      four times
+```
+
+The four cells that sound are a ladder of levels, a hit in the middle, a ghost note below it, an
+accent and a marcato above, **relative to the default volume** (50): at it they are velocities 38
+(`-`), 64 (`x`), 89 (`>`) and 114 (`^`); under a `!vol` or a crescendo they move with it. The
+pattern's own meter sets its bars. A pattern has no text form yet, so it is shown as a grid and
+cannot be written back as text.
+
 ### Algos
 
 The algorithms of `musics/algo/` are plain Clojure functions, called by name with

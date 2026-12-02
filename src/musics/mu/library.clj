@@ -10,6 +10,7 @@
             [musics.mu.tools]
             [musics.arith]
             [musics.compare]
+            [musics.grid]
             [musics.kernel]
             [musics.music]
             [musics.tool]
@@ -112,4 +113,5 @@
 (register! 'musics.rate "rate")
 (register! 'musics.soundfont "soundfont")
 (register! 'musics.music "music")
+(register! 'musics.grid "music")
 (register! 'musics.arith "music")

@@ -30,6 +30,11 @@
   [x]
   (when (v/material? x) (:type (v/node x))))
 
+(defn pattern?
+  "Is x a drum pattern (musics.grid), music of one part that is not a seq of elements?"
+  [x]
+  (and (v/material? x) (d/pattern? (v/node x))))
+
 (defn- instruction? [x] (and (map? x) (contains? #{:assignment :instruction} (:type x))))
 
 (defn marker?
@@ -222,7 +227,7 @@
                                                                       (concat links [(peek chain)]))))
                               :else c))]
      [(into {} (for [[k n] own]
-                 [(rename k) (-> n (assoc :id (rename k)) (update :children #(mapv fix %)))]))
+                 [(rename k) (cond-> (assoc n :id (rename k)) (contains? n :children) (update :children #(mapv fix %)))]))
       (rename (:id m))])))
 
 (declare as-read)
@@ -477,13 +482,26 @@
   [x n]
   (read-repeat "tremolo" n (as-line x) nil))
 
+(defn- repeat-pattern
+  "The repeat of the drum pattern pat n times, built from it directly: its Iterator holds the
+   pattern's node inline."
+  [pat n]
+  (let [base (e/current-repo)
+        iid  (fresh-id :REPEAT (set (keys base)))
+        src  (v/node pat)
+        iter (d/iterator :REPEAT iid (c/context) src {:count n :repeat-type :volta})
+        iter (update iter :context c/set-duration (d/duration (assoc base iid iter) iter))]
+    (assoc (v/->Material iid (assoc base iid iter)) :base base)))
+
 (defn repetition
   "x played n times, as the text's repeat n [ x ]: one repeat,
    with endings (seqs) as its alternative -- one ending as itself,
-   several as volta [[e1] [e2]], LilyPond's grouping."
+   several as volta [[e1] [e2]], LilyPond's grouping. A drum pattern is repeated as it is."
   [x n endings]
-  (read-repeat nil n (as-line x)
-               (case (count endings) 0 nil 1 (first endings) (line endings))))
+  (if (and (pattern? x) (empty? endings))
+    (repeat-pattern x n)
+    (read-repeat nil n (as-line x)
+                 (case (count endings) 0 nil 1 (first endings) (line endings)))))
 
 (defn- endings-of
   "A repeat's endings as values, grouped as d/volta-endings groups them."
@@ -656,7 +674,7 @@
   ([pairs] (store-all! pairs "load" false))
   ([pairs word refuse?]
   (let [parts (for [[x name] pairs]
-                (let [mat (->material (if (repetition? x) (line [x]) x)) ; a bare repeat is stored in a seq
+                (let [mat (->material (if (and (repetition? x) (not (d/pattern? (:source (v/node x))))) (line [x]) x)) ; a bare repeat is stored in a seq (a repeated drum pattern as it is: a seq would be written as text, and a pattern has none yet)
                       id  (or name (:id mat))
                       top (assoc (v/node mat) :id id)]
                   {:id id :top top :edits (-> (v/own-nodes mat) (dissoc (:id mat)) (assoc id top))}))

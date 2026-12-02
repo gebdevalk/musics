@@ -198,7 +198,7 @@
    an error."
   [word x n]
   (when (zero? n) (e/mu-error (str word ":") "needs 1 or more times"))
-  (when (and (mt/music? x) (empty? (mt/elements x))) (e/mu-error (str word ":") "an empty seq has nothing to repeat"))
+  (when (and (mt/music? x) (not (mt/pattern? x)) (empty? (mt/elements x))) (e/mu-error (str word ":") "an empty seq has nothing to repeat"))
   (if (mt/music? x)
     (mt/repetition x n [])
     (let [x (mt/finite! word x)]
