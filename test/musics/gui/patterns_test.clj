@@ -1,0 +1,53 @@
+(ns musics.gui.patterns-test
+  "The pattern window as data (no display): editing commits to the repo, the playhead, the description."
+  (:require [clojure.test :refer [deftest is testing use-fixtures]]
+            [musics.domain :as d]
+            [musics.gui.patterns :as g]
+            [musics.gui.state :as state]
+            [musics.pattern :as p]
+            [musics.repo :as repo]))
+
+(use-fixtures :each
+  (fn [t]
+    (let [before (:pattern-win @state/*state)]
+      (try (t) (finally (swap! state/*state assoc :pattern-win before))))))
+
+(defn- values [id] (:values (first (:children (repo/current id)))))
+
+(deftest a-click-goes-to-the-next-cell-and-is-stored
+  (repo/commit-node! :gui-p (d/pattern-node :gui-p nil (p/add-track (p/pattern "4/4") :kick)))
+  (g/select! "gui-p")
+  (g/cycle-cell! 36 0)
+  (g/cycle-cell! 36 0)
+  (is (= \> (first (values :gui-p))) "off, hit, accent")
+  (is (= \> (p/pattern-cell (:node (g/win)) 36 0)) "the window shows what is stored")
+  (testing "rows are added and taken away"
+    (g/set-field! :drum "snare") (g/add-track!)
+    (is (= 2 (count (:children (repo/current :gui-p)))))
+    (g/remove-track! 36)
+    (is (= [38] (map :program (:children (repo/current :gui-p)))))))
+
+(deftest a-new-pattern-is-stored-or-refused-in-the-window
+  (g/set-field! :new-id "gui-new") (g/set-field! :new-meter "3/4") (g/set-field! :new-measures "2")
+  (g/new!)
+  (is (= 24 (:length (repo/current :gui-new))))
+  (is (= :gui-new (:id (g/win))))
+  (g/set-field! :new-id "gui-new") (g/new!)
+  (is (re-find #"stored already" (:message (g/win))))
+  (g/set-field! :new-id "gui-bad") (g/set-field! :new-meter "zz") (g/new!)
+  (is (nil? (repo/current :gui-bad)))
+  (is (seq (:message (g/win)))))
+
+(deftest the-playhead-runs-round-when-looping
+  (is (= 0 (g/playhead-index 0.0 2.0 16 true)))
+  (is (= 4 (g/playhead-index 0.5 2.0 16 true)))
+  (is (= 4 (g/playhead-index 2.5 2.0 16 true)) "round again")
+  (is (nil? (g/playhead-index 3.0 2.0 16 false)) "a pass that is not looped is over")
+  (is (= 15 (g/playhead-index 1.99 2.0 16 false))))
+
+(deftest the-window-is-a-description
+  (g/select! "gui-p")
+  (let [s (assoc @state/*state :pattern-win (assoc (g/win) :open? true))
+        st (g/stage s)]
+    (is (true? (:showing st)))
+    (is (= "Musics — Pattern gui-p" (:title st)))))
