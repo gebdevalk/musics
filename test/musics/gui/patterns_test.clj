@@ -28,14 +28,17 @@
     (is (= [38] (map :program (:children (repo/current :gui-p)))))))
 
 (deftest a-new-pattern-is-stored-or-refused-in-the-window
-  (g/set-field! :new-id "gui-new") (g/set-field! :new-meter "3/4") (g/set-field! :new-measures "2")
+  (g/set-field! :new-id "guinew") (g/set-field! :new-meter "3/4") (g/set-field! :new-measures "2")
   (g/new!)
-  (is (= 24 (:length (repo/current :gui-new))))
-  (is (= :gui-new (:id (g/win))))
-  (g/set-field! :new-id "gui-new") (g/new!)
+  (is (= 24 (:length (repo/current :guinew))))
+  (is (= :guinew (:id (g/win))))
+  (g/set-field! :new-id "guinew") (g/new!)
   (is (re-find #"stored already" (:message (g/win))))
-  (g/set-field! :new-id "gui-bad") (g/set-field! :new-meter "zz") (g/new!)
-  (is (nil? (repo/current :gui-bad)))
+  (g/set-field! :new-id "gui_bad") (g/set-field! :new-meter "zz") (g/new!)
+  (is (nil? (repo/current :gui_bad)))
+  (g/set-field! :new-id "gui-bad") (g/set-field! :new-meter "4/4") (g/new!)
+  (is (nil? (repo/current :gui-bad)) "a name that could not be read back")
+  (is (re-find #"letters, digits" (:message (g/win))))
   (is (seq (:message (g/win)))))
 
 (deftest the-playhead-runs-round-when-looping
@@ -51,3 +54,16 @@
         st (g/stage s)]
     (is (true? (:showing st)))
     (is (= "Musics — Pattern gui-p" (:title st)))))
+
+(deftest a-pattern-is-saved-as-text-that-loads-back
+  (repo/commit-node! :guis (d/pattern-node :guis nil (-> (p/pattern "4/4") (p/set-pattern-cell :kick 0 \x) (p/set-pattern-cell :snare 4 \>))))
+  (g/select! "guis")
+  (let [f (java.io.File/createTempFile "pat" ".mus")]
+    (try
+      (g/save-to! (.getPath f))
+      (is (= "X{ guis: 4/4 bd1 x............... sna ....>........... }\n" (slurp f)))
+      (let [before (repo/current :guis)]
+        (repo/forget! :guis)
+        ((requiring-resolve 'musics.kernel/load!) (.getPath f))
+        (is (= (:children before) (:children (repo/current :guis)))))
+      (finally (.delete f)))))

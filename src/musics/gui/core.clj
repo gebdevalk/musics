@@ -177,6 +177,15 @@
       (state/set-persistence-load-path! (.getAbsolutePath file))))
   nil)
 
+(defn- pattern-save!
+  "The Patterns window's Save: a Save dialog, then the pattern written there as .mus text."
+  [event]
+  (let [fc (mus-file-chooser "Save pattern")]
+    (some-> (:id (patterns/win)) name (str ".mus") (->> (.setInitialFileName fc)))
+    (when-let [file (.showSaveDialog fc (owner-window (:fx/event event)))]
+      (patterns/save-to! (.getAbsolutePath file))))
+  nil)
+
 (defn- editor-save!
   "The Editor's own Save button -- writes straight back to :load-path if
    one's already set (loaded, or previously saved to), otherwise falls
@@ -1084,6 +1093,7 @@
     :pattern-remove-track (patterns/remove-track! (:drum event))
     :pattern-field     (patterns/set-field! (:key event) (:fx/event event))
     :pattern-loop      (patterns/set-field! :loop? (not (:loop? (patterns/win))))
+    :pattern-save      (pattern-save! event)
     :pattern-play      (patterns/play!)
     :pattern-stop      (patterns/stop!)
     :open-transform   (state/open-transform!)

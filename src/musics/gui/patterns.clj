@@ -18,6 +18,7 @@
             [musics.gui.state :as state]
             [musics.gui.theme :as theme]
             [musics.mu.material :as mt]
+            [musics.mu.print :as pr]
             [musics.pattern :as p]
             [musics.repo :as repo]))
 
@@ -96,6 +97,8 @@
         id (keyword (str/trim new-id))]
     (cond
       (str/blank? new-id) (say! "give the new pattern a name")
+      (not (re-matches #"[a-zA-Z][a-zA-Z0-9_]*" (str/trim new-id)))
+      (say! "a name is letters, digits and _, starting with a letter (so the saved text reads back)")
       (some? (repo/current id)) (say! (str (name id) " is stored already"))
       :else
       (try
@@ -121,6 +124,25 @@
 (defn remove-track! [k] (edit! #(p/remove-track % k)))
 
 (defn set-field! [k x] (put! k x))
+
+;; ============================================================
+;; Saving
+;; ============================================================
+
+(defn pattern-text
+  "The shown pattern as the musics text that reads back as it (X{ name: … }), or nil when none is picked."
+  []
+  (when-let [id (:id (win))]
+    (when (repo/current id) (pr/show (mt/fetch id)))))
+
+(defn save-to!
+  "Write the shown pattern to path as a .mus file: `\"path\" load` in mu, or the Editor's Load, reads it back."
+  [path]
+  (if-let [text (pattern-text)]
+    (try (spit path (str text "\n")) (say! (str "saved " path))
+         (catch java.io.IOException e (say! (str "can't save: " (ex-message e)))))
+    (say! "no pattern picked"))
+  nil)
 
 ;; ============================================================
 ;; Playing and the playhead
@@ -269,6 +291,8 @@
        [(ui/button {:text (if playing? "Restart" "Play") :disabled? (nil? node) :on-action {:event/type :pattern-play}})
         (ui/button {:text "Stop" :disabled? (not playing?) :on-action {:event/type :pattern-stop}})
         (ui/toggle-button {:text "Loop" :selected? loop? :on-action {:event/type :pattern-loop}})
+        (ui/button {:text "Save..." :disabled? (nil? node) :tooltip "write the pattern to a .mus file"
+                    :on-action {:event/type :pattern-save}})
         {:fx/type :label :text (or message "")}]})
     (if node
       (grid-view node playhead)
