@@ -602,7 +602,7 @@ X{ :kicks snare ....x.......x... }        a stored track used by its id
 
 Inside `X{ }`, in order: an optional `name:`, an optional meter (`4/4`, `7/8`, no meter is 4/4), an
 optional number of measures, then the tracks. A track is a drum (a name, short name or MIDI key, `kick`
-`bd1` `36`, or the start of a name) and its cells: `.` off, `x` a hit, `>` accent, `^` marcato, `-` a
+`db1` `36`, or the start of a name) and its cells: `.` off, `x` a hit, `>` accent, `^` marcato, `-` a
 ghost note. The tracks must all be the same length; with the measures written, a track of one measure
 (or of a part that goes into them evenly) goes round them. The length must be a whole number of
 measures of the meter (`X{ 3/4 … }` for twelve cells), which is checked. A pattern is shown as the

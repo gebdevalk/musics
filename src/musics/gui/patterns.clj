@@ -1,5 +1,5 @@
 (ns musics.gui.patterns
-  "The pattern window: a drum pattern as a grid, a row for each drum from the top by family and pitch,
+  "The pattern window: a drum pattern as a grid, a row for each drum, alphabetically by short name,
    a cell for each sixteenth note. A click on a cell goes to its next state (off, hit, accent, marcato,
    ghost, off) and sounds it; Play plays the pattern (round and round with Loop) and a playhead shows
    where it is; a drum is added or taken away at the bottom, a pattern made or picked at the top.
@@ -262,11 +262,9 @@
                          [{:fx/type :label :text "no rows yet: add a drum below"}])}})
 
 (defn drum-names
-  "The drums a row can be added for: their short names, from the top of the grid."
+  "The drums a row can be added for: their short names, alphabetically."
   []
-  (->> (keys data/drums)
-       (sort-by (fn [k] [(.indexOf ^java.util.List p/family-order (get-in data/drums [k :group])) (- k)]))
-       (mapv p/drum-abbr)))
+  (vec (sort (map p/drum-abbr (keys data/drums)))))
 
 (defn content
   "The window's contents for window state w."

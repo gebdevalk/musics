@@ -17,8 +17,8 @@
    it names; only drums so far.
 
    Everything here is a value: a function returns the pattern changed, never changes it, and `=`
-   compares patterns by what they hold. The rows of a grid are shown from the top by family and
-   pitch (`ordered`), and a track's hits can be had as a number, one bit for each cell, the first
+   compares patterns by what they hold. The rows of a grid are shown from the top in the
+   alphabetical order of the short names (`ordered`), and a track's hits can be had as a number, one bit for each cell, the first
    cell the highest bit, so a measure of 4/4 is 4 hex digits, one for each beat (`hits-plane`, `hex`)."
   (:require [musics.common.music-data :as data]
             [musics.common.music-elements :as el]))
@@ -73,12 +73,8 @@
 ;; the drums
 ;; ---------------------------------------------------------------------------
 
-(def family-order
-  "The families of the drums, from the top of a grid down: the high sounds first."
-  ["Cymbals" "Hi-Hats" "Percussion" "Toms" "Snares" "Kicks"])
-
 (defn drum-key
-  "The MIDI key of a drum given as a key (36), a name or short name (\"kick\", \"bd1\", \"Bass Drum 1\"),
+  "The MIDI key of a drum given as a key (36), a name or short name (\"kick\", \"db1\", \"Bass Drum 1\"),
    a keyword (:kick) or the start of a name that can only mean one; an error for a name that is none."
   [d]
   (let [k (cond (integer? d) d
@@ -90,11 +86,6 @@
 
 (defn drum-name [k] (get-in data/drums [k :name]))
 (defn drum-abbr [k] (get-in data/drums [k :abbr]))
-
-(defn- row-rank
-  "The place of drum key k in a grid: the family from the top, then the higher key first."
-  [k]
-  [(.indexOf ^java.util.List family-order (get-in data/drums [k :group])) (- k)])
 
 ;; ---------------------------------------------------------------------------
 ;; tracks
@@ -214,10 +205,9 @@
   (update p :children (fn [cs] (mapv #(if (and (track? %) (= k (:program %))) (f %) %) cs))))
 
 (defn ordered
-  "The tracks of p as a grid shows them, from the top: by family (cymbals, hi-hats, percussion, toms,
-   snares, kicks), the higher key first within a family."
+  "The tracks of p as a grid shows them, from the top: alphabetically by short name (cyc1 before db1)."
   [p]
-  (vec (sort-by (comp row-rank :program) (tracks p))))
+  (vec (sort-by (comp drum-abbr :program) (tracks p))))
 
 (defn pattern-cell
   "The cell of drum d at index i of p; an error when p has no such track."

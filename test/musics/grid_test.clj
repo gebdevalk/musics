@@ -31,11 +31,11 @@
 
 (deftest a-grid-is-made-filled-and-shown
   (let [out (run "\"4/4\" 1 grid \"kick\" \"x.......x.......\" track \"snare\" \"....x.......x...\" track .s")]
-    (is (str/includes? out "X{ 4/4 bd1 x.......x....... sna ....x.......x... }") "shown as the literal that reads back")))
+    (is (str/includes? out "X{ 4/4 db1 x.......x....... sna ....x.......x... }") "shown as the literal that reads back")))
 
 (deftest a-measure-goes-round-the-pattern
   (let [out (run "\"4/4\" 2 grid \"kick\" \"x...|x...|x...|x...\" track .s")]
-    (is (str/includes? out "X{ 4/4 bd1 x...x...x...x...|x...x...x...x... }"))))
+    (is (str/includes? out "X{ 4/4 db1 x...x...x...x...|x...x...x...x... }"))))
 
 (deftest cells-are-set-one-by-one-and-a-track-taken-away
   (let [out (run "\"4/4\" 1 grid \"snare\" 4 \">\" cell \"snare\" 12 \"-\" cell .s")]
@@ -54,7 +54,7 @@
   (run ":beat R@ 2 times :twice R!")
   (is (= 8 (count (drums :twice 99))) "a repeat repeats it")
   (let [out (run ":beat R@ .s")]
-    (is (str/includes? out "X{ beat: 4/4 bd1 x...x...x...x... }"))))
+    (is (str/includes? out "X{ beat: 4/4 db1 x...x...x...x... }"))))
 
 (deftest what-does-not-fit-is-refused-saying-why
   (testing "a bad meter"
@@ -78,5 +78,5 @@
 
 (deftest a-grid-is-one-measure-unless-told
   (is (str/includes? (run "\"4/4\" grid .s") "X{ 4/4 1 }"))
-  (is (str/includes? (run "\"3/4\" grid \"kick\" \"x...\" track .s") "X{ 3/4 bd1 x...x...x... }"))
+  (is (str/includes? (run "\"3/4\" grid \"kick\" \"x...\" track .s") "X{ 3/4 db1 x...x...x... }"))
   (is (str/includes? (run "\"4/4\" 3 grid .s") "X{ 4/4 3 }")))

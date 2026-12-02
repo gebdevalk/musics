@@ -37,35 +37,35 @@
        (map (juxt :onset (comp first :pitches))) vec))
 
 (deftest a-pattern-is-written-and-shown-as-it-reads
-  (is (= "X{ 4/4 bd1 x...x...x...x... sna ....x.......x... }"
+  (is (= "X{ 4/4 db1 x...x...x...x... sna ....x.......x... }"
          (shown "X{ 4/4 kick x...x...x...x... snare ....x.......x... }")))
   (testing "no meter: none shown, 4/4 is what it is"
-    (is (= "X{ bd1 x...x...x...x... }" (shown "X{ kick x...x...x...x... }"))))
+    (is (= "X{ db1 x...x...x...x... }" (shown "X{ kick x...x...x...x... }"))))
   (testing "a name"
-    (is (= "X{ beat: bd1 x...x...x...x... }" (shown "X{ beat: kick x...x...x...x... }"))))
+    (is (= "X{ beat: db1 x...x...x...x... }" (shown "X{ beat: kick x...x...x...x... }"))))
   (testing "what is shown reads back as itself"
-    (doseq [text ["X{ 4/4 bd1 x...x...x...x... sna ....x.......x... }"
+    (doseq [text ["X{ 4/4 db1 x...x...x...x... sna ....x.......x... }"
                   "X{ 3/4 hhc x.x.x.x.x.x. }"
-                  "X{ 4/4 bd1 x...x...x...x...|x...x...x...x... }"]]
+                  "X{ 4/4 db1 x...x...x...x...|x...x...x...x... }"]]
       (is (= text (shown text))))))
 
 (deftest the-measures-are-optional
   (is (= "X{ 4/4 3 }" (shown "X{ 4/4 3 }")) "an empty one has the measures it was given")
   (is (= "X{ 1 }" (shown "X{ }")) "or one")
   (testing "a track of a measure goes round the measures written"
-    (is (= "X{ bd1 x...x...x...x...|x...x...x...x...|x...x...x...x... }" (shown "X{ 3 kick x...x...x...x... }")))))
+    (is (= "X{ db1 x...x...x...x...|x...x...x...x...|x...x...x...x... }" (shown "X{ 3 kick x...x...x...x... }")))))
 
 (deftest a-drum-is-a-name-a-short-name-or-a-key
-  (let [one "X{ bd1 x...x...x...x... }"]
-    (is (= one (shown "X{ bd1 x...x...x...x... }")))
+  (let [one "X{ db1 x...x...x...x... }"]
+    (is (= one (shown "X{ db1 x...x...x...x... }")))
     (is (= one (shown "X{ 36 x...x...x...x... }")))
     (is (= one (shown "X{ Bass x...x...x...x... }")) "the start of a name")))
 
 (deftest the-tracks-must-be-as-long
-  (is (str/includes? (run "X{ kick x... snare x.x }") "not all as long: bd1 4, sna 3"))
+  (is (str/includes? (run "X{ kick x... snare x.x }") "not all as long: db1 4, sna 3"))
   (is (str/includes? (run "X{ kick x..x.x }") "not a whole number of measures of 4/4"))
   (testing "a meter makes it whole"
-    (is (= "X{ 3/4 bd1 x...x...x... }" (shown "X{ 3/4 kick x...x...x... }")))))
+    (is (= "X{ 3/4 db1 x...x...x... }" (shown "X{ 3/4 kick x...x...x... }")))))
 
 (deftest what-is-no-pattern-is-refused
   (is (str/includes? (run "X{ cowbellz x... }") "no drum"))
@@ -73,8 +73,8 @@
   (is (str/includes? (run "X{ 2 kick x..x.x. }") "does not fit")))
 
 (deftest a-track-is-a-part-of-its-own
-  (is (= "X[ bd1 x...x...x...x... ]" (shown "X[ kick x...x...x...x... ]")))
-  (is (= "X[ kicks: bd1 x... ]" (shown "X[ kicks: kick x... ]")))
+  (is (= "X[ db1 x...x...x...x... ]" (shown "X[ kick x...x...x...x... ]")))
+  (is (= "X[ kicks: db1 x... ]" (shown "X[ kicks: kick x... ]")))
   (testing "stored, and used by its id in a pattern"
     (run "X[ kicks: kick x...x...x...x... ] :kicks R!")
     (is (= "X{ pat: :kicks sna ....x.......x... }" (shown "X{ pat: :kicks snare ....x.......x... }")))))
@@ -103,7 +103,7 @@
       (is (< 0 (with #"s\d+")))
       (is (< 0 (with #"p\d+")))))
   (testing "a stored auto id is not shown as a name, and not offered as one"
-    (is (= "X{ bd1 x...x...x...x... }" (shown "X{ kick x...x...x...x... }")))
+    (is (= "X{ db1 x...x...x...x... }" (shown "X{ kick x...x...x...x... }")))
     (run "X{ kick x...x...x...x... } R!")
     (is (not-any? #(re-matches #"(pat|tr)\d+" %) (:ids (complete/live)))))
   (testing "a name written is a name"
@@ -181,7 +181,7 @@
         (testing "and played as it was"
           (doseq [[id h] played] (is (= h (hits id 99)) (str id))))
         (testing "a pattern kept in a variable is written as text and read back"
-          (is (= "X{ bd1 x...x...x...x... }" (shown "\\groove"))))
+          (is (= "X{ db1 x...x...x...x... }" (shown "\\groove"))))
         (testing "the auto ids go on where they were: a new pattern takes none that is stored"
           (let [stored (set (keys @(repo/registry)))]
             (run "X{ kick x...x...x...x... } R!" "X[ snare x... ] R!")
@@ -224,7 +224,7 @@ X{ 2 kick x...x...x...x... }
         (is (= 2 (apply min (filter #(>= % 2) (map first (hits :song 999))))) "the third part starts at two whole notes")
         (is (= 1 (apply min (filter #(>= % 1) (map first (hits :song 999))))) "the second at one"))
       (testing "shown as the literal, which reads back"
-        (is (= "X{ beat: 4/4 bd1 x...x...x...x... sna ....x.......x... hhc x.x.x.x.x.x.x.x. }" (shown ":beat R@"))))
+        (is (= "X{ beat: 4/4 db1 x...x...x...x... sna ....x.......x... hhc x.x.x.x.x.x.x.x. }" (shown ":beat R@"))))
       (finally (.delete tmp)))))
 
 (deftest a-mus-file-with-a-bad-pattern-says-where

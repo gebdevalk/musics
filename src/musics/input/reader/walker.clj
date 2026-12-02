@@ -337,7 +337,7 @@
    key 35-81 or one of its names."
   [v]
   (or (data/resolve-drum v)
-      (throw (ex-info (str "'" v "' is not a drum -- a key of the kit (36), a name (kick, hihat) or a short name (bd1, hhc)")
+      (throw (ex-info (str "'" v "' is not a drum -- a key of the kit (36), a name (kick, hihat) or a short name (db1, hhc)")
                       {:drum v}))))
 
 (defn- kit-program!

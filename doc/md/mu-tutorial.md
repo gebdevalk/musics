@@ -967,7 +967,7 @@ sound. So the words keep them apart:
 
 ```
 | [c d e] :instrument '[40 :sea 73] zip  → [C4/4\instrument:40 D4\instrument:122 E4\instrument:73]
-| [x8\bd1 x8\sna] :drum '[:hhc :cr1] zip → [x8\42 x\49]
+| [x8\db1 x8\sna] :drum '[:hhc :cyc1] zip → [x8\42 x\49]
 [c8 d e f] '[:kick :hhc :sna :hhc] as-drums → [x8\36 x\42 x\38 x\42]
 ```
 

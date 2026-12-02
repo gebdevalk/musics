@@ -61,7 +61,7 @@
   (let [f (java.io.File/createTempFile "pat" ".mus")]
     (try
       (g/save-to! (.getPath f))
-      (is (= "X{ guis: 4/4 bd1 x............... sna ....>........... }\n" (slurp f)))
+      (is (= "X{ guis: 4/4 db1 x............... sna ....>........... }\n" (slurp f)))
       (let [before (repo/current :guis)]
         (repo/forget! :guis)
         ((requiring-resolve 'musics.kernel/load!) (.getPath f))

@@ -104,14 +104,12 @@
         (is (= "x..............." (pat/measure-cells p' (pat/track-of p' :kick) 0)))
         (is (= ">..............." (pat/measure-cells p' (pat/track-of p' :kick) 1)))))))
 
-(deftest the-rows-of-a-grid-run-from-the-high-sounds-down
+(deftest the-rows-of-a-grid-run-alphabetically-by-short-name
   (let [p (reduce pat/add-track (pat/pattern "4/4" 1)
                   [:kick :snare "hhc" "hho" :crash "tom-hi" "tom-lo" "clap" "ride" "cow" 56])]
-    (testing "by family: cymbals, hi-hats, percussion, toms, snares, kicks"
-      (is (= ["Cymbals" "Cymbals" "Hi-Hats" "Hi-Hats" "Percussion" "Toms" "Toms" "Snares" "Snares" "Kicks"]
-             (map #(get-in data/drums [(:program %) :group]) (pat/ordered p)))))
-    (testing "within a family the higher key first"
-      (is (= [51 49 46 42 56 50 45 39 38 36] (map :program (pat/ordered p)))))))
+    (is (= ["clh" "cow" "cyc1" "cyr1" "db1" "hhc" "hho" "sna" "th" "tl" "tml"]
+           (map (comp pat/drum-abbr :program) (pat/ordered (pat/add-track p "tom-mid")))))
+    (is (= [49 51 36 42 46 38 50 45] (map :program (pat/ordered (reduce pat/remove-track (pat/add-track p "tom-mid") [39 56 47])))))))
 
 (deftest a-tracks-hits-are-a-number-with-the-first-cell-the-highest-bit
   (let [row (fn [s] {:kind :drum :program 36 :values s})]

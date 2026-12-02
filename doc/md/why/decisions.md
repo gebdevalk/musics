@@ -4105,3 +4105,16 @@ Replaces the pattern words as the way to write one (the words stay for building 
 
 **2026-12-02 — Auto ids of patterns and tracks are `pat1 …` and `tr1 …`, from the one table of prefixes.**
 `builder/id-prefixes` (`:SEQ "s" :PAR "p" :CONTEXT "c" :DATA "d"`) gained `:PATTERN "pat"` and `:TRACK "tr"`; the ids the walker gives an unnamed `X{ }` and `X[ ]`, the counters kept in the session (`spend-auto-ids!` reads the prefix back to a type) and the pattern word `grid` all use it. Two other places kept their own copy of the table and are now built from it: `print/auto-id?` (an auto id is not shown as a name) and `complete/auto-id?` (not offered as one of the user's names; it would have taken `:pattern1` for the prefix of a type it did not know). A name written (`beat:`) stays a name.
+
+## 2026-12-02: drum short names read the official name backwards
+
+A short name is the official name read from the most significant word to the least, as French puts the
+noun first: "Acoustic Bass Drum" is drum, bass, acoustic, `dba`; "Closed Hi-Hat" is `hhc`; "Low Floor
+Tom" is `tfl`. The head noun is one or two letters (`d` drum, `t` tom, `hh` hi-hat, `cy` cymbal), each
+qualifier one letter that has only to be unique within its instrument, a digit last (`db1`, `cyc1`).
+So the names sort by instrument (`cyc1 cyc2 cych cyr1 cyr2 cys`), and the pattern window lists its drums,
+and its rows, alphabetically by them. The old short names (`bd1`, `ttfl`, `cr1`, `chn`…) are not kept as
+aliases: one name for each drum. The aliases of the kit (`kick`, `snare`, `crash`, `hihat`…) stay.
+`cyc` is a start of three names (`cyc1`, `cyc2`, `cych`), refused as ambiguous.
+Decided against: the earlier lists (`bd1`, `hhc`… by the usual sampler habit) as not sorting by
+instrument, and a family-and-pitch order of the rows, which the alphabetical one replaces.

@@ -214,57 +214,57 @@ Every General MIDI instrument by program, name and short name, and the drums and
 
 ## Drums
 
-A drum is `x` with its key of the kit or its name: `x8\36`, `x8\kick`, `x8\bd1`; a bare `x` repeats the last one, and a list sounds several at once (`x8\kick,clap`). Drum names, kit names too, are found from their start the same way (`x8\cow`, `x8\closed`, `!kit:elec`). Drum short names are their own: `vib` is the vibraslap here, the vibraphone as an instrument.
+A drum is `x` with its key of the kit or its name: `x8\36`, `x8\kick`, `x8\db1`; a bare `x` repeats the last one, and a list sounds several at once (`x8\kick,clap`). Drum names, kit names too, are found from their start the same way (`x8\cow`, `x8\closed`, `!kit:elec`). Drum short names are their own: `vib` is the vibraslap here, the vibraphone as an instrument.
 
 | key | drum | short | also |
 |---:|---|---|---|
-| 35 | Acoustic Bass Drum | `bda` |  |
-| 36 | Bass Drum 1 | `bd1` | `bd` `kick` |
-| 37 | Side Stick | `ss` |  |
+| 35 | Acoustic Bass Drum | `dba` |  |
+| 36 | Bass Drum 1 | `db1` | `bd` `kick` |
+| 37 | Side Stick | `sts` |  |
 | 38 | Acoustic Snare | `sna` | `sd` `snare` |
-| 39 | Hand Clap | `hcp` | `clap` |
+| 39 | Hand Clap | `clh` | `clap` |
 | 40 | Electric Snare | `sne` |  |
-| 41 | Low Floor Tom | `ttfl` |  |
+| 41 | Low Floor Tom | `tfl` |  |
 | 42 | Closed Hi-Hat | `hhc` | `hat` `hh` `hihat` |
-| 43 | High Floor Tom | `ttfh` |  |
+| 43 | High Floor Tom | `tfh` |  |
 | 44 | Pedal Hi-Hat | `hhp` |  |
-| 45 | Low Tom | `ttl` | `tom` `tom-lo` |
+| 45 | Low Tom | `tl` | `tom` `tom-lo` |
 | 46 | Open Hi-Hat | `hho` |  |
-| 47 | Low-Mid Tom | `ttml` | `tom-mid` |
-| 48 | Hi-Mid Tom | `ttmh` |  |
-| 49 | Crash Cymbal 1 | `cr1` | `crash` |
-| 50 | High Tom | `tth` | `tom-hi` |
-| 51 | Ride Cymbal 1 | `rd1` | `ride` |
-| 52 | Chinese Cymbal | `chn` |  |
-| 53 | Ride Bell | `rdb` |  |
+| 47 | Low-Mid Tom | `tml` | `tom-mid` |
+| 48 | Hi-Mid Tom | `tmh` |  |
+| 49 | Crash Cymbal 1 | `cyc1` | `crash` |
+| 50 | High Tom | `th` | `tom-hi` |
+| 51 | Ride Cymbal 1 | `cyr1` | `ride` |
+| 52 | Chinese Cymbal | `cych` |  |
+| 53 | Ride Bell | `blr` |  |
 | 54 | Tambourine | `tam` | `tamb` `tambourine` |
 | 55 | Splash Cymbal | `spl` |  |
 | 56 | Cowbell | `cow` | `cowbell` |
-| 57 | Crash Cymbal 2 | `cr2` |  |
+| 57 | Crash Cymbal 2 | `cyc2` |  |
 | 58 | Vibraslap | `vib` |  |
-| 59 | Ride Cymbal 2 | `rd2` |  |
-| 60 | Hi Bongo | `bgh` | `bongo` `bongo-hi` |
-| 61 | Low Bongo | `bgl` | `bongo-lo` |
+| 59 | Ride Cymbal 2 | `cyr2` |  |
+| 60 | Hi Bongo | `boh` | `bongo` `bongo-hi` |
+| 61 | Low Bongo | `bol` | `bongo-lo` |
 | 62 | Mute Hi Conga | `cghm` |  |
 | 63 | Open Hi Conga | `cgho` | `conga` `conga-hi` |
 | 64 | Low Conga | `cgl` | `conga-lo` |
-| 65 | High Timbale | `tbh` |  |
-| 66 | Low Timbale | `tbl` |  |
+| 65 | High Timbale | `tih` |  |
+| 66 | Low Timbale | `til` |  |
 | 67 | High Agogo | `agh` |  |
 | 68 | Low Agogo | `agl` |  |
 | 69 | Cabasa | `cab` |  |
 | 70 | Maracas | `mar` | `maracas` |
 | 71 | Short Whistle | `whs` | `whistle` |
 | 72 | Long Whistle | `whl` |  |
-| 73 | Short Guiro | `grs` |  |
-| 74 | Long Guiro | `grl` |  |
+| 73 | Short Guiro | `gus` |  |
+| 74 | Long Guiro | `gul` |  |
 | 75 | Claves | `clv` | `claves` |
-| 76 | Hi Wood Block | `wbh` |  |
-| 77 | Low Wood Block | `wbl` |  |
+| 76 | Hi Wood Block | `bwh` |  |
+| 77 | Low Wood Block | `bwl` |  |
 | 78 | Mute Cuica | `cum` |  |
 | 79 | Open Cuica | `cuo` |  |
-| 80 | Mute Triangle | `trim` |  |
-| 81 | Open Triangle | `trio` |  |
+| 80 | Mute Triangle | `trm` |  |
+| 81 | Open Triangle | `tro` |  |
 
 ## Drum kits
 

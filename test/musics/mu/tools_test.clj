@@ -614,8 +614,8 @@
     (is (= "[C4/4\\instrument:40 D4\\instrument:122 E4\\instrument:73]" (top "| [c d e] :instrument '[40 :Sea 73] zip"))
         "programs, names and short names, a keyword beside numbers")
     (is (= "[C4/4\\instrument:122 D4\\instrument:11]" (top "| [c d] :instrument '[:sea :vib] zip")) "short names in lowercase: vib the vibraphone")
-    (is (= "[x8\\42 x\\49]" (top "| [x8\\bd1 x8\\sna] :drum '[:hhc 49] zip")) "a drum takes a drum's key or short name")
-    (is (= "'[:accent :ghost]" (top "| [x8\\bd1 x8\\sna] :articulation '[:accent :ghost] zip articulations")) "drums take accents")
+    (is (= "[x8\\42 x\\49]" (top "| [x8\\db1 x8\\sna] :drum '[:hhc 49] zip")) "a drum takes a drum's key or short name")
+    (is (= "'[:accent :ghost]" (top "| [x8\\db1 x8\\sna] :articulation '[:accent :ghost] zip articulations")) "drums take accents")
     (is (= "repeat ~ [C4/4\\volume:90 D4\\volume:40]" (top "| [c d] [~] :volume '[90 40] [~] zip")) "the seq keeps its form")
     (is (= "[!ff C4/4\\volume:90 | D4\\volume:40]" (top "| [!ff c | d] :volume '[90 40] zip")) "its instructions and bar lines too"))
   (testing "a part given replaces the seq's own"
@@ -624,7 +624,7 @@
     (is (= "[C4/4\\volume:20 D4\\volume:20]" (top "| [c\\vol:90 d] :volume '[20] zip")))
     (is (= "[C4/4 r E4]" (top "| [c d e] :duration [c r e] zip")) "a rest's duration makes a rest"))
   (testing "refused"
-    (is (re-find #"a drum has no instrument" (top "| [x8\\bd1] :instrument '[40] zip")) "the two worlds stay apart")
+    (is (re-find #"a drum has no instrument" (top "| [x8\\db1] :instrument '[40] zip")) "the two worlds stay apart")
     (is (re-find #"as-drums" (top "| [c d] :drum '[:kick] zip")) "a note is no drum")
     (is (re-find #"not an articulation" (top "| [c d] :articulation '[:nonsense] zip")))
     (is (re-find #"name each stream's part" (top "[c d] '[90 40] zip")) "an untagged stream onto a seq")
@@ -715,7 +715,7 @@
 (deftest find-lists-what-a-name-can-mean
   (is (= " 40  violin                 vln\n 41  viola                  vla\n"
          (with-out-str (top "\"viol\" find-instrument"))))
-  (is (= " 49  Crash Cymbal 1       cr1   crash\n 57  Crash Cymbal 2       cr2\n"
+  (is (= " 49  Crash Cymbal 1       cyc1  crash\n 57  Crash Cymbal 2       cyc2\n"
          (with-out-str (top ":cr find-drum"))))
   (is (= "  0  standard\n 56  sfx\n" (with-out-str (top "\"s\" find-kit"))))
   (is (= 128 (count (str/split-lines (with-out-str (top "\"\" find-instrument"))))) "nothing: all of them")

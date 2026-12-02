@@ -155,53 +155,53 @@
 ;; ============================================================
 
 (def drums
-  {35 {:name "Acoustic Bass Drum" :abbr "bda"  :group "Kicks"}
-   36 {:name "Bass Drum 1"        :abbr "bd1"  :group "Kicks"}
-   37 {:name "Side Stick"         :abbr "ss"   :group "Snares"}
+  {35 {:name "Acoustic Bass Drum" :abbr "dba"  :group "Kicks"}
+   36 {:name "Bass Drum 1"        :abbr "db1"  :group "Kicks"}
+   37 {:name "Side Stick"         :abbr "sts"   :group "Snares"}
    38 {:name "Acoustic Snare"     :abbr "sna"  :group "Snares"}
-   39 {:name "Hand Clap"          :abbr "hcp"  :group "Snares"}
+   39 {:name "Hand Clap"          :abbr "clh"  :group "Snares"}
    40 {:name "Electric Snare"     :abbr "sne"  :group "Snares"}
-   41 {:name "Low Floor Tom"      :abbr "ttfl" :group "Toms"}
+   41 {:name "Low Floor Tom"      :abbr "tfl" :group "Toms"}
    42 {:name "Closed Hi-Hat"      :abbr "hhc"  :group "Hi-Hats"}
-   43 {:name "High Floor Tom"     :abbr "ttfh" :group "Toms"}
+   43 {:name "High Floor Tom"     :abbr "tfh" :group "Toms"}
    44 {:name "Pedal Hi-Hat"       :abbr "hhp"  :group "Hi-Hats"}
-   45 {:name "Low Tom"            :abbr "ttl"  :group "Toms"}
+   45 {:name "Low Tom"            :abbr "tl"  :group "Toms"}
    46 {:name "Open Hi-Hat"        :abbr "hho"  :group "Hi-Hats"}
-   47 {:name "Low-Mid Tom"        :abbr "ttml" :group "Toms"}
-   48 {:name "Hi-Mid Tom"         :abbr "ttmh" :group "Toms"}
-   49 {:name "Crash Cymbal 1"     :abbr "cr1"  :group "Cymbals"}
-   50 {:name "High Tom"           :abbr "tth"  :group "Toms"}
-   51 {:name "Ride Cymbal 1"      :abbr "rd1"  :group "Cymbals"}
-   52 {:name "Chinese Cymbal"     :abbr "chn"  :group "Cymbals"}
-   53 {:name "Ride Bell"          :abbr "rdb"  :group "Cymbals"}
+   47 {:name "Low-Mid Tom"        :abbr "tml" :group "Toms"}
+   48 {:name "Hi-Mid Tom"         :abbr "tmh" :group "Toms"}
+   49 {:name "Crash Cymbal 1"     :abbr "cyc1"  :group "Cymbals"}
+   50 {:name "High Tom"           :abbr "th"  :group "Toms"}
+   51 {:name "Ride Cymbal 1"      :abbr "cyr1"  :group "Cymbals"}
+   52 {:name "Chinese Cymbal"     :abbr "cych"  :group "Cymbals"}
+   53 {:name "Ride Bell"          :abbr "blr"  :group "Cymbals"}
    54 {:name "Tambourine"         :abbr "tam"  :group "Percussion"}
-   55 {:name "Splash Cymbal"      :abbr "spl"  :group "Cymbals"}
+   55 {:name "Splash Cymbal"      :abbr "cys"  :group "Cymbals"}
    56 {:name "Cowbell"            :abbr "cow"  :group "Percussion"}
-   57 {:name "Crash Cymbal 2"     :abbr "cr2"  :group "Cymbals"}
+   57 {:name "Crash Cymbal 2"     :abbr "cyc2"  :group "Cymbals"}
    58 {:name "Vibraslap"          :abbr "vib"  :group "Percussion"}
-   59 {:name "Ride Cymbal 2"      :abbr "rd2"  :group "Cymbals"}
-   60 {:name "Hi Bongo"           :abbr "bgh"  :group "Percussion"}
-   61 {:name "Low Bongo"          :abbr "bgl"  :group "Percussion"}
+   59 {:name "Ride Cymbal 2"      :abbr "cyr2"  :group "Cymbals"}
+   60 {:name "Hi Bongo"           :abbr "boh"  :group "Percussion"}
+   61 {:name "Low Bongo"          :abbr "bol"  :group "Percussion"}
    62 {:name "Mute Hi Conga"      :abbr "cghm" :group "Percussion"}
    63 {:name "Open Hi Conga"      :abbr "cgho" :group "Percussion"}
    64 {:name "Low Conga"          :abbr "cgl"  :group "Percussion"}
-   65 {:name "High Timbale"       :abbr "tbh"  :group "Percussion"}
-   66 {:name "Low Timbale"        :abbr "tbl"  :group "Percussion"}
+   65 {:name "High Timbale"       :abbr "tih"  :group "Percussion"}
+   66 {:name "Low Timbale"        :abbr "til"  :group "Percussion"}
    67 {:name "High Agogo"         :abbr "agh"  :group "Percussion"}
    68 {:name "Low Agogo"          :abbr "agl"  :group "Percussion"}
    69 {:name "Cabasa"             :abbr "cab"  :group "Percussion"}
    70 {:name "Maracas"            :abbr "mar"  :group "Percussion"}
    71 {:name "Short Whistle"      :abbr "whs"  :group "Percussion"}
    72 {:name "Long Whistle"       :abbr "whl"  :group "Percussion"}
-   73 {:name "Short Guiro"        :abbr "grs"  :group "Percussion"}
-   74 {:name "Long Guiro"         :abbr "grl"  :group "Percussion"}
+   73 {:name "Short Guiro"        :abbr "gus"  :group "Percussion"}
+   74 {:name "Long Guiro"         :abbr "gul"  :group "Percussion"}
    75 {:name "Claves"             :abbr "clv"  :group "Percussion"}
-   76 {:name "Hi Wood Block"      :abbr "wbh"  :group "Percussion"}
-   77 {:name "Low Wood Block"     :abbr "wbl"  :group "Percussion"}
+   76 {:name "Hi Wood Block"      :abbr "bwh"  :group "Percussion"}
+   77 {:name "Low Wood Block"     :abbr "bwl"  :group "Percussion"}
    78 {:name "Mute Cuica"         :abbr "cum"  :group "Percussion"}
    79 {:name "Open Cuica"         :abbr "cuo"  :group "Percussion"}
-   80 {:name "Mute Triangle"      :abbr "trim" :group "Percussion"}
-   81 {:name "Open Triangle"      :abbr "trio" :group "Percussion"}})
+   80 {:name "Mute Triangle"      :abbr "trm" :group "Percussion"}
+   81 {:name "Open Triangle"      :abbr "tro" :group "Percussion"}})
 (defn- or-list
   "\"a\", \"a or b\", \"a, b or c\"."
   [xs]
@@ -279,7 +279,7 @@
   "Resolve a drum name or integer string to a MIDI note number: a name
    in any case, or the start of one that can only mean one drum (cow,
    closed, splash); nil if unknown, an error naming the drums an
-   ambiguous start could be (cr: Crash Cymbal 1 or Crash Cymbal 2)."
+   ambiguous start could be (cyc: Crash Cymbal 1, Crash Cymbal 2 or Chinese Cymbal)."
   [name]
   (if (re-matches #"\d+" name)
     (Integer/parseInt name)
