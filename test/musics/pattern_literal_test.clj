@@ -188,3 +188,50 @@
             (let [new (remove stored (keys @(repo/registry)))]
               (is (= 2 (count new)))
               (is (every? #(re-matches #"(pat|tr)\d+" (name %)) new)))))))))
+
+(def ^:private drum-file
+  "A .mus file: patterns written over lines, with comments between and inside them."
+  "/* a drum part */
+X{ beat: 4/4              // the groove
+   kick  x...x...x...x...
+   snare ....x.......x...
+   hhc   x.x.x.x.x.x.x.x. /* eighths */ }
+
+X[ kicks: kick x.......x....... ]
+X{ fill: :kicks
+        snare ....x.x.x.x.x.x. }
+X{ 2 kick x...x...x...x... }
+[ song: :beat :fill :beat ]
+")
+
+(deftest a-mus-file-with-patterns-is-loaded
+  (let [tmp (java.io.File/createTempFile "drums" ".mus")]
+    (try
+      (spit tmp drum-file)
+      (let [out (run (str "\"" (.getPath tmp) "\" load"))]
+        (is (str/includes? out "stored :beat :kicks :fill") out)
+        (is (re-find #"stored .*:song" out)))
+      (testing "each part as written"
+        (is (= :PATTERN (:type (repo/current :beat))))
+        (is (= 3 (count (:children (repo/current :beat)))))
+        (is (= :TRACK (:type (repo/current :kicks))))
+        (is (= [:kicks] (filterv keyword? (:children (repo/current :fill)))) "the stored track, by its id")
+        (is (= [:beat :fill :beat] (:children (repo/current :song)))))
+      (testing "the pattern with no name has an auto id of its own"
+        (is (some #(re-matches #"pat\d+" (name %)) (keys @(repo/registry)))))
+      (testing "and they play"
+        (is (= 14 (count (hits :beat 99))) "a hit for each cell that sounds: 4 kicks, 2 snares, 8 hats")
+        (is (= 2 (apply min (filter #(>= % 2) (map first (hits :song 999))))) "the third part starts at two whole notes")
+        (is (= 1 (apply min (filter #(>= % 1) (map first (hits :song 999))))) "the second at one"))
+      (testing "shown as the literal, which reads back"
+        (is (= "X{ beat: 4/4 bd1 x...x...x...x... sna ....x.......x... hhc x.x.x.x.x.x.x.x. }" (shown ":beat R@"))))
+      (finally (.delete tmp)))))
+
+(deftest a-mus-file-with-a-bad-pattern-says-where
+  (let [tmp (java.io.File/createTempFile "bad" ".mus")]
+    (try
+      (spit tmp "[c d]\nX{ kick x...x...x...x...\n   snare x.x }\n")
+      (let [out (run (str "\"" (.getPath tmp) "\" load"))]
+        (is (str/includes? out "not all as long") out)
+        (is (nil? (repo/current :song)) "nothing of the file stored"))
+      (finally (.delete tmp)))))
