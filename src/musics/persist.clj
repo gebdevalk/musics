@@ -198,7 +198,6 @@
    :leaf      (fn [node] (freeze-leaf-like node))
    :rest      (fn [node] (freeze-leaf-like node))
    :drum      (fn [node] (freeze-leaf-like node))
-   :pattern   (fn [node] (freeze-leaf-like node))
    ;; Plain printed instruction markers (:assignment, :string, etc.) --
    ;; not a real domain part (fold-node's node-kind classifies them nil),
    ;; but their own :val can independently hold a Meter/Key record too
@@ -223,7 +222,6 @@
    :leaf      (fn [node] (thaw-leaf-like node))
    :rest      (fn [node] (thaw-leaf-like node))
    :drum      (fn [node] (thaw-leaf-like node))
-   :pattern   (fn [node] (thaw-leaf-like node))
    nil        (fn [node]
                 (cond-> node
                   (and (map? node) (contains? node :val))

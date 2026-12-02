@@ -68,8 +68,8 @@
   (store! :beat (floor-pattern))
   (let [edn (persist/repo->edn @(repo/registry) {})
         back (:repo (persist/edn->repo edn))]
-    (is (= (select-keys (repo/current :beat) [:type :id :meter :measures :length :tracks :duration])
-           (select-keys (get back :beat) [:type :id :meter :measures :length :tracks :duration])))))
+    (is (= (select-keys (repo/current :beat) [:type :id :meter :length :children])
+           (select-keys (get back :beat) [:type :id :meter :length :children])))))
 
 (deftest rows-that-sound-at-one-step-sound-together
   (store! :both (-> (p/pattern "4/4" 1) (p/set-pattern-cell :kick 0 \x) (p/set-pattern-cell :hhc 0 \x)
@@ -83,10 +83,10 @@
 (deftest a-pattern-goes-round-bar-by-bar
   (store! :two (-> (p/pattern "4/4" 2) (p/set-pattern-cell :kick 0 \x) (p/set-pattern-cell :kick 16 \x)))
   (is (= [[0 kick] [1 kick]] (hits :two 99)) "the second measure starts on its own bar")
-  (is (= [2 2] [(count (hits :two 99)) (:measures (repo/current :two))])))
+  (is (= [2 2] [(count (hits :two 99)) (p/measures (repo/current :two))])))
 
 (deftest the-four-levels-are-heard-as-the-ladder-at-the-default-volume
-  (store! :ladder (-> (p/pattern "4/4" 1) (p/add-track :kick) (assoc-in [:tracks kick :values] "-x>^............")))
+  (store! :ladder (-> (p/pattern "4/4" 1) (p/add-track :kick) (p/set-track-values :kick "-x>^............")))
   (is (= [38 64 89 114]
          (->> (ev/events (repo/registry) :ladder) (filter #(= :drum (:kind %))) (map :velocity)))
       "ghost, hit, accent, marcato"))

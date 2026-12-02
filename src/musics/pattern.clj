@@ -2,7 +2,8 @@
   "Drum patterns as data: a grid of cells, one row of cells for each drum, so a pattern can be made,
    changed, stored and played without a window.
 
-   A **pattern** has a meter, a number of measures and **tracks**. Its cells are sixteenth notes: 4 to
+   A **pattern** has a meter (4/4 when none), a length in cells and **tracks**, its `:children` as the
+   children of a parallel are. Its cells are sixteenth notes: 4 to
    a beat, `16 * num/den` to a measure (16 in 4/4, 12 in 3/4 and in 6/8, 14 in 7/8), so a pattern of
    4 measures of 4/4 is 64 cells wide. A **track** is one drum, its MIDI key (35..81, a name from
    musics.common.music-data/drums or its key), and its **values**: a string with one character for
@@ -12,7 +13,8 @@
 
    the four that sound are a ladder of levels (`cell-level`), a hit in the middle, a ghost note below
    it, an accent and a marcato above; the string is the grid as it is written, `\"x...x...x...x...\"` is four on the
-   floor. A track is `{:kind :drum :program 36 :values \"…\"}`; only drums so far.
+   floor. A track is `{:type :TRACK :program 36 :values \"…\"}`, written in the pattern or stored under an id
+   it names; only drums so far.
 
    Everything here is a value: a function returns the pattern changed, never changes it, and `=`
    compares patterns by what they hold. The rows of a grid are shown from the top by family and
@@ -99,9 +101,15 @@
 ;; ---------------------------------------------------------------------------
 
 (defn track
-  "A track of drum d (see drum-key) with length cells, all off."
+  "A track of drum d (see drum-key) with length cells, all off: {:type :TRACK :id nil :program key
+   :values \"....\"}."
   [d length]
-  {:kind :drum :program (drum-key d) :values (apply str (repeat length \.))})
+  {:type :TRACK :id nil :program (drum-key d) :values (apply str (repeat length \.))})
+
+(defn track?
+  "Is x a track written out (a keyword child is one stored under that id)?"
+  [x]
+  (and (map? x) (= :TRACK (:type x))))
 
 (defn length
   "How many cells a track has."
@@ -138,39 +146,78 @@
 ;; patterns
 ;; ---------------------------------------------------------------------------
 
+(defn meter-map
+  "The meter of pattern p as {:num :den}: the one it has, else 4/4."
+  [p]
+  (let [m (some-> (:meter p) meter-of)]
+    (if m {:num (:num m) :den (:den m)} {:num 4 :den 4})))
+
+(defn measures
+  "How many measures p has: its cells over the cells of a measure of its meter."
+  [p]
+  (/ (:length p) (cells-per-measure (meter-map p))))
+
 (defn pattern
-  "An empty pattern of meter (a Meter, \"4/4\" or {:num :den}) and measures (4 for a pattern of four
-   measures), no tracks. :length is its width in cells."
-  ([meter] (pattern meter 4))
+  "An empty pattern of meter (a Meter, \"4/4\" or {:num :den}) and measures (1 when not given; 4 for a
+   pattern of four measures), no tracks. :length is its width in cells. Its tracks are its :children."
+  ([meter] (pattern meter 1))
   ([meter measures]
    (when-not (pos-int? measures)
      (throw (ex-info (str "a pattern has a whole number of measures, 1 or more, not " (pr-str measures)) {:measures measures})))
-   (let [m (meter-of meter)]
-     {:meter m :measures measures :length (* measures (cells-per-measure m)) :tracks {}})))
+   (let [m (meter-of meter)
+         k {:num (:num m) :den (:den m)}]
+     {:meter k :length (* measures (cells-per-measure k)) :children []})))
 
-(defn add-track
-  "p with a track of drum d, all off; as it is when p has one of that drum already."
-  [p d]
-  (let [k (drum-key d)]
-    (if (contains? (:tracks p) k)
-      p
-      (assoc-in p [:tracks k] (track k (:length p))))))
+(declare update-track)
 
-(defn remove-track
-  "p without the track of drum d."
-  [p d]
-  (update p :tracks dissoc (drum-key d)))
+(defn- check-inline! [p]
+  (when (some keyword? (:children p))
+    (throw (ex-info "the pattern holds a track by its name: it can be read and played, not changed here" {}))))
+
+(defn tracks
+  "The tracks p holds written out, in the order written."
+  [p]
+  (filterv track? (:children p)))
 
 (defn track-of
   "The track of drum d in p, or nil."
   [p d]
-  (get-in p [:tracks (drum-key d)]))
+  (let [k (drum-key d)]
+    (first (filter #(= k (:program %)) (tracks p)))))
+
+(defn add-track
+  "p with a track of drum d, all off; as it is when p has one of that drum already."
+  [p d]
+  (check-inline! p)
+  (if (track-of p d)
+    p
+    (update p :children conj (track d (:length p)))))
+
+(defn remove-track
+  "p without the track of drum d."
+  [p d]
+  (check-inline! p)
+  (let [k (drum-key d)]
+    (update p :children #(into [] (remove (fn [t] (= k (:program t)))) %))))
+
+(defn set-track-values
+  "p with drum d's track (added when it has none) set to the cells in values, as long as the pattern."
+  [p d values]
+  (when-not (= (:length p) (count values))
+    (throw (ex-info (str "the track has " (count values) " cells, the pattern " (:length p)) {:length (count values)})))
+  (let [k (drum-key d)]
+    (update-track (add-track p k) k #(assoc % :values values))))
+
+(defn- update-track
+  "p with the track of drum k changed by f."
+  [p k f]
+  (update p :children (fn [cs] (mapv #(if (and (track? %) (= k (:program %))) (f %) %) cs))))
 
 (defn ordered
   "The tracks of p as a grid shows them, from the top: by family (cymbals, hi-hats, percussion, toms,
    snares, kicks), the higher key first within a family."
   [p]
-  (vec (sort-by (comp row-rank :program) (vals (:tracks p)))))
+  (vec (sort-by (comp row-rank :program) (tracks p))))
 
 (defn pattern-cell
   "The cell of drum d at index i of p; an error when p has no such track."
@@ -182,27 +229,25 @@
 (defn set-pattern-cell
   "p with cell i of drum d's track set to c; the track is added when p has none."
   [p d i c]
-  (let [p (add-track p d)
-        k (drum-key d)]
-    (update-in p [:tracks k] set-cell i c)))
+  (let [p (add-track p d)]
+    (update-track p (drum-key d) #(set-cell % i c))))
 
 (defn cycle-pattern-cell
   "p with cell i of drum d's track the next state, the track added when p has none."
   [p d i]
-  (let [p (add-track p d)
-        k (drum-key d)]
-    (update-in p [:tracks k] cycle-cell i)))
+  (let [p (add-track p d)]
+    (update-track p (drum-key d) #(cycle-cell % i))))
 
 (defn measure-cells
   "The cells of track t in measure m (from 0) of p, a string."
   [p t m]
-  (let [n (cells-per-measure (:meter p))]
+  (let [n (cells-per-measure (meter-map p))]
     (subs (:values t) (* m n) (* (inc m) n))))
 
 (defn valid?
-  "Does every track of p have exactly the cells its measures need?"
+  "Does every track of p have exactly the cells its length needs?"
   [p]
-  (every? #(and (= (:length p) (length %)) (every? cell? (:values %))) (vals (:tracks p))))
+  (every? #(and (= (:length p) (length %)) (every? cell? (:values %))) (tracks p)))
 
 ;; ---------------------------------------------------------------------------
 ;; bits: a view of a track as numbers
@@ -265,12 +310,12 @@
   "p as a grid to read: the meter and the measures, then a line for each track from the top (by
    family and pitch), the drum's short name and its cells, a | between the measures."
   [p]
-  (let [{:keys [num den]} (meter-of (:meter p))
-        n    (:measures p)
-        wide (apply max 0 (map (comp count drum-abbr :program) (vals (:tracks p))))
+  (let [{:keys [num den]} (meter-map p)
+        n    (measures p)
+        wide (apply max 0 (map (comp count drum-abbr :program) (tracks p)))
         row  (fn [t] (str "  " (format (str "%-" wide "s") (drum-abbr (:program t))) "  |"
                           (apply str (map #(str (measure-cells p t %) "|") (range n)))))]
     (str "pattern " num "/" den ", " n (if (= 1 n) " measure" " measures")
-         (if (empty? (:tracks p))
+         (if (empty? (tracks p))
            " (no tracks)"
            (apply str (map #(str "\n" (row %)) (ordered p)))))))

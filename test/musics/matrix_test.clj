@@ -3,16 +3,14 @@
             [musics.matrix :as m]
             [musics.pattern :as p]))
 
-(def ^:private kick 36) (def ^:private snare 38) (def ^:private hat 42)
 
 (defn- example
   "The pattern drawn for the design: a measure of 4/4."
   []
   (-> (p/pattern "4/4" 1)
-      (p/add-track :hhc) (p/add-track :snare) (p/add-track :kick)
-      (assoc-in [:tracks hat :values]   "x.x.x.x.x.x.x.x.")
-      (assoc-in [:tracks snare :values] "....x.......>...")
-      (assoc-in [:tracks kick :values]  "x.......x..-....")))
+      (p/set-track-values :hhc   "x.x.x.x.x.x.x.x.")
+      (p/set-track-values :snare "....x.......>...")
+      (p/set-track-values :kick  "x.......x..-....")))
 
 (deftest the-realised-form-has-time-first
   (let [cols (m/realise (example))]
@@ -29,7 +27,7 @@
     (is (= 13 (reduce + (map #(m/sounds cols %) (range 16)))) "a sound for each cell that sounds")))
 
 (deftest every-kind-of-cell-has-its-dynamic
-  (let [pat (-> (p/pattern "4/4" 1) (p/add-track :kick) (assoc-in [:tracks kick :values] "x>^-............"))]
+  (let [pat (-> (p/pattern "4/4" 1) (p/set-track-values :kick "x>^-............"))]
     (is (= [[[36 0]] [[36 20]] [[36 40]] [[36 -20]]] (take 4 (m/steps (m/realise pat)))))))
 
 (deftest an-empty-pattern-is-all-silence
@@ -38,11 +36,10 @@
     (is (every? #(identical? m/silence %) cols))))
 
 (deftest a-track-of-the-wrong-length-is-refused
-  (is (thrown? Exception (m/realise (assoc-in (p/add-track (p/pattern "4/4" 1) :kick) [:tracks kick :values] "x.x")))))
+  (is (thrown? Exception (m/realise (assoc-in (p/add-track (p/pattern "4/4" 1) :kick) [:children 0 :values] "x.x")))))
 
 (deftest a-long-pattern-realises-quickly
-  (let [pat (reduce (fn [pat k] (assoc-in (p/add-track pat k) [:tracks k :values]
-                                          (apply str (take 1024 (cycle "x..")))))
+  (let [pat (reduce (fn [pat k] (p/set-track-values pat k (apply str (take 1024 (cycle "x..")))))
                     (assoc (p/pattern "4/4" 64) :length 1024)
                     (range 35 82))
         t0   (System/nanoTime)

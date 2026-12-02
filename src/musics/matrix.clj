@@ -31,7 +31,7 @@
    passes over the tracks: one counts what sounds at each step, one fills."
   [pat]
   (let [n      (int (:length pat))
-        tracks (vec (sort-by :program (vals (:tracks pat))))
+        tracks (vec (sort-by :program (filter p/track? (:children pat))))
         nr     (count tracks)
         counts (int-array n)]
     (doseq [t tracks]

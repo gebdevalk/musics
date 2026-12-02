@@ -242,10 +242,10 @@
    time, a sixteenth each: what sounds at a step is played together, a run of steps with nothing is
    one rest. It plays once; a repeat around it goes round again."
   [node chain st k]
-  (let [{:keys [num den]} (pattern/meter-of (:meter node))
+  (let [{:keys [num den]} (pattern/meter-map node)
         ctx   (c/ctx-append (c/context) "Meter" 0 (el/make-meter num den) :fixed)
         chain (compose/build-chain {:context ctx} (compose/build-chain node chain (:onset st)) (:onset st))
-        cols  (matrix/realise node)
+        cols  (matrix/realise (assoc node :children (filterv d/track? (d/children (:repo st) node))))
         n     (alength ^objects cols)
         play  (fn [parts st k] (fire-together (apply-wall st chain parts) chain st k))]
     (letfn [(step [t st kk]
@@ -338,6 +338,12 @@
     ;; a drum pattern: its cells walked as the layers they are, round and round
     (d/pattern? part)
     (walk-pattern part chain st k)
+
+    ;; a track stored by itself plays as a pattern of that one track
+    (d/track? part)
+    (walk-pattern {:type :PATTERN :id (:id part) :context (:context part) :length (count (:values part))
+                   :children [(assoc part :children nil)]}
+                  chain st k)
 
     (d/bar? part)
     (let [c  (:count part)

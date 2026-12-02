@@ -17,9 +17,9 @@
     (is (= 20 (pat/cells-per-measure "5/4")))
     (is (= 24 (pat/cells-per-measure "12/8")))
     (is (= 4 (pat/cells-per-measure "1/4"))))
-  (testing "four measures by default"
-    (is (= 64 (:length (pat/pattern "4/4"))))
-    (is (= 4 (:measures (pat/pattern "4/4")))))
+  (testing "one measure by default"
+    (is (= 16 (:length (pat/pattern "4/4"))))
+    (is (= 1 (pat/measures (pat/pattern "4/4")))))
   (testing "the measures are a number"
     (is (= 16 (:length (pat/pattern "4/4" 1))))
     (is (= 48 (:length (pat/pattern "3/4" 4))))
@@ -29,7 +29,7 @@
     (is (= 64 (:length (pat/pattern (pat/meter-of "4/4") 4))))
     (is (= 24 (pat/cells-per-measure "223")) "12/8 by the factors 2 2 3: 7 pulses of an eighth"))
   (testing "no tracks to begin with"
-    (is (= {} (:tracks (pat/pattern "4/4")))))
+    (is (= [] (:children (pat/pattern "4/4")))))
   (testing "refused: a meter that does not fall on a sixteenth, no measures, a text that is no meter"
     (is (re-find #"does not divide into sixteenths" (thrown-msg #(pat/pattern "3/32"))))
     (is (re-find #"whole number of measures" (thrown-msg #(pat/pattern "4/4" 0))))
@@ -38,7 +38,7 @@
 
 (deftest a-track-is-a-drum-and-a-string-of-cells
   (let [t (pat/track :kick 16)]
-    (is (= {:kind :drum :program 36 :values "................"} t) "all off, the drum by its key")
+    (is (= {:type :TRACK :id nil :program 36 :values "................"} t) "all off, the drum by its key")
     (is (= 16 (pat/length t)))
     (is (false? (pat/used? t))))
   (testing "a drum is given as a key, a name, a short name or a keyword"
@@ -78,22 +78,22 @@
 
 (deftest a-pattern-has-tracks-of-its-own-width
   (let [p (-> (pat/pattern "4/4" 2) (pat/add-track :kick) (pat/add-track "snare"))]
-    (is (= #{36 38} (set (keys (:tracks p)))))
-    (is (every? #(= 32 (pat/length %)) (vals (:tracks p))))
+    (is (= #{36 38} (set (map :program (pat/tracks p)))))
+    (is (every? #(= 32 (pat/length %)) (pat/tracks p)))
     (is (pat/valid? p))
     (testing "a track added twice is there once, with what it holds"
       (let [p' (-> p (pat/set-pattern-cell :kick 0 \x) (pat/add-track 36))]
         (is (= \x (pat/pattern-cell p' :kick 0)))
-        (is (= 2 (count (:tracks p'))))))
+        (is (= 2 (count (pat/tracks p'))))))
     (testing "setting a cell adds the track when there is none"
       (let [p' (pat/set-pattern-cell p :hhc 2 \x)]
         (is (= \x (pat/pattern-cell p' 42 2)))
-        (is (= 3 (count (:tracks p'))))))
+        (is (= 3 (count (pat/tracks p'))))))
     (testing "the cycle goes through the same states"
       (is (= [\. \x \> \^ \-] (map #(pat/pattern-cell % :kick 5)
                                     (take 5 (iterate #(pat/cycle-pattern-cell % :kick 5) p))))))
     (testing "a track is taken away"
-      (is (= #{38} (set (keys (:tracks (pat/remove-track p :kick)))))))
+      (is (= #{38} (set (map :program (pat/tracks (pat/remove-track p :kick)))))))
     (testing "a pattern is a value, a change a new one"
       (is (= (pat/pattern "4/4" 2) (pat/pattern "4/4" 2)))
       (is (not= p (pat/set-pattern-cell p :kick 0 \x))))

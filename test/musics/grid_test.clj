@@ -78,3 +78,8 @@
   (is (some? (mt/sounding! "play" (mt/fetch :beat))) "not refused as a bundle")
   (is (str/includes? (run "\"grid\" help") "grid") "the word is listed")
   (is (str/includes? (run "\"track\" see") "x d cells")))
+
+(deftest a-grid-is-one-measure-unless-told
+  (is (str/includes? (run "\"4/4\" grid .s") "pattern 4/4, 1 measure"))
+  (is (str/includes? (run "\"3/4\" grid \"kick\" \"x...\" track .s") "|x...x...x...|"))
+  (is (str/includes? (run "\"4/4\" 3 grid .s") "3 measures")))

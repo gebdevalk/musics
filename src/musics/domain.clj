@@ -72,14 +72,23 @@
      tied          (assoc :tied true))))
 
 (defn pattern-node
-  "Create a :PATTERN: a drum pattern (musics.pattern) as one part, with a name and a context of its
-   own, kept as the grid it is. The engine reads it cell by cell (musics.events/walk-pattern) and plays
-   it once; a repeat around it repeats it, like any part. :duration is that pass, :length cells of a
-   sixteenth. The meter is kept as {:num :den}, plain data."
+  "Create a :PATTERN: a drum pattern (musics.pattern) as one part, a container like a parallel whose
+   children are tracks ({:type :TRACK :program key :values \"x...\"}, written out or the id of one
+   stored), all as long as :length cells (a sixteenth note each), with the :meter {:num :den} that
+   makes its bars (4/4 when none). The engine reads it cell by cell (musics.events/walk-pattern) and
+   plays it once; a repeat around it repeats it, like any part. Its duration, one pass, is on its
+   context as every container's."
   [id context pat]
   (-> pat
-      (update :meter #(select-keys % [:num :den]))
-      (assoc :type :PATTERN :id id :context context :duration (/ (:length pat) 16))))
+      (assoc :type :PATTERN :id id :context (or context (c/context)))
+      (update :children #(vec (or % [])))
+      (as-> n (assoc-in n [:context :duration] (/ (:length n) 16)))))
+
+(defn track-node
+  "A :TRACK stored by itself: a drum's cells, the part X[ kick x...x... ] is. A container with no
+   children, so it is stored and found as any part is."
+  [id context program values]
+  {:type :TRACK :id id :context (or context (c/context)) :children [] :program program :values values})
 
 (defn bar
   "Create a Bar (unpitched zero duration signal event)."
@@ -130,6 +139,7 @@
 (defn rest?  [x] (= :REST  (:type x)))
 (defn drum?  [x] (= :DRUM  (:type x)))
 (defn pattern? [x] (= :PATTERN (:type x)))
+(defn track? [x] (= :TRACK (:type x)))
 (defn skeleton? [x] (= :LEAF (:type x)))
 (defn bar?   [x] (= :BAR   (:type x)))
 (defn jump?  [x] (= :JUMP  (:type x)))
@@ -140,7 +150,7 @@
 (defn part?
   "True if x is any musical part (leaf, rest, drum, skeleton, container, or iterator)."
   [x]
-  (or (pitched? x) (rest? x) (drum? x) (skeleton? x) (pattern? x) (container? x) (iterator? x)))
+  (or (pitched? x) (rest? x) (drum? x) (skeleton? x) (container? x) (iterator? x)))
 
 ;; ============================================================
 ;; Container helpers
@@ -523,8 +533,12 @@
   ([repo part]
    (cond
      ;; --- Leaf / Rest / Drum / Pulse ---
-     (or (pitched? part) (rest? part) (drum? part) (skeleton? part) (pattern? part))
+     (or (pitched? part) (rest? part) (drum? part) (skeleton? part))
      (:duration part 0)
+
+     ;; --- a drum pattern: its cells are sixteenth notes; a track stored by itself is one row of it
+     (pattern? part) (/ (:length part) 16)
+     (track? part)   (/ (count (:values part)) 16)
 
      ;; --- Container: dispatch on type ---
      (container? part)
@@ -636,7 +650,7 @@
      (pitched? part)
      {:sum (reduce + (:pitches part)) :n (count (:pitches part))}
 
-     (or (rest? part) (drum? part) (bar? part) (skeleton? part) (pattern? part))
+     (or (rest? part) (drum? part) (bar? part) (skeleton? part) (pattern? part) (track? part))
      {:sum 0 :n 0}
 
      (iterator? part)
@@ -735,7 +749,6 @@
     (pitched? x)      :leaf
     (rest? x)      :rest
     (drum? x)      :drum
-    (pattern? x)   :pattern
     (skeleton? x)  :skeleton
     (bar? x)       :bar
     (jump? x)      :bar

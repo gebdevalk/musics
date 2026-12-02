@@ -3,7 +3,7 @@
    stores. A function here is the mu word of its name, its arguments taken from the stack, the pattern
    first (see musics.music; musics.pattern is the pattern itself and what a cell is).
 
-       \"4/4\" 4 grid                      a new pattern of 4 measures of 4/4, no tracks yet
+       \"4/4\" 4 grid                      a new pattern of 4 measures of 4/4, no tracks yet (\"4/4\" grid: 1)
        \"kick\" \"x...x...x...x...\" track  a drum's cells; written for one measure it goes round the pattern
        :beat R!   ->                      stored and played, once; 4 times, repeat it as any music"
   (:require [clojure.string :as str]
@@ -19,7 +19,7 @@
   "The pattern node x is, or an error naming word."
   [word x]
   (let [n (when (v/material? x) (v/node x))]
-    (when-not (d/pattern? n)
+    (when-not (and (d/pattern? n) (every? p/track? (:children n)))
       (fail word "needs a drum pattern (\"4/4\" 4 grid), got" (pr-str (if (v/material? x) (:type n) x))))
     n))
 
@@ -51,15 +51,15 @@
     (doseq [c cs]
       (when-not (p/cell? c) (fail word (pr-str (str c)) "is no cell: . x > ^ or -")))
     (when (or (zero? k) (pos? (mod (:length n) k)))
-      (fail word "needs cells that go round the pattern's" (:length n) "(" (:measures n) "measures):" k "do not"))
+      (fail word "needs cells that go round the pattern's" (:length n) "(" (p/measures n) "measures):" k "do not"))
     (apply str (repeat (quot (:length n) k) cs))))
 
 (defn grid
-  "A new drum pattern of a meter (\"4/4\", \"7/8\", \"223\") and a number of measures (4 when not given),
+  "A new drum pattern of a meter (\"4/4\", \"7/8\", \"223\") and a number of measures (1 when not given),
    with no tracks. A cell is a sixteenth note: 16 in a measure of 4/4. Its tracks are made with track,
-   a cell changed with cell: \"4/4\" 2 grid"
+   a cell changed with cell: \"4/4\" 2 grid, or \"4/4\" grid for one measure"
   {:mu {:optional {:measures integer?}}}
-  ([meter] (grid meter 4))
+  ([meter] (grid meter 1))
   ([meter measures]
    (let [pat (try (p/pattern meter measures)
                   (catch clojure.lang.ExceptionInfo e (fail (ex-message e)))
@@ -76,9 +76,7 @@
   (changed "track" x
            (fn [n]
              (let [k (drum-of "track" d)]
-               (-> n
-                   (p/add-track k)
-                   (assoc-in [:tracks k :values] (cells-of "track" n cells)))))))
+               (p/set-track-values n k (cells-of "track" n cells))))))
 
 (defn untrack
   "The pattern without drum d's track."
