@@ -238,14 +238,14 @@
 (declare walk-node walk-form)
 
 (defn- walk-pattern
-  "A :PATTERN part: its matrix realised, time first (musics.matrix/realise), and walked a step at a
+  "A :PATTERN part: its cells realised, time first (musics.matrix/realise), and walked a step at a
    time, a sixteenth each: what sounds at a step is played together, a run of steps with nothing is
    one rest. It plays once; a repeat around it goes round again."
   [node chain st k]
   (let [{:keys [num den]} (pattern/meter-of (:meter node))
         ctx   (c/ctx-append (c/context) "Meter" 0 (el/make-meter num den) :fixed)
         chain (compose/build-chain {:context ctx} (compose/build-chain node chain (:onset st)) (:onset st))
-        cols  (matrix/realise (matrix/from-pattern node))
+        cols  (matrix/realise node)
         n     (alength ^objects cols)
         play  (fn [parts st k] (fire-together (apply-wall st chain parts) chain st k))]
     (letfn [(step [t st kk]
