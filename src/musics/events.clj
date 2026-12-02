@@ -240,20 +240,15 @@
 (defn- walk-pattern
   "A :PATTERN part: its matrix realised, time first (musics.matrix/realise), and walked a step at a
    time, a sixteenth each: what sounds at a step is played together, a run of steps with nothing is
-   one rest. It plays :times times (1 unless it says otherwise, :infinite for ever)."
+   one rest. It plays once; a repeat around it goes round again."
   [node chain st k]
   (let [{:keys [num den]} (pattern/meter-of (:meter node))
         ctx   (c/ctx-append (c/context) "Meter" 0 (el/make-meter num den) :fixed)
         chain (compose/build-chain {:context ctx} (compose/build-chain node chain (:onset st)) (:onset st))
         cols  (matrix/realise (matrix/from-pattern node))
         n     (alength ^objects cols)
-        times (:times node 1)
         play  (fn [parts st k] (fire-together (apply-wall st chain parts) chain st k))]
-    (letfn [(pass [i st]
-              (if (or (= :infinite times) (< i times))
-                (step 0 st #(pass (inc i) %))
-                (k st)))
-            (step [t st kk]
+    (letfn [(step [t st kk]
               (cond
                 (= t n) (kk st)
 
@@ -266,7 +261,7 @@
                                            :dynamic (matrix/dynamic-at cols t i)))
                             (range (matrix/sounds cols t)))
                       st #(step (inc t) % kk))))]
-      (pass 0 st))))
+      (step 0 st k))))
 
 (defn- walk-children
   "nodes in turn; an override marker (a context written in the sequence)
