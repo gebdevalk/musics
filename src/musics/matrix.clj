@@ -4,7 +4,7 @@
    A pattern (musics.pattern) has a string of cells for each drum, time along the string. `realise`
    turns that over into a `byte[][]` with an entry for each step. Entry t holds what sounds at step t
    as `[sound dynamic sound dynamic …]`, the sound the drum's MIDI key, the dynamic the offset to the
-   volume (`pattern/cell-dynamic`: 0, +5, +10, -20), the sounds in the order of their keys; a step
+   volume (`pattern/cell-dynamic`: -20, 0, +20, +40), the sounds in the order of their keys; a step
    with nothing is one shared empty array (`silence`). Reading step t is one array and a loop over the
    sounds that are there: no lookup, no allocation, no decoding."
   (:require [musics.pattern :as p]))

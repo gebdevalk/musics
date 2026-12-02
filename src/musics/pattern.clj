@@ -10,8 +10,8 @@
 
        .  off        x  a hit        >  an accent        ^  marcato        -  a ghost note
 
-   `>` `^` `-` are the volume offsets of the articulations of the same name (+5, +10, -20) on top of
-   the track's level; the string is the grid as it is written, `\"x...x...x...x...\"` is four on the
+   the four that sound are a ladder of levels (`cell-level`), a hit in the middle, a ghost note below
+   it, an accent and a marcato above; the string is the grid as it is written, `\"x...x...x...x...\"` is four on the
    floor. A track is `{:kind :drum :program 36 :values \"…\"}`; only drums so far.
 
    Everything here is a value: a function returns the pattern changed, never changes it, and `=`
@@ -241,9 +241,18 @@
 ;; what a cell adds
 ;; ---------------------------------------------------------------------------
 
+(def default-volume
+  "The volume of a context that sets none (musics.common.music-data/quantities :volume); the levels of the
+   cells are what is heard at it."
+  (get-in data/quantities [:volume :default]))
+
+(def cell-level
+  "The volume a cell sounds at when the context is at the default volume: a ladder of four, a step
+   of about 25 velocity apart (ghost 38, hit 64, accent 89, marcato 114, as MIDI velocities)."
+  {\- 30, \x 50, \> 70, \^ 90})
+
 (def cell-dynamic
-  "What a cell adds to the volume of its hit: the dynamic of the articulation of that name."
-  {\x 0
-   \> (get-in data/articulations [:accent :dynamic])
-   \^ (get-in data/articulations [:marcato :dynamic])
-   \- (get-in data/articulations [:ghost :dynamic])})
+  "What a cell adds to the volume of the context, its level less the default volume (so the level
+   itself when the context is at the default, and the same distance above or below it when the context
+   is a quieter or a louder, or a crescendo): - -20, x 0, > +20, ^ +40."
+  (into {} (map (fn [[c level]] [c (- level default-volume)])) cell-level))
