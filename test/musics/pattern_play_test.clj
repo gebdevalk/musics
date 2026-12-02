@@ -1,6 +1,6 @@
 (ns ^:engine musics.pattern-play-test
   "A drum pattern as a part the engine plays: its cells in time, its layers, its dynamics, its repeat."
-  (:require [clojure.test :refer [deftest is testing use-fixtures]]
+  (:require [clojure.test :refer [deftest is use-fixtures]]
             [musics.test-support :refer [with-fresh-session]]
             [musics.repo :as repo]
             [musics.domain :as d]
