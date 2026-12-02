@@ -2,7 +2,6 @@
   "Drum patterns as data: the constructor from a meter and a number of measures, tracks of the five
    cells, the order of a grid, and a track's hits as a number."
   (:require [clojure.test :refer [deftest is testing]]
-            [musics.common.music-data :as data]
             [musics.pattern :as pat]))
 
 (defn- thrown-msg [f]
