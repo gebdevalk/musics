@@ -8,6 +8,7 @@
        :beat R!   ->                      stored and played, once; 4 times, repeat it as any music"
   (:require [clojure.string :as str]
             [musics.domain :as d]
+            [musics.input.reader.builder :as builder]
             [musics.mu.value :as v]
             [musics.pattern :as p]
             [musics.registries :as reg]
@@ -32,11 +33,12 @@
 (defn- fresh-id
   "A pattern id (:pat1 …) neither stored nor given out, the counter spent as a read literal's is."
   []
-  (let [taken (fn [k] (some? (repo/current k)))
-        n     (loop [n (inc (get-in @reg/session [:auto-ids :PATTERN] 0))]
-                (if (taken (keyword (str "pat" n))) (recur (inc n)) n))]
+  (let [prefix (get builder/id-prefixes :PATTERN)
+        taken  (fn [k] (some? (repo/current k)))
+        n      (loop [n (inc (get-in @reg/session [:auto-ids :PATTERN] 0))]
+                 (if (taken (keyword (str prefix n))) (recur (inc n)) n))]
     (swap! reg/session assoc-in [:auto-ids :PATTERN] n)
-    (keyword (str "pat" n))))
+    (keyword (str prefix n))))
 
 (defn- drum-of [word d]
   (try (p/drum-key d)

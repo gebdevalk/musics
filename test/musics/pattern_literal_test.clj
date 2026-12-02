@@ -4,6 +4,7 @@
             [clojure.test :refer [deftest is testing use-fixtures]]
             [musics.input.reader.builder :as builder]
             [musics.mu :as mu]
+            [musics.mu.complete :as complete]
             [musics.mu.eval :as e]
             [musics.repo :as repo]
             [musics.events :as ev]
@@ -88,3 +89,25 @@
   (testing "a repeat round it"
     (run "X{ kick x...x...x...x... } 2 times :twice R!")
     (is (= 8 (count (hits :twice 99))))))
+
+(deftest patterns-and-tracks-get-auto-ids-with-their-own-prefixes
+  (testing "a pattern pat1, pat2 …, a track tr1, tr2 …, counted apart from seqs and parallels"
+    (run "X{ kick x...x...x...x... } R!" "X{ snare ....x.......x... } R!" "X[ kick x... ] R!" "X[ snare x... ] R!"
+         "[c d] R!" "{ [c] [d] } R!")
+    (let [ids  (map name (keys @(repo/registry)))
+          with #(count (filter (fn [id] (re-matches % id)) ids))]
+      (is (= 2 (with #"pat\d+")) (str "the ids: " (sort ids)))
+      (is (= 2 (with #"tr\d+")))
+      (is (< 0 (with #"s\d+")))
+      (is (< 0 (with #"p\d+")))))
+  (testing "a stored auto id is not shown as a name, and not offered as one"
+    (is (= "X{ bd1 x...x...x...x... }" (shown "X{ kick x...x...x...x... }")))
+    (run "X{ kick x...x...x...x... } R!")
+    (is (not-any? #(re-matches #"(pat|tr)\d+" %) (:ids (complete/live)))))
+  (testing "a name written is a name"
+    (run "X{ beat: kick x...x...x...x... } R!")
+    (is (some #{"beat"} (:ids (complete/live)))))
+  (testing "the next one never takes an id that is stored"
+    (run "X{ kick x...x...x...x... } R!" "\"4/4\" grid R!" "X{ kick x...x...x...x... } R!")
+    (let [pats (filter #(= :PATTERN (:type (val %))) @(repo/registry))]
+      (is (= (count pats) (count (set (map key pats))))))))

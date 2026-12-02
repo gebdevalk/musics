@@ -11,15 +11,23 @@
   (:require [clojure.string :as str]
             [musics.common.music-elements :as el]
             [musics.domain :as d]
+            [musics.input.reader.builder :as builder]
             [musics.input.reader.leaf-parser :as lp]
             [musics.mu.value :as v]
             [musics.pattern :as pattern]
             [musics.repo :as repo]))
 
+(def ^:private auto-id-re
+  "The ids the walker assigns: the prefix of each container type (builder/id-prefixes: s p c d pat tr)
+   and the names of the transient ones, then a number."
+  (re-pattern (str "(?:[a-z]|" (str/join "|" (concat (distinct (vals builder/id-prefixes))
+                                                      ["repeat" "tremolo" "transpose" "reverse" "decorated"]))
+                   ")[0-9]+")))
+
 (defn auto-id?
-  "An id the walker assigned (s1, p2, c1 …), not one that was written."
+  "An id the walker assigned (s1, p2, c1, pat1, tr1 …), not one that was written."
   [id]
-  (boolean (re-matches #"(?:[a-z]|pat|tr|repeat|tremolo|transpose|reverse|decorated)[0-9]+" (name id))))
+  (boolean (re-matches auto-id-re (name id))))
 
 (def ^:dynamic *names*
   "false: print music without its names (eq compares it so)."
