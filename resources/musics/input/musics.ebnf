@@ -104,7 +104,7 @@ BarLine = #'\|{1,4}'
 
 (* ── Composites ─────────────────────────────────────────── *)
 
-<Composite> = Context | Sequence | Parallel | Data
+<Composite> = Context | Sequence | Parallel | Data | Pattern | Track
 
 (* Grouping: notes grouped inside a sequence, ( c8 d e ). It has no Id, so no
    name and no entry of its own in the store: it stays inline in its
@@ -130,6 +130,22 @@ Parallel    = <'{'>  ws? (Id ws)? EdgeBar? ParElement (Sep? ParElement)* EdgeBar
 
 Data        = <"'["> ws? (type ws)? (DataElement (ws DataElement)*)? ws? <']'>
 type        = Name
+
+(* X{ … }: a drum pattern, the parallel of its tracks. Optionally a name (beat:), a meter (4/4, from
+   which the cells of a measure follow: a sixteenth note each) and a number of measures, then the
+   tracks: a drum (a name, short name or MIDI key) and its cells, written out, or X[ … ] one, or :name
+   a track stored. The cells are . off, x a hit, > accent, ^ marcato, - ghost note, a | between
+   measures for the eye. X{ 4/4 kick x...x...x...x... snare ....x.......x... }
+   X[ kick x...x... ]: one track, a part of its own, kept by a name or used as one (:kicks). *)
+Pattern         = <'X{'> ws? (Id ws)? (PatternMeter ws)? (PatternMeasures ws)? PatternPart (ws PatternPart)* ws? <'}'>
+                | <'X{'> ws? (Id ws)? (PatternMeter ws)? (PatternMeasures ws)?                               <'}'>
+<PatternPart>   = PatternTrack | Track | Reference
+PatternTrack    = DrumRef ws Cells
+Track           = <'X['> ws? (Id ws)? DrumRef ws Cells ws? <']'>
+PatternMeter    = #'[0-9]+/[0-9]+'
+PatternMeasures = #'[0-9]+'
+DrumRef         = #'[A-Za-z][A-Za-z0-9_]*' | #'[0-9]+'
+Cells           = #'[.x>^|-]+'
 
 <ParElement> = Context | Sequence | Reference | Instruction | Command | VarRef
 

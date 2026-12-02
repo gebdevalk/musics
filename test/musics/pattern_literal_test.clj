@@ -1,0 +1,90 @@
+(ns ^:repl musics.pattern-literal-test
+  "X{ … } a drum pattern and X[ … ] a track, written as text: read, shown, stored, played."
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing use-fixtures]]
+            [musics.input.reader.builder :as builder]
+            [musics.mu :as mu]
+            [musics.mu.eval :as e]
+            [musics.repo :as repo]
+            [musics.events :as ev]
+            [musics.test-support :refer [with-fresh-registries]]))
+
+(defn- fresh [t]
+  (let [saved @e/state]
+    (try
+      (with-fresh-registries
+        (reset! e/state (assoc (e/fresh-state) :ns (:ns saved)))
+        (repo/commit-node! :ROOT (get (:repo (builder/empty-session)) :ROOT))
+        (t))
+      (finally (reset! e/state saved)))))
+
+(use-fixtures :each fresh)
+
+(defn- run [& lines]
+  (let [more (atom lines)]
+    (with-out-str (mu/run-loop (fn [_] (let [l (first @more)] (swap! more rest) l))))))
+
+(defn- shown
+  "What .s shows of the one value text leaves."
+  [text]
+  (-> (run (str "clear " text " .s")) (str/replace #"^0> " "") (str/replace #"\n----\nok\n$" "")))
+
+(defn- hits [id n]
+  (->> (ev/events (repo/registry) id) (filter #(= :drum (:kind %))) (take n)
+       (map (juxt :onset (comp first :pitches))) vec))
+
+(deftest a-pattern-is-written-and-shown-as-it-reads
+  (is (= "X{ 4/4 bd1 x...x...x...x... sna ....x.......x... }"
+         (shown "X{ 4/4 kick x...x...x...x... snare ....x.......x... }")))
+  (testing "no meter: none shown, 4/4 is what it is"
+    (is (= "X{ bd1 x...x...x...x... }" (shown "X{ kick x...x...x...x... }"))))
+  (testing "a name"
+    (is (= "X{ beat: bd1 x...x...x...x... }" (shown "X{ beat: kick x...x...x...x... }"))))
+  (testing "what is shown reads back as itself"
+    (doseq [text ["X{ 4/4 bd1 x...x...x...x... sna ....x.......x... }"
+                  "X{ 3/4 hhc x.x.x.x.x.x. }"
+                  "X{ 4/4 bd1 x...x...x...x...|x...x...x...x... }"]]
+      (is (= text (shown text))))))
+
+(deftest the-measures-are-optional
+  (is (= "X{ 4/4 3 }" (shown "X{ 4/4 3 }")) "an empty one has the measures it was given")
+  (is (= "X{ 1 }" (shown "X{ }")) "or one")
+  (testing "a track of a measure goes round the measures written"
+    (is (= "X{ bd1 x...x...x...x...|x...x...x...x...|x...x...x...x... }" (shown "X{ 3 kick x...x...x...x... }")))))
+
+(deftest a-drum-is-a-name-a-short-name-or-a-key
+  (let [one "X{ bd1 x...x...x...x... }"]
+    (is (= one (shown "X{ bd1 x...x...x...x... }")))
+    (is (= one (shown "X{ 36 x...x...x...x... }")))
+    (is (= one (shown "X{ Bass x...x...x...x... }")) "the start of a name")))
+
+(deftest the-tracks-must-be-as-long
+  (is (str/includes? (run "X{ kick x... snare x.x }") "not all as long: bd1 4, sna 3"))
+  (is (str/includes? (run "X{ kick x..x.x }") "not a whole number of measures of 4/4"))
+  (testing "a meter makes it whole"
+    (is (= "X{ 3/4 bd1 x...x...x... }" (shown "X{ 3/4 kick x...x...x... }")))))
+
+(deftest what-is-no-pattern-is-refused
+  (is (str/includes? (run "X{ cowbellz x... }") "no drum"))
+  (is (str/includes? (run "X{ 3/4 kick x... snare x... }") "not a whole number")  "4 cells of 3/4 is not whole")
+  (is (str/includes? (run "X{ 2 kick x..x.x. }") "does not fit")))
+
+(deftest a-track-is-a-part-of-its-own
+  (is (= "X[ bd1 x...x...x...x... ]" (shown "X[ kick x...x...x...x... ]")))
+  (is (= "X[ kicks: bd1 x... ]" (shown "X[ kicks: kick x... ]")))
+  (testing "stored, and used by its id in a pattern"
+    (run "X[ kicks: kick x...x...x...x... ] :kicks R!")
+    (is (= "X{ pat: :kicks sna ....x.......x... }" (shown "X{ pat: :kicks snare ....x.......x... }")))))
+
+(deftest a-pattern-is-stored-and-plays
+  (run "X{ beat: kick x...x...x...x... } R!")
+  (is (= [[0 36] [1/4 36] [1/2 36] [3/4 36]] (hits :beat 99)))
+  (testing "a track by itself plays as a pattern of one"
+    (run "X[ kicks: kick x.......x....... ] R!")
+    (is (= [[0 36] [1/2 36]] (hits :kicks 99))))
+  (testing "a pattern with a stored track in it"
+    (run "X{ both: :kicks snare ....x.......x... } R!")
+    (is (= [[0 36] [1/4 38] [1/2 36] [3/4 38]] (sort-by (juxt first second) (hits :both 99)))))
+  (testing "a repeat round it"
+    (run "X{ kick x...x...x...x... } 2 times :twice R!")
+    (is (= 8 (count (hits :twice 99))))))

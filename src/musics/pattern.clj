@@ -301,21 +301,3 @@
    itself when the context is at the default, and the same distance above or below it when the context
    is a quieter or a louder, or a crescendo): - -20, x 0, > +20, ^ +40."
   (into {} (map (fn [[c level]] [c (- level default-volume)])) cell-level))
-
-;; ---------------------------------------------------------------------------
-;; as text, for looking at
-;; ---------------------------------------------------------------------------
-
-(defn text
-  "p as a grid to read: the meter and the measures, then a line for each track from the top (by
-   family and pitch), the drum's short name and its cells, a | between the measures."
-  [p]
-  (let [{:keys [num den]} (meter-map p)
-        n    (measures p)
-        wide (apply max 0 (map (comp count drum-abbr :program) (tracks p)))
-        row  (fn [t] (str "  " (format (str "%-" wide "s") (drum-abbr (:program t))) "  |"
-                          (apply str (map #(str (measure-cells p t %) "|") (range n)))))]
-    (str "pattern " num "/" den ", " n (if (= 1 n) " measure" " measures")
-         (if (empty? (tracks p))
-           " (no tracks)"
-           (apply str (map #(str "\n" (row %)) (ordered p)))))))

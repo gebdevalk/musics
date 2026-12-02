@@ -19,7 +19,7 @@
 (defn auto-id?
   "An id the walker assigned (s1, p2, c1 …), not one that was written."
   [id]
-  (boolean (re-matches #"(?:[a-z]|pat|repeat|tremolo|transpose|reverse|decorated)[0-9]+" (name id))))
+  (boolean (re-matches #"(?:[a-z]|pat|tr|repeat|tremolo|transpose|reverse|decorated)[0-9]+" (name id))))
 
 (def ^:dynamic *names*
   "false: print music without its names (eq compares it so)."
@@ -108,6 +108,31 @@
                                        run))))
                   (partition-by tuplet-of (:children node)))))
 
+(defn- track-cells
+  "A track's cells as written, a | between the measures of pattern p."
+  [p t]
+  (if (and p (< 1 (pattern/measures p)))
+    (str/join "|" (map #(pattern/measure-cells p t %) (range (pattern/measures p))))
+    (:values t)))
+
+(defn- track-text
+  "A track stored by itself as mu reads it: X[ kick x...x... ], named when it has a name."
+  [node]
+  (str "X[ " (id-prefix node) (pattern/drum-abbr (:program node)) " " (:values node) " ]"))
+
+(defn- pattern-text
+  "A drum pattern as mu reads it: X{ beat: 4/4 hhc x.x. kick x... }, the meter when it was written,
+   the measures when it has no tracks to show them, a track stored apart as :name."
+  [node]
+  (let [kids (:children node)
+        parts (concat (when-let [m (:meter node)] [(str (:num m) "/" (:den m))])
+                      (when (empty? kids) [(str (pattern/measures node))])
+                      (map (fn [k] (if (keyword? k)
+                                     (str k)
+                                     (str (pattern/drum-abbr (:program k)) " " (track-cells node k))))
+                           kids))]
+    (str "X{ " (id-prefix node) (str/join " " parts) (when (seq parts) " ") "}")))
+
 (defn- show-node [repo node]
   (cond
     (nil? node)        nil
@@ -119,7 +144,8 @@
                                    (if (= n :infinite) "~" n) " " (show-node repo src))
                               (when alternative (str " volta " (show-node repo alternative)))))
     (:raw node)        (:raw node)
-    (d/pattern? node)  (pattern/text node)
+    (d/pattern? node)  (pattern-text node)
+    (d/track? node)    (track-text node)
     (d/container? node)
     (case (:type node)
       :PAR     (str "{" (id-prefix node) (show-children repo node) "}")

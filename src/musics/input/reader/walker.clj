@@ -31,6 +31,7 @@
             [musics.common.music-data :as data]
             [musics.common.context-keys :as ck]
             [musics.common.music-elements :as el]
+            [musics.pattern :as pattern]
             [musics.input.reader.leaf-parser :as leaf]
             [musics.input.reader.builder :as flat]
             [clojure.string :as str]))
@@ -623,6 +624,69 @@
                           " -- a Data container's elements must all share one type")
                      {:declared current :found type-kw})))))
 
+;; ============================================================
+;; Drum patterns -- X{ … } and X[ … ]
+;; ============================================================
+
+(defn- drum-ref
+  "The MIDI key a written drum (a name, short name or key) is."
+  [text]
+  (try (pattern/drum-key (if (re-matches #"[0-9]+" text) (parse-long text) text))
+       (catch clojure.lang.ExceptionInfo e (throw (ex-info (str "X{ }: " (ex-message e)) {:drum text})))))
+
+(defn- pattern-track
+  "The track a [drum cells] written in an X{ } is, kept in it: a map with no id."
+  [children]
+  (let [[drum cells] (map second (filter vector? children))]
+    {:type :TRACK :id nil :program (drum-ref drum) :values (str/replace cells "|" "")}))
+
+(defn- finish-track
+  [state]
+  (let [t (peek (:stack state))]
+    (when-not (and (:program t) (:values t))
+      (throw (ex-info "X[ ]: needs a drum and its cells, X[ kick x...x... ]" {})))
+    state))
+
+(defn- finish-pattern
+  "The pattern on top of the stack with its length: that of its tracks, which must all be the
+   same, or the measures written, in which a track of a measure or of a part that goes into them
+   evenly goes round."
+  [state]
+  (let [pat      (peek (:stack state))
+        repo     (:repo state)
+        cells    (fn [c] (let [t (if (keyword? c) (get repo c) c)]
+                           (when-not (= :TRACK (:type t))
+                             (throw (ex-info (str "X{ }: " (if (keyword? c) (str c " is not a track") "this is not a track")) {})))
+                           (count (:values t))))
+        per      (pattern/cells-per-measure (pattern/meter-map pat))
+        lengths  (mapv cells (:children pat))
+        written  (:measures-written pat)
+        length   (cond
+                   written (* written per)
+                   (seq lengths) (first lengths)
+                   :else per)]
+    (when (and (not written) (seq lengths) (apply not= lengths))
+      (throw (ex-info (str "X{ }: the tracks are not all as long: "
+                           (str/join ", " (map (fn [c n] (str (if (keyword? c) c (pattern/drum-abbr (:program c))) " " n))
+                                               (:children pat) lengths)))
+                      {:lengths lengths})))
+    (when (pos? (mod length per))
+      (throw (ex-info (str "X{ }: " length " cells are not a whole number of measures of "
+                           (:num (pattern/meter-map pat)) "/" (:den (pattern/meter-map pat))
+                           " (" per " cells): write the meter, X{ 3/4 … }")
+                      {:length length :per per})))
+    (let [children (mapv (fn [c n]
+                           (cond
+                             (= n length) c
+                             (and written (map? c) (pos? n) (zero? (mod length n)))
+                             (assoc c :values (apply str (repeat (quot length n) (:values c))))
+                             :else (throw (ex-info (str "X{ }: a track of " n " cells does not fit a pattern of " length
+                                                        (when written " (a track goes round it when it divides it evenly)"))
+                                                   {:length length :cells n}))))
+                         (:children pat) lengths)]
+      (assoc-in state [:stack (dec (count (:stack state)))]
+                (-> pat (assoc :length length :children children) (dissoc :measures-written))))))
+
 (defn- walk-element
   [state node]
   (if (string? node)
@@ -640,6 +704,18 @@
                        (->> (walk-children s children) flat/pop-container))
         :Parallel    (let [s (flat/push-container state :PAR)]
                        (->> (walk-children s children) flat/pop-container))
+        ;; ---- drum patterns: X{ 4/4 kick x...x... } and X[ kick x... ] ----
+        :Pattern     (let [s (flat/push-container state :PATTERN)]
+                       (->> (walk-children s children) finish-pattern flat/pop-container))
+        :Track       (let [s (flat/push-container state :TRACK)]
+                       (->> (walk-children s children) finish-track flat/pop-container))
+        :PatternMeter    (let [[n d] (str/split (first children) #"/")]
+                           (assoc-in state [:stack (dec (count (:stack state))) :meter]
+                                     {:num (parse-long n) :den (parse-long d)}))
+        :PatternMeasures (assoc-in state [:stack (dec (count (:stack state))) :measures-written] (parse-long (first children)))
+        :PatternTrack    (flat/append-child state (pattern-track children))
+        :DrumRef         (assoc-in state [:stack (dec (count (:stack state))) :program] (drum-ref (first children)))
+        :Cells           (assoc-in state [:stack (dec (count (:stack state))) :values] (str/replace (first children) "|" ""))
         :Data        (let [s (walk-children (flat/push-container state :DATA) children)]
                        (if (= :DATA (:type (peek (:stack state))))
                          ;; inside data, a list of values, not a container
