@@ -42,6 +42,7 @@
             [musics.domain.context :as c]
             [musics.domain :as d]
             [musics.domain.ornaments :as orn]
+            [musics.matrix :as matrix]
             [musics.pattern :as pattern]
             [musics.domain.resolve :as r]
             [musics.wall :as wall]
@@ -196,6 +197,18 @@
     (fire p chain st #(fire-all more chain % k))
     (k st)))
 
+(defn- fire-together
+  "parts that sound at one moment: every one but the last as its event at st, the last as fire, which
+   moves the voice on by its length -- so the parts must all be as long."
+  [parts chain st k]
+  (if-let [parts (seq parts)]
+    (concat (keep (fn [p]
+                    (when-let [midi (r/resolve-event {:part p :ctx-chain chain} nil (:t st) (:onset st))]
+                      (merge (felt midi (:bar-pos st) (d/part-duration p)) (at st :drum))))
+                  (butlast parts))
+            (fire (last parts) chain st k))
+    (k st)))
+
 (defn- merge-branches
   "The branches' streams (each ending in one ::end event carrying its
    final state), merged by :t -- ties go to the earlier branch -- then
@@ -223,6 +236,37 @@
     (step (vec streams) nil)))
 
 (declare walk-node walk-form)
+
+(defn- walk-pattern
+  "A :PATTERN part: its matrix realised, time first (musics.matrix/realise), and walked a step at a
+   time, a sixteenth each: what sounds at a step is played together, a run of steps with nothing is
+   one rest. It goes round :times times, :infinite for ever."
+  [node chain st k]
+  (let [{:keys [num den]} (pattern/meter-of (:meter node))
+        ctx   (c/ctx-append (c/context) "Meter" 0 (el/make-meter num den) :fixed)
+        chain (compose/build-chain {:context ctx} (compose/build-chain node chain (:onset st)) (:onset st))
+        cols  (matrix/realise (matrix/from-pattern node))
+        n     (alength ^objects cols)
+        times (:times node :infinite)
+        play  (fn [parts st k] (fire-together (apply-wall st chain parts) chain st k))]
+    (letfn [(pass [i st]
+              (if (or (= :infinite times) (< i times))
+                (step 0 st #(pass (inc i) %))
+                (k st)))
+            (step [t st kk]
+              (cond
+                (= t n) (kk st)
+
+                (zero? (matrix/sounds cols t))
+                (let [t2 (or (first (filter #(pos? (matrix/sounds cols %)) (range t n))) n)]
+                  (play [(d/rest* nil nil (/ (- t2 t) 16))] st #(step t2 % kk)))
+
+                :else
+                (play (mapv (fn [i] (assoc (d/drum nil nil 1/16 (matrix/sound-at cols t i))
+                                           :dynamic (matrix/dynamic-at cols t i)))
+                            (range (matrix/sounds cols t)))
+                      st #(step (inc t) % kk))))]
+      (pass 0 st))))
 
 (defn- walk-children
   "nodes in turn; an override marker (a context written in the sequence)
@@ -298,7 +342,7 @@
 
     ;; a drum pattern: its cells walked as the layers they are, round and round
     (d/pattern? part)
-    (walk-node (pattern/->part part) (compose/build-chain part chain (:onset st)) st k)
+    (walk-pattern part chain st k)
 
     (d/bar? part)
     (let [c  (:count part)

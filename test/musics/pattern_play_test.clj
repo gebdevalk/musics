@@ -62,3 +62,17 @@
         back (:repo (persist/edn->repo edn))]
     (is (= (select-keys (repo/current :beat) [:type :id :meter :measures :length :tracks :duration :times])
            (select-keys (get back :beat) [:type :id :meter :measures :length :tracks :duration :times])))))
+
+(deftest rows-that-sound-at-one-step-sound-together
+  (store! :both (-> (p/pattern "4/4" 1) (p/set-pattern-cell :kick 0 \x) (p/set-pattern-cell :hhc 0 \x)
+                    (p/set-pattern-cell :hhc 4 \x)) 1)
+  (let [evs (filter #(#{:drum :rest} (:kind %)) (ev/events (repo/registry) :both))]
+    (is (= [:drum :drum :rest :drum :rest] (map :kind evs)) "a run of empty steps is one rest")
+    (is (= (:t (first evs)) (:t (second evs))) "the two at the same moment")
+    (is (< (:t (second evs)) (:t (nth evs 3))) "the next step later")
+    (is (= [0 0 1/16 1/4 5/16] (map :onset evs)) "the rest and the next hit where the steps put them")))
+
+(deftest a-pattern-goes-round-bar-by-bar
+  (store! :two (-> (p/pattern "4/4" 2) (p/set-pattern-cell :kick 0 \x) (p/set-pattern-cell :kick 16 \x)) 1)
+  (is (= [[0 kick] [1 kick]] (hits :two 99)) "the second measure starts on its own bar")
+  (is (= [2 2] [(count (hits :two 99)) (:measures (repo/current :two))])))
