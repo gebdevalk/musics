@@ -5,6 +5,8 @@
             [musics.input.reader.builder :as builder]
             [musics.mu :as mu]
             [musics.mu.complete :as complete]
+            [musics.mu.store :as store]
+            [clojure.java.io :as io]
             [musics.mu.eval :as e]
             [musics.repo :as repo]
             [musics.events :as ev]
@@ -146,3 +148,43 @@
   (is (= [[1/4 36] [1/2 36] [3/4 36] [1N 36]] (events-of :mixed :drum 99))
       "the pattern after it: a note is a quarter, the drums follow")
   (is (= 5/4 (get-in (repo/current :mixed) [:context :duration]))))
+
+(defn- with-file [f]
+  (let [tmp (java.io.File/createTempFile "mu-session" ".edn")]
+    (try (f (.getPath tmp)) (finally (io/delete-file tmp true)))))
+
+(deftest patterns-and-tracks-survive-a-saved-session
+  (with-file
+    (fn [f]
+      (run "X{ beat: 4/4 kick x...x...x...x... snare ....x.......x... } R!"
+           "X[ kicks: kick x.......x....... ] R!"
+           "X{ long: 2 hhc x.x.x.x.x.x.x.x. } R!"
+           "[ :beat X{ snare ....x.......x... } ] :song R!"
+           "X{ beat2: :kicks hhc x.x.x.x.x.x.x.x. } R!"
+           "'groove X{ kick x...x...x...x... } :=")
+      (let [before  (into {} (for [id [:beat :kicks :long :song :beat2] :let [n (repo/current id)]]
+                               [id (select-keys n [:type :id :meter :length :children :program :values])]))
+            played  (into {} (for [id [:beat :kicks :long :song :beat2]] [id (hits id 99)]))
+            shown-b (into {} (for [id [:beat :kicks :long :song :beat2]] [id (shown (str ":" (name id) " R@"))]))
+            ids     (set (keys @(repo/registry)))]
+        (run (str "\"" f "\" save-session"))
+        (with-out-str (store/reset-all!))
+        (repo/commit-node! :ROOT (get (:repo (builder/empty-session)) :ROOT))
+        (is (nil? (repo/current :beat)) "gone")
+        (run (str "\"" f "\" restore-session"))
+        (testing "every part is there as it was"
+          (is (= ids (disj (set (keys @(repo/registry))) :tctx)) "the session's tctx is kept in the repo too")
+          (doseq [id (keys before)]
+            (is (= (before id) (select-keys (repo/current id) [:type :id :meter :length :children :program :values])) (str id))))
+        (testing "shown as it was"
+          (doseq [[id text] shown-b] (is (= text (shown (str ":" (name id) " R@"))) (str id))))
+        (testing "and played as it was"
+          (doseq [[id h] played] (is (= h (hits id 99)) (str id))))
+        (testing "a pattern kept in a variable is written as text and read back"
+          (is (= "X{ bd1 x...x...x...x... }" (shown "\\groove"))))
+        (testing "the auto ids go on where they were: a new pattern takes none that is stored"
+          (let [stored (set (keys @(repo/registry)))]
+            (run "X{ kick x...x...x...x... } R!" "X[ snare x... ] R!")
+            (let [new (remove stored (keys @(repo/registry)))]
+              (is (= 2 (count new)))
+              (is (every? #(re-matches #"(pat|tr)\d+" (name %)) new)))))))))
