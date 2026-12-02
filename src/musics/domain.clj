@@ -73,15 +73,16 @@
 
 (defn pattern-node
   "Create a :PATTERN: a drum pattern (musics.pattern) as one part, with a name and a context of its
-   own, kept as the grid it is. The engine reads it cell by cell (musics.pattern/->part) and, unless
-   times says how often, repeats it for ever. :duration is one pass, :length cells of a sixteenth.
+   own, kept as the grid it is. The engine reads it cell by cell (musics.events/walk-pattern) and plays
+   it once unless times says how often (a number, or :infinite); a repeat around it repeats it like any
+   part. :duration is one pass, :length cells of a sixteenth.
    The meter is kept as {:num :den}, plain data."
   ([id context pat] (pattern-node id context pat nil))
   ([id context pat times]
    (-> pat
        (update :meter #(select-keys % [:num :den]))
        (assoc :type :PATTERN :id id :context context
-              :duration (/ (:length pat) 16) :times (or times :infinite)))))
+              :duration (/ (:length pat) 16) :times (or times 1)))))
 
 (defn bar
   "Create a Bar (unpitched zero duration signal event)."

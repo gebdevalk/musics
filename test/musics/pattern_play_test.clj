@@ -36,13 +36,25 @@
   (is (= [[0 kick] [1/4 snare] [1/2 kick] [3/4 snare]] (hits :beat 99))
       "a sixteenth for each cell, a hit where a cell sounds"))
 
-(deftest a-pattern-repeats-unless-told-how-often
+(deftest a-pattern-plays-once-unless-told-how-often
   (store! :beat (floor-pattern))
-  (is (= [[0 kick] [1/4 snare] [1/2 kick] [3/4 snare] [1 kick] [5/4 snare]] (hits :beat 6)) "round for ever")
-  (store! :once (floor-pattern) 1)
-  (is (= 4 (count (hits :once 99))))
+  (is (= 1 (:times (repo/current :beat))))
+  (is (= 4 (count (hits :beat 99))) "once")
   (store! :twice (floor-pattern) 2)
-  (is (= 8 (count (hits :twice 99)))))
+  (is (= 8 (count (hits :twice 99))))
+  (store! :always (floor-pattern) :infinite)
+  (is (= [[0 kick] [1/4 snare] [1/2 kick] [3/4 snare] [1 kick] [5/4 snare]] (hits :always 6)) "round for ever"))
+
+(deftest a-repeat-around-a-pattern-repeats-it-and-nests
+  (let [pat (d/pattern-node nil nil (floor-pattern))]
+    (repo/commit-node! :r (d/iterator :REPEAT :r nil pat {:count 3}))
+    (is (= 12 (count (hits :r 99))) "repeat 3")
+    (is (= [0 1/2 1 3/2 2 5/2] (map first (filter #(= kick (second %)) (hits :r 99))))
+        "a pass a measure")
+    (repo/commit-node! :rr (d/iterator :REPEAT :rr nil
+                                       {:type :SEQ :id nil :children [(d/iterator :REPEAT nil nil pat {:count 2})]}
+                                       {:count 2}))
+    (is (= 16 (count (hits :rr 99))) "repeat 2 of repeat 2")))
 
 (deftest the-cells-set-the-dynamic
   (store! :beat (floor-pattern) 1)
