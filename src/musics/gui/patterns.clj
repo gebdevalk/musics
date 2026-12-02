@@ -29,7 +29,7 @@
 (def initial
   {:open? false :id nil :node nil :loop? true
    :playing? false :playhead nil :start nil :pass-secs nil
-   :latency "150" :message "" :new-id "" :new-meter "4/4" :new-measures "1" :drum "kick"})
+   :latency "250" :message "" :new-id "" :new-meter "4/4" :new-measures "1" :drum "kick"})
 
 (defn win
   "The window's state."
