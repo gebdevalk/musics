@@ -111,3 +111,38 @@
     (run "X{ kick x...x...x...x... } R!" "\"4/4\" grid R!" "X{ kick x...x...x...x... } R!")
     (let [pats (filter #(= :PATTERN (:type (val %))) @(repo/registry))]
       (is (= (count pats) (count (set (map key pats))))))))
+
+(defn- events-of [id kind n]
+  (->> (ev/events (repo/registry) id) (filter #(= kind (:kind %))) (take n)
+       (map (juxt :onset (comp first :pitches))) vec))
+
+(deftest a-pattern-in-a-seq-by-its-id
+  (run "X{ beat: kick x...x...x...x... } R!" "X{ fill: snare ....x.......x... } R!")
+  (testing "the seq refers to the patterns, which play one after the other, a measure each"
+    (run "[ :beat :fill ] :song R!")
+    (is (= [:beat :fill] (:children (repo/current :song))))
+    (is (= 2 (get-in (repo/current :song) [:context :duration])) "two measures of 4/4")
+    (is (= [[0 36] [1/4 36] [1/2 36] [3/4 36] [5/4 38] [7/4 38]] (events-of :song :drum 99))))
+  (testing "shown with the ids, which read back"
+    (is (= "[song: :beat :fill]" (shown ":song R@"))))
+  (testing "the same pattern twice, and the seq repeated"
+    (run "[ :beat :beat ] :twice R!")
+    (is (= 8 (count (events-of :twice :drum 99))))
+    (run ":song R@ 2 times :songs R!")
+    (is (= 12 (count (events-of :songs :drum 99))))))
+
+(deftest a-pattern-written-in-a-seq
+  (run "[ X{ kick x...x...x...x... } X{ snare ....x.......x... } ] :inline R!")
+  (let [kids (:children (repo/current :inline))]
+    (is (every? #(re-matches #"pat\d+" (name %)) kids) "each stored under an auto id, pat1 pat2")
+    (is (= 2 (count kids))))
+  (is (= [[0 36] [1/4 36] [1/2 36] [3/4 36] [5/4 38] [7/4 38]] (events-of :inline :drum 99)))
+  (testing "shown as the ids, which are stored"
+    (is (re-matches #"\[inline: :pat\d+ :pat\d+\]" (shown ":inline R@")))))
+
+(deftest a-pattern-among-notes
+  (run "X{ beat: kick x...x...x...x... } R!" "[ c4 :beat ] :mixed R!")
+  (is (= [[0 60]] (events-of :mixed :note 99)) "the note first")
+  (is (= [[1/4 36] [1/2 36] [3/4 36] [1N 36]] (events-of :mixed :drum 99))
+      "the pattern after it: a note is a quarter, the drums follow")
+  (is (= 5/4 (get-in (repo/current :mixed) [:context :duration]))))
