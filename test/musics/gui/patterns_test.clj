@@ -67,3 +67,10 @@
         ((requiring-resolve 'musics.kernel/load!) (.getPath f))
         (is (= (:children before) (:children (repo/current :guis)))))
       (finally (.delete f)))))
+
+(deftest the-playhead-waits-for-the-audio-output
+  (is (= 0.15 (g/latency-secs {:latency "150"})))
+  (is (= 0.0 (g/latency-secs {:latency "x"})) "not a number: none")
+  (is (= 0.0 (g/latency-secs {:latency "-5"})))
+  (is (nil? (g/playhead-index -0.05 2.0 16 true)) "the sound has not reached the ear yet: no cell lit")
+  (is (= 0 (g/playhead-index 0.0 2.0 16 true))))

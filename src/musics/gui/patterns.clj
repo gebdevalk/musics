@@ -29,7 +29,7 @@
 (def initial
   {:open? false :id nil :node nil :loop? true
    :playing? false :playhead nil :start nil :pass-secs nil
-   :message "" :new-id "" :new-meter "4/4" :new-measures "1" :drum "kick"})
+   :latency "150" :message "" :new-id "" :new-meter "4/4" :new-measures "1" :drum "kick"})
 
 (defn win
   "The window's state."
@@ -148,11 +148,18 @@
 ;; Playing and the playhead
 ;; ============================================================
 
+(defn latency-secs
+  "The audio output's delay in seconds, from the window's latency field (milliseconds); 0 for a field that is no number."
+  [w]
+  (let [ms (try (Double/parseDouble (str/trim (str (:latency w)))) (catch NumberFormatException _ 0.0))]
+    (/ (max 0.0 ms) 1000.0)))
+
 (defn playhead-index
   "The cell the playhead is at, elapsed seconds after the start of a pass of pass-secs and length cells;
-   round and round when looping, nil once a pass that is not looped is over."
+   round and round when looping, nil before the start (elapsed negative) and once a pass that is not
+   looped is over."
   [elapsed pass-secs length loop?]
-  (when (and pass-secs (pos? pass-secs) (pos? length))
+  (when (and pass-secs (pos? pass-secs) (pos? length) (>= elapsed 0))
     (cond
       (or loop? (< elapsed pass-secs))
       (min (dec length) (long (Math/floor (* length (/ (mod elapsed pass-secs) pass-secs)))))
@@ -172,13 +179,14 @@
     (future
       (try
         (loop []
-          (let [{:keys [playing? start pass-secs node loop?]} (win)]
+          (let [{:keys [playing? start pass-secs node loop?] :as w} (win)]
             (when playing?
-              (let [elapsed (/ (- (System/nanoTime) start) 1e9)
+              (let [elapsed (- (/ (- (System/nanoTime) start) 1e9) (latency-secs w))
                     i       (playhead-index elapsed pass-secs (:length node 0) loop?)]
-                (if i
-                  (put! :playhead i)
-                  (put! :playing? false :playhead nil)))
+                (cond
+                  i            (put! :playhead i)
+                  (neg? elapsed) (put! :playhead nil)
+                  :else        (put! :playing? false :playhead nil)))
               (Thread/sleep 40)
               (recur))))
         (finally (reset! timer-running? false))))))
@@ -268,7 +276,7 @@
 
 (defn content
   "The window's contents for window state w."
-  [{:keys [id node loop? playing? playhead message new-id new-meter new-measures drum]}]
+  [{:keys [id node loop? playing? playhead message new-id new-meter new-measures drum latency]}]
   {:fx/type :v-box :spacing 8 :style "-fx-padding: 8;"
    :children
    [(ui/button-row
@@ -291,6 +299,10 @@
         (ui/toggle-button {:text "Loop" :selected? loop? :on-action {:event/type :pattern-loop}})
         (ui/button {:text "Save..." :disabled? (nil? node) :tooltip "write the pattern to a .mus file"
                     :on-action {:event/type :pattern-save}})
+        {:fx/type :label :text "latency ms"}
+        (assoc (ui/text-field {:text latency :prompt "ms" :on-text-changed {:event/type :pattern-field :key :latency}})
+               :pref-width 50
+               :tooltip {:fx/type :tooltip :text "the delay of the sound after the playhead: the audio output's, the playhead waits this long"})
         {:fx/type :label :text (or message "")}]})
     (if node
       (grid-view node playhead)
