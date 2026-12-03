@@ -81,15 +81,16 @@
   (is (every? #(= % (p/drum-name (p/drum-key %))) (g/drum-names)) "each name adds its own drum")
   (is (= ["Acoustic Bass Drum" "Bass Drum 1" "Side Stick"] (take 3 (g/drum-names))) "in the order of the MIDI keys"))
 
-(deftest the-tempo-is-the-patterns-own-and-is-heard
+(deftest the-tempo-is-the-windows-and-no-part-of-the-pattern
   (repo/commit-node! :guit (d/pattern-node :guit nil (p/set-pattern-cell (p/pattern "4/4") :kick 4 \x)))
   (g/select! "guit")
-  (is (= 100 (:tempo (g/win))) "the default until set")
-  (let [at (fn [] (->> (ev/events (repo/registry) :guit) (filter #(= :drum (:kind %))) first :t))]
-    (is (= 0.6 (at)))
-    (g/set-tempo! 200.2)
-    (is (= 200 (:tempo (g/win))))
-    (is (= 0.3 (at)) "the second beat comes twice as soon")
-    (is (= 1.2 (g/pass-seconds (repo/current :guit))))
-    (g/cycle-cell! 36 0)
-    (is (= 200 (g/tempo-of (repo/current :guit))) "an edit keeps it")))
+  (g/set-tempo! 200.2)
+  (is (= 200 (:tempo (g/win))))
+  (is (= 1.2 (g/pass-seconds (repo/current :guit) 200)))
+  (let [at (fn [repo form] (->> (ev/events repo form) (filter #(= :drum (:kind %))) first :t))]
+    (is (= 0.6 (at (repo/registry) :guit)) "the pattern itself is as it was")
+    (let [m (g/tempo-material 200)
+          snap (atom (merge (into {} @(repo/registry)) (:repo m)))]
+      (is (= 0.3 (at snap [(:id m) :guit])) "played under the window's tempo")
+      (g/set-tempo! 100)
+      (is (= 0.6 (at snap [(:id m) :guit])) "a voice already playing hears the change"))))

@@ -20,6 +20,7 @@
             [musics.gui.theme :as theme]
             [musics.mu.material :as mt]
             [musics.mu.print :as pr]
+            [musics.mu.value :as v]
             [musics.pattern :as p]
             [musics.repo :as repo]))
 
@@ -29,7 +30,7 @@
 
 (def initial
   {:open? false :id nil :node nil :loop? true
-   :playing? false :playhead nil :tempo nil :start nil :pass-secs nil
+   :playing? false :playhead nil :tempo 100 :start nil :pass-secs nil
    :latency "250" :message "" :new-id "" :new-meter "4/4" :new-measures "1" :drum "Bass Drum 1"})
 
 (defn win
@@ -45,11 +46,10 @@
 
 (def tempo-range (data/quantities :tempo))
 
-(defn tempo-of
-  "The tempo of pattern node n: the one set on its own context, else the default."
-  [n]
-  (or (some-> (:context n) (as-> ctx (c/ctx-value-chain [ctx] "Tempo" 0)))
-      (:default tempo-range)))
+(defn pass-seconds
+  "How long one pass of pattern node n lasts, in seconds, at bpm quarter notes a minute."
+  [n bpm]
+  (* (/ (:length n) 16) 4 (/ 60.0 bpm)))
 
 (defn stored-ids
   "The names of the patterns in the repo, sorted."
@@ -63,7 +63,7 @@
   "The pattern named id (a string or keyword) shown."
   [id]
   (let [k (keyword (name id))]
-    (put! :id k :node (repo/current k) :message "" :tempo (tempo-of (repo/current k)))))
+    (put! :id k :node (repo/current k) :message "")))
 
 (defn refresh!
   "Read the shown pattern again from the repo (it was changed from elsewhere)."
@@ -114,7 +114,7 @@
         (let [pat  (p/pattern new-meter (or (parse-long (str/trim new-measures)) (throw (ex-info "the measures are a whole number" {}))))
               node (d/pattern-node id nil pat)]
           (repo/commit-node! id node)
-          (put! :id id :node (repo/current id) :message "" :new-id "" :tempo (:default tempo-range)))
+          (put! :id id :node (repo/current id) :message "" :new-id ""))
         (catch clojure.lang.ExceptionInfo e (say! (ex-message e)))
         (catch IllegalArgumentException _ (say! (str "no meter: " new-meter " (4/4, 7/8, 223)")))))
     nil))
@@ -154,29 +154,31 @@
   nil)
 
 ;; ============================================================
-;; Tempo
+;; Tempo: how fast the window plays, no part of any pattern
 ;; ============================================================
 
-(defn pass-seconds
-  "How long one pass of pattern node n lasts, in seconds, at its tempo (a tempo set around the pattern,
-   not on it, is not followed by the playhead)."
-  [n]
-  (* (/ (:length n) 16) 4 (/ 60.0 (tempo-of n))))
+(defonce ^{:doc "The context the window plays its patterns under; the voice reads it as it goes."}
+  tempo-context (c/context))
+
+(def ^:private tempo-id :patternwindowtempo)
+
+(defn tempo-material
+  "The window's tempo as a context to play under, set to bpm."
+  [bpm]
+  (c/ctx-append tempo-context "Tempo" 0 bpm :fixed)
+  (v/->Material tempo-id {tempo-id {:type :CONTEXT :id tempo-id :context tempo-context :children []}}))
 
 (defn set-tempo!
-  "Set the shown pattern's own tempo (quarter notes a minute) on its context: heard at once, and kept
-   with the pattern in the session. A playing pattern's playhead keeps its place in the pass."
+  "The tempo (quarter notes a minute) the window plays at: heard at once, stored in no pattern. A
+   playing pattern's playhead keeps its place in the pass."
   [bpm]
-  (if-let [n (current-node)]
-    (let [bpm (long (Math/round (double bpm)))
-          {:keys [playing? start]} (win)
-          old (tempo-of n)]
-      (c/ctx-append (:context n) "Tempo" 0 bpm :fixed)
-      (when playing?
-        (let [now (System/nanoTime)]
-          (put! :start (- now (long (* (- now start) (/ old (double bpm))))) :pass-secs (pass-seconds n))))
-      (put! :tempo bpm))
-    (say! "no pattern picked"))
+  (let [bpm (long (Math/round (double bpm)))
+        {:keys [playing? start tempo node]} (win)]
+    (tempo-material bpm)
+    (when playing?
+      (let [now (System/nanoTime)]
+        (put! :start (- now (long (* (- now start) (/ tempo (double bpm))))) :pass-secs (pass-seconds node bpm))))
+    (put! :tempo bpm))
   nil)
 
 ;; ============================================================
@@ -222,13 +224,13 @@
 (defn play!
   "Play the shown pattern, round and round when Loop is on, as the voice of its own name."
   []
-  (let [{:keys [id loop?]} (win)]
+  (let [{:keys [id loop? tempo]} (win)]
     (if-not (and id (current-node))
       (say! "no pattern picked")
       (try
         (let [x (if loop? (mt/repetition (mt/fetch id) :infinite []) (mt/fetch id))
-              secs (pass-seconds (current-node))]
-          (mt/play! x nil false id)
+              secs (pass-seconds (current-node) tempo)]
+          (mt/play! x (tempo-material tempo) false id)
           (put! :playing? true :start (System/nanoTime) :pass-secs secs :playhead 0 :message "")
           (start-timer!))
         (catch Exception e (say! (str "can't play: " (ex-message e))))))
@@ -325,20 +327,19 @@
        [(ui/button {:text (if playing? "Restart" "Play") :disabled? (nil? node) :on-action {:event/type :pattern-play}})
         (ui/button {:text "Stop" :disabled? (not playing?) :on-action {:event/type :pattern-stop}})
         (ui/toggle-button {:text "Loop" :selected? loop? :on-action {:event/type :pattern-loop}})
-        {:fx/type :label :text "tempo"}
-        {:fx/type :slider
-         :min (:min tempo-range) :max (:max tempo-range)
-         :value (double (or tempo (:default tempo-range)))
-         :disable (nil? node)
-         :min-width 200 :pref-width 200
-         :on-value-changed {:event/type :pattern-tempo}}
-        {:fx/type :label :min-width 30 :text (str (or tempo (:default tempo-range)))}
         (ui/button {:text "Save..." :disabled? (nil? node) :tooltip "write the pattern to a .mus file"
                     :on-action {:event/type :pattern-save}})
         {:fx/type :label :text "latency ms"}
         (assoc (ui/text-field {:text latency :prompt "ms" :on-text-changed {:event/type :pattern-field :key :latency}})
                :pref-width 50
                :tooltip {:fx/type :tooltip :text "the delay of the sound after the playhead: the audio output's, the playhead waits this long"})
+        {:fx/type :label :text "tempo"}
+        {:fx/type :slider
+         :min (:min tempo-range) :max (:max tempo-range)
+         :value (double tempo)
+         :min-width 200 :pref-width 200
+         :on-value-changed {:event/type :pattern-tempo}}
+        {:fx/type :label :min-width 30 :text (str tempo)}
         {:fx/type :label :text (or message "")}]})
     (if node
       (grid-view node playhead)
