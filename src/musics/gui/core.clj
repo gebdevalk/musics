@@ -41,6 +41,7 @@
     [cljfx.api :as fx]
     [musics.assist :as assist]
     [musics.gui.components :as ui]
+    [musics.gui.patterns :as patterns]
     [musics.gui.views :as views]
     [musics.gui.settings :as settings]
     [musics.gui.state :as state]
@@ -176,6 +177,15 @@
       (state/set-persistence-load-path! (.getAbsolutePath file))))
   nil)
 
+(defn- pattern-save!
+  "The Patterns window's Save: a Save dialog, then the pattern written there as .mus text."
+  [event]
+  (let [fc (mus-file-chooser "Save pattern")]
+    (some-> (:id (patterns/win)) name (str ".mus") (->> (.setInitialFileName fc)))
+    (when-let [file (.showSaveDialog fc (owner-window (:fx/event event)))]
+      (patterns/save-to! (.getAbsolutePath file))))
+  nil)
+
 (defn- editor-save!
   "The Editor's own Save button -- writes straight back to :load-path if
    one's already set (loaded, or previously saved to), otherwise falls
@@ -271,6 +281,7 @@
         (ui/button {:text "Conductor..." :on-action {:event/type :open-conductor}})
         (ui/button {:text "Persistence..." :on-action {:event/type :open-persistence}})
         (ui/button {:text "Transform..." :on-action {:event/type :open-transform}})
+        (ui/button {:text "Patterns..." :on-action {:event/type :pattern-open}})
         (ui/button {:text "Assist" :on-action {:event/type :assist}})]})))
 
 (defn- voices-panel
@@ -386,7 +397,8 @@
     {:fx/type :stage
      :showing true
      :title "Musics — state"
-     :width 720
+     ;; the row of panel openers (852 with the theme) and its padding
+     :width 870
      :height 700
      :scene
      {:fx/type :scene
@@ -910,6 +922,10 @@
 ;; Commit actually commits, never recomputed.
 ;; ============================================================
 
+(defn- pattern-view
+  [state]
+  (show-on-top (patterns/stage state)))
+
 (defn- transform-view
   [{:keys [transform-open? transform theme]}]
   (let [{:keys [source-id transform-name params preview-text new-id message]} transform]
@@ -1069,6 +1085,19 @@
     :persistence-load              (state/persistence-load!)
     :persistence-persist-session   (state/persistence-persist-session!)
     :persistence-restore-session   (state/persistence-restore-session!)
+    :pattern-open      (patterns/open!)
+    :pattern-close     (patterns/close!)
+    :pattern-select    (patterns/select! (:fx/event event))
+    :pattern-new       (patterns/new!)
+    :pattern-cell      (patterns/cycle-cell! (:drum event) (:index event))
+    :pattern-add-track (patterns/add-track!)
+    :pattern-remove-track (patterns/remove-track! (:drum event))
+    :pattern-field     (patterns/set-field! (:key event) (:fx/event event))
+    :pattern-loop      (patterns/set-field! :loop? (not (:loop? (patterns/win))))
+    :pattern-save      (pattern-save! event)
+    :pattern-tempo     (patterns/set-tempo! (:fx/event event))
+    :pattern-play      (patterns/play!)
+    :pattern-stop      (patterns/stop!)
     :open-transform   (state/open-transform!)
     :close-transform  (state/close-transform!)
     :set-transform-source-id (state/set-transform-source-id! (:fx/event event))
@@ -1098,6 +1127,7 @@
 (def ^:private assist-renderer (mk-renderer assist-view))
 (def ^:private persistence-renderer (mk-renderer persistence-view))
 (def ^:private transform-renderer (mk-renderer transform-view))
+(def ^:private pattern-renderer (mk-renderer pattern-view))
 
 ;; id -> mounted renderer for that id's own context window -- tracked
 ;; so sync-context-windows! knows what to unmount when an id leaves
@@ -1161,6 +1191,8 @@
    (fx/mount-renderer state/*state assist-renderer)
    (fx/mount-renderer state/*state persistence-renderer)
    (fx/mount-renderer state/*state transform-renderer)
+   (fx/mount-renderer state/*state pattern-renderer)
+   (patterns/start-sync!)
    (add-watch state/*state ::context-windows sync-context-windows!)
    (add-watch state/*state ::popup-windows sync-popup-windows!)
    (sync-context-windows! ::context-windows state/*state {:watched {}} @state/*state)

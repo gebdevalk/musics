@@ -67,3 +67,17 @@
   (is (nil? (data/blend-grade :bagpipe :church-organ)) "a clash General MIDI can't sound is kept apart")
   (is (= :possible (data/blend-grade :violin :trombone)) "strings with brass")
   (is (nil? (data/blend-grade :marimba :tuba))))
+
+(deftest drum-short-names-are-the-official-name-read-backwards
+  (let [abbrs (map :abbr (vals data/drums))]
+    (is (= 47 (count data/drums) (count (set abbrs))) "every drum has a short name of its own")
+    (is (every? #(re-matches #"[a-z][a-z0-9]{0,3}" %) abbrs)))
+  (testing "head noun first, then the qualifiers from the nearest: Acoustic Bass Drum is drum, bass, acoustic"
+    (is (= [36 35 42 46 44 52 49 57] (map data/resolve-drum ["db1" "dba" "hhc" "hho" "hhp" "cych" "cyc1" "cyc2"])))
+    (is (= [41 43 45 47 48 50] (map data/resolve-drum ["tfl" "tfh" "tl" "tml" "tmh" "th"]))))
+  (testing "the start of a name that could mean several drums is refused, naming them"
+    (is (re-find #"could be" (try (data/resolve-drum "cyc") (catch Exception e (ex-message e))))
+        "cyc starts cyc1, cyc2 and cych")
+    (is (= 52 (data/resolve-drum "cych"))))
+  (testing "the old short names are gone"
+    (is (every? nil? (map #(try (data/resolve-drum %) (catch Exception _ nil)) ["bd1" "ttfl" "cr1" "rd1" "chn" "hcp"])))))

@@ -168,7 +168,7 @@
             box (volatile! nil)]
         (add! eng {:at on :prio 2 :top top :type :on :e e :box box})
         (off! (+ on (secs->ns (:dur-played e))) box))
-      (:section :bar :mark :voice)
+      (:section :bar :mark :voice :cell)
       (do (when (and held (= :voice (:kind e)) (= :end (:phase e)))
             (off! at held)
             (swap! open dissoc (:path e)))
@@ -190,6 +190,10 @@
 (defonce ^{:doc "nil, or (fn [top]) called when a top-level voice ends, on the
    sender thread -- it must hand work off, as echo's fn does (mu's ask)."}
   finished (atom nil))
+
+(defonce ^{:doc "nil, or (fn [{:keys [id cell at]}]) called as a drum pattern reaches a cell, at the
+   moment it sounds (at: System/nanoTime), on the sender thread -- it must hand work off."}
+  on-cell (atom nil))
 
 (declare sound!)
 
@@ -255,6 +259,7 @@
       (let [{:keys [id phase]} e]
         (swap! (:active-voices eng) update-in [top id] (fnil (if (= phase :enter) inc dec) 0))
         (signal! {:kind :section :id id :type (:type e) :phase phase :voice (voice) :at at}))
+      :cell (when-let [f @on-cell] (f {:id (:id e) :cell (:cell e) :at at}))
       :bar  (signal! {:kind :bar :id (:n e) :phase :enter :voice (voice) :at at})
       :mark (signal! {:kind :mark :id [:mark (:count e) (:n e)] :phase :enter
                       :count (:count e) :voice (voice) :at at}))))

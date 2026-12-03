@@ -11,7 +11,7 @@
 
 (def kit
   "The kit pieces, in layer order, each a musics.common.music-data drum name."
-  [[:kick "kick"] [:snare "snare"] [:rim "ss"] [:clap "clap"]
+  [[:kick "kick"] [:snare "snare"] [:rim "sts"] [:clap "clap"]
    [:closed-hat "hhc"] [:pedal-hat "hhp"] [:open-hat "hho"]
    [:tom-hi "tom-hi"] [:tom-mid "tom-mid"] [:tom-lo "tom-lo"]
    [:crash "crash"] [:ride "ride"]])

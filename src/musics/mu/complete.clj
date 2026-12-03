@@ -14,6 +14,7 @@
             [musics.common.music-data :as data]
             [musics.common.music-elements :as el]
             [musics.domain.ornaments :as orn]
+            [musics.input.reader.builder :as builder]
             [musics.mu.eval :as e]
             [musics.repo :as repo]))
 
@@ -105,9 +106,9 @@
   (or (re-find #"^\(.*?\)" (str description)) ""))
 
 (defn- auto-id?
-  "Was id made up by the walker (:s12, :p3, :repeat1), not named?"
+  "Was id made up by the walker (:s12, :p3, :pat1, :tr2, :repeat1), not named?"
   [id node]
-  (let [prefix (get {:SEQ "s" :PAR "p" :CONTEXT "c" :DATA "d"} (:type node)
+  (let [prefix (get builder/id-prefixes (:type node)
                     (str/lower-case (name (or (:type node) ""))))]
     (boolean (re-matches (re-pattern (str prefix "\\d+")) (name id)))))
 

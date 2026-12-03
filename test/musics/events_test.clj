@@ -401,7 +401,7 @@
     (is (<= (apply max (map - laid straight)) 125) "at most a 32nd (125 ms at 60)")))
 
 (deftest a-drum-plays-in-its-kit
-  (parse! "[kt: !kit:tr808 x8\\bd1 c8]")
+  (parse! "[kt: !kit:tr808 x8\\db1 c8]")
   (let [[d n] (filter #(#{:note :drum} (:kind %)) (ev/events (repo/registry) :kt))]
     (is (= [9 25] ((juxt :channel :program) d)) "on the drum channel, the kit its program")
     (is (= 0 (:program n)) "a note keeps its own instrument"))

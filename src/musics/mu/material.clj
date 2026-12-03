@@ -1263,7 +1263,7 @@
 
 (defn drum-key [word i]
   (or (when (number? i) (int i)) (data/resolve-drum (name i))
-      (e/mu-error (str word ":") (pr-str i) "is not a drum -- a key 35-81 or a name (kick, bd1, hhc)")))
+      (e/mu-error (str word ":") (pr-str i) "is not a drum -- a key 35-81 or a name (kick, db1, hhc)")))
 
 (def part-ranks
   "A leaf's parts in the order musics.domain/pitched holds them: a drum in

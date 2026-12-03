@@ -697,7 +697,7 @@
         s (some #(when (= :SEQ (:type %)) %) (vals tree))]
     (is (= 122 (c/ctx-value-chain [(:context s)] "instrument" 0)) "a short name, any case")
     (is (= {:instrument 11} (:overrides (last (:children s)))) "Vib the vibraphone"))
-  (is (= [58 36] (map :program (filter #(= :DRUM (:type %)) (mapcat :children (vals (:tree (v/read-domain "[x8\\vib x8\\bd1]")))))))
+  (is (= [58 36] (map :program (filter #(= :DRUM (:type %)) (mapcat :children (vals (:tree (v/read-domain "[x8\\vib x8\\db1]")))))))
       "vib the vibraslap: drums keep their own short names")
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"not a General MIDI instrument"
                         (v/read-domain "[!i:nonsense c]"))))

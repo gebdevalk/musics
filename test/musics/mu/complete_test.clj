@@ -22,9 +22,9 @@
 
 (deftest drums-after-a-drums-backslash-and-kits
   (are [word vs] (= vs (values word))
-    "x8\\cr"      ["x8\\cr1" "x8\\cr2"]
+    "x8\\cr"      ["x8\\crash" "x8\\crashCymbal2"]
     "x\\clo"      ["x\\closedHiHat"]
-    "x8\\kick,cl" ["x8\\kick,clap" "x8\\kick,closedHiHat" "x8\\kick,clv"]
+    "x8\\kick,cl" ["x8\\kick,clh" "x8\\kick,closedHiHat" "x8\\kick,clv"]
     "!kit:el"     ["!kit:electronic"])
   (is (= "42 Closed Hi-Hat" (:descr (first (c/candidates "x\\clo"))))))
 
