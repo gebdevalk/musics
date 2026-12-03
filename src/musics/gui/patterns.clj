@@ -1,18 +1,19 @@
 (ns musics.gui.patterns
   "The pattern window: a drum pattern as a grid, a row for each drum, named in full, in the order of the MIDI keys,
    a cell for each sixteenth note. A click on a cell goes to its next state (off, hit, accent, marcato,
-   ghost, off) and sounds it; Play plays the pattern (round and round with Loop) and a playhead shows
+   ghost, off) and sounds it; Play plays the pattern (round and round while Loop is on) and a playhead shows
    where it is; a drum is added or taken away at the bottom, a pattern made or picked at the top.
 
    The pattern is a part of the repo (a :PATTERN node, musics.pattern), edited in place: every click
    commits the changed node, so what the window shows is what is stored, and what mu says (`R!` of the
-   same name) shows up here too (start-sync!). A voice already playing has its own snapshot of the
-   repo, so a change is heard from the next Play, as for any music.
+   same name) shows up here too (start-sync!). While the window plays it, a change is heard from the next
+   pass.
 
    Built as data, with no cljfx.api (a namespace that loads it opens the toolkit, and needs a display,
    which the CI has not): musics.gui.core puts `stage` on the screen, the tests read it."
   (:require [clojure.string :as str]
             [musics.common.music-data :as data]
+            [musics.compose :as compose]
             [musics.domain :as d]
             [musics.domain.context :as c]
             [musics.engine :as engine]
@@ -236,20 +237,28 @@
                       (recur gone)))))))
         (finally (reset! timer-running? false))))))
 
+(defn pass-source
+  "The shown pattern as a voice that is asked for its next pass at the end of each: the pattern as it
+   is stored then, for the first pass and as long as Loop is on."
+  [id]
+  (compose/source (fn [onset _]
+                    (when (or (zero? onset) (:loop? (win)))
+                      (repo/current id)))))
+
 (defn play!
-  "Play the shown pattern, round and round when Loop is on, as the voice of its own name."
+  "Play the shown pattern, round and round while Loop is on, as the voice of its own name. Loop and the
+   cells can be changed while it plays: both count from the next pass."
   []
-  (let [{:keys [id loop? tempo]} (win)]
+  (let [{:keys [id tempo]} (win)]
     (if-not (and id (current-node))
       (say! "no pattern picked")
       (try
-        (let [x (if loop? (mt/repetition (mt/fetch id) :infinite []) (mt/fetch id))]
-          ;; listening before it starts, so its first cell is not missed
-          (reset! reached clojure.lang.PersistentQueue/EMPTY)
-          (reset! engine/on-cell hear!)
-          (mt/play! x (tempo-material tempo) false id)
-          (put! :playing? true :playhead nil :message "")
-          (start-timer! id))
+        ;; listening before it starts, so its first cell is not missed
+        (reset! reached clojure.lang.PersistentQueue/EMPTY)
+        (reset! engine/on-cell hear!)
+        (mt/play-source! (pass-source id) (mt/fetch id) id (tempo-material tempo))
+        (put! :playing? true :playhead nil :message "")
+        (start-timer! id)
         (catch Exception e (say! (str "can't play: " (ex-message e))))))
     nil))
 
