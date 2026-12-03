@@ -352,7 +352,7 @@
       {:children
        [(ui/button {:text (if playing? "Restart" "Play") :disabled? (nil? node) :on-action {:event/type :pattern-play}})
         (ui/button {:text "Stop" :disabled? (not playing?) :on-action {:event/type :pattern-stop}})
-        (ui/toggle-button {:text "Loop" :selected? loop? :on-action {:event/type :pattern-loop}})
+        (ui/toggle-button {:text (if loop? "Looping" "Loop") :selected? loop? :on-action {:event/type :pattern-loop}})
         (ui/button {:text "Save..." :disabled? (nil? node) :tooltip "write the pattern to a .mus file"
                     :on-action {:event/type :pattern-save}})
         {:fx/type :label :text "latency ms"}
