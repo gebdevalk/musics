@@ -42,13 +42,6 @@
   (is (re-find #"letters, digits" (:message (g/win))))
   (is (seq (:message (g/win)))))
 
-(deftest the-playhead-runs-round-when-looping
-  (is (= 0 (g/playhead-index 0.0 2.0 16 true)))
-  (is (= 4 (g/playhead-index 0.5 2.0 16 true)))
-  (is (= 4 (g/playhead-index 2.5 2.0 16 true)) "round again")
-  (is (nil? (g/playhead-index 3.0 2.0 16 false)) "a pass that is not looped is over")
-  (is (= 15 (g/playhead-index 1.99 2.0 16 false))))
-
 (deftest the-window-is-a-description
   (g/select! "gui-p")
   (let [s (assoc @state/*state :pattern-win (assoc (g/win) :open? true))
@@ -69,13 +62,6 @@
         (is (= (:children before) (:children (repo/current :guis)))))
       (finally (.delete f)))))
 
-(deftest the-playhead-waits-for-the-audio-output
-  (is (= 0.15 (g/latency-secs {:latency "150"})))
-  (is (= 0.0 (g/latency-secs {:latency "x"})) "not a number: none")
-  (is (= 0.0 (g/latency-secs {:latency "-5"})))
-  (is (nil? (g/playhead-index -0.05 2.0 16 true)) "the sound has not reached the ear yet: no cell lit")
-  (is (= 0 (g/playhead-index 0.0 2.0 16 true))))
-
 (deftest the-window-names-the-drums-in-full
   (is (= 47 (count (g/drum-names))))
   (is (every? #(= % (p/drum-name (p/drum-key %))) (g/drum-names)) "each name adds its own drum")
@@ -86,7 +72,6 @@
   (g/select! "guit")
   (g/set-tempo! 200.2)
   (is (= 200 (:tempo (g/win))))
-  (is (= 1.2 (g/pass-seconds (repo/current :guit) 200)))
   (let [at (fn [repo form] (->> (ev/events repo form) (filter #(= :drum (:kind %))) first :t))]
     (is (= 0.6 (at (repo/registry) :guit)) "the pattern itself is as it was")
     (let [m (g/tempo-material 200)
@@ -94,3 +79,22 @@
       (is (= 0.3 (at snap [(:id m) :guit])) "played under the window's tempo")
       (g/set-tempo! 100)
       (is (= 0.6 (at snap [(:id m) :guit])) "a voice already playing hears the change"))))
+
+(deftest the-playhead-follows-the-cells-the-engine-reaches
+  (is (= 0.15 (g/latency-secs {:latency "150"})))
+  (is (= 0.0 (g/latency-secs {:latency "x"})) "not a number: none")
+  (is (= 0.0 (g/latency-secs {:latency "-5"})))
+  (let [ms #(long (* % 1e6))
+        q  (into clojure.lang.PersistentQueue/EMPTY [[0 (ms 0)] [1 (ms 150)] [2 (ms 300)]])
+        at (fn [now] (let [[i left] (g/heard q (ms now) 0.25)] [i (map first left)]))]
+    (is (= [nil [0 1 2]] (at 100)) "the first sound has not reached the ear")
+    (is (= [0 [1 2]] (at 250)))
+    (is (= [1 [2]] (at 460)) "the last of those heard")
+    (is (= [2 []] (at 900))))
+  (testing "only the shown pattern's cells are kept"
+    (repo/commit-node! :guih (d/pattern-node :guih nil (p/pattern "4/4")))
+    (g/select! "guih")
+    (reset! g/reached clojure.lang.PersistentQueue/EMPTY)
+    (g/hear! {:id :other :cell 1 :at 0})
+    (g/hear! {:id :guih :cell 2 :at 0})
+    (is (= [[2 0]] (seq @g/reached)))))

@@ -1,6 +1,6 @@
 (ns ^:engine musics.pattern-play-test
   "A drum pattern as a part the engine plays: its cells in time, its layers, its dynamics, its repeat."
-  (:require [clojure.test :refer [deftest is use-fixtures]]
+  (:require [clojure.test :refer [deftest is testing use-fixtures]]
             [musics.test-support :refer [with-fresh-session]]
             [musics.repo :as repo]
             [musics.domain :as d]
@@ -75,10 +75,15 @@
   (store! :both (-> (p/pattern "4/4" 1) (p/set-pattern-cell :kick 0 \x) (p/set-pattern-cell :hhc 0 \x)
                     (p/set-pattern-cell :hhc 4 \x)))
   (let [evs (filter #(#{:drum :rest} (:kind %)) (ev/events (repo/registry) :both))]
-    (is (= [:drum :drum :rest :drum :rest] (map :kind evs)) "a run of empty steps is one rest")
+    (is (= [:drum :drum :rest :rest :rest :drum] (take 6 (map :kind evs))) "an empty step is a rest")
     (is (= (:t (first evs)) (:t (second evs))) "the two at the same moment")
-    (is (< (:t (second evs)) (:t (nth evs 3))) "the next step later")
-    (is (= [0 0 1/16 1/4 5/16] (map :onset evs)) "the rest and the next hit where the steps put them")))
+    (is (< (:t (second evs)) (:t (nth evs 5))) "the next hit later")
+    (is (= [0 0 1/16 1/8 3/16 1/4] (take 6 (map :onset evs))) "the rests and the next hit where the steps put them"))
+  (testing "each step is announced by its cell, in time with what it plays"
+    (let [cells (filter #(= :cell (:kind %)) (ev/events (repo/registry) :both))]
+      (is (= (range 16) (map :cell cells)))
+      (is (every? #(= :both (:id %)) cells))
+      (is (= (map #(/ % 16) (range 16)) (map :onset cells))))))
 
 (deftest a-pattern-goes-round-bar-by-bar
   (store! :two (-> (p/pattern "4/4" 2) (p/set-pattern-cell :kick 0 \x) (p/set-pattern-cell :kick 16 \x)))

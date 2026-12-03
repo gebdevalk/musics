@@ -15,6 +15,7 @@
             [musics.common.music-data :as data]
             [musics.domain :as d]
             [musics.domain.context :as c]
+            [musics.engine :as engine]
             [musics.gui.components :as ui]
             [musics.gui.state :as state]
             [musics.gui.theme :as theme]
@@ -30,7 +31,7 @@
 
 (def initial
   {:open? false :id nil :node nil :loop? true
-   :playing? false :playhead nil :tempo 100 :start nil :pass-secs nil
+   :playing? false :playhead nil :tempo 100
    :latency "250" :message "" :new-id "" :new-meter "4/4" :new-measures "1" :drum "Bass Drum 1"})
 
 (defn win
@@ -45,11 +46,6 @@
 (defn- say! [msg] (put! :message msg))
 
 (def tempo-range (data/quantities :tempo))
-
-(defn pass-seconds
-  "How long one pass of pattern node n lasts, in seconds, at bpm quarter notes a minute."
-  [n bpm]
-  (* (/ (:length n) 16) 4 (/ 60.0 bpm)))
 
 (defn stored-ids
   "The names of the patterns in the repo, sorted."
@@ -169,15 +165,10 @@
   (v/->Material tempo-id {tempo-id {:type :CONTEXT :id tempo-id :context tempo-context :children []}}))
 
 (defn set-tempo!
-  "The tempo (quarter notes a minute) the window plays at: heard at once, stored in no pattern. A
-   playing pattern's playhead keeps its place in the pass."
+  "The tempo (quarter notes a minute) the window plays at: heard at once, stored in no pattern."
   [bpm]
-  (let [bpm (long (Math/round (double bpm)))
-        {:keys [playing? start tempo node]} (win)]
+  (let [bpm (long (Math/round (double bpm)))]
     (tempo-material bpm)
-    (when playing?
-      (let [now (System/nanoTime)]
-        (put! :start (- now (long (* (- now start) (/ tempo (double bpm))))) :pass-secs (pass-seconds node bpm))))
     (put! :tempo bpm))
   nil)
 
@@ -191,34 +182,58 @@
   (let [ms (try (Double/parseDouble (str/trim (str (:latency w)))) (catch NumberFormatException _ 0.0))]
     (/ (max 0.0 ms) 1000.0)))
 
-(defn playhead-index
-  "The cell the playhead is at, elapsed seconds after the start of a pass of pass-secs and length cells;
-   round and round when looping, nil before the start (elapsed negative) and once a pass that is not
-   looped is over."
-  [elapsed pass-secs length loop?]
-  (when (and pass-secs (pos? pass-secs) (pos? length) (>= elapsed 0))
-    (cond
-      (or loop? (< elapsed pass-secs))
-      (min (dec length) (long (Math/floor (* length (/ (mod elapsed pass-secs) pass-secs)))))
-      :else nil)))
+(defonce ^{:doc "[cell at-ns] for each cell the engine has reached that the playhead has not shown yet."}
+  reached (atom clojure.lang.PersistentQueue/EMPTY))
+
+(defn hear!
+  "A cell the engine reports (musics.engine/on-cell), kept when it is the shown pattern's."
+  [{:keys [id cell at]}]
+  (when (= id (:id (win)))
+    (swap! reached conj [cell at])))
+
+(defn heard
+  "[i left] at now-ns (System/nanoTime) with the sound latency-secs behind the engine: the last cell
+   of queue q to have reached the ear, or nil when none has since the last look, and what is left."
+  [q now-ns latency-secs]
+  (let [limit (- now-ns (long (* latency-secs 1e9)))]
+    (loop [q q i nil]
+      (if-let [[cell at] (peek q)]
+        (if (<= at limit)
+          (recur (pop q) cell)
+          [i q])
+        [i q]))))
+
+(defn- show-heard! [latency]
+  (let [now (System/nanoTime)
+        q   @reached
+        [i left] (heard q now latency)]
+    (when i
+      (swap! reached (fn [cur] (nth (iterate pop cur) (- (count q) (count left)))))
+      (put! :playhead i))))
 
 (defonce ^:private timer-running? (atom false))
 
-(defn- start-timer! []
+(defn- start-timer!
+  "Move the playhead after the cells as they are heard, until the voice id has ended and the sound
+   of it too."
+  [id]
   (when (compare-and-set! timer-running? false true)
     (future
       (try
-        (loop []
-          (let [{:keys [playing? start pass-secs node loop?] :as w} (win)]
-            (when playing?
-              (let [elapsed (- (/ (- (System/nanoTime) start) 1e9) (latency-secs w))
-                    i       (playhead-index elapsed pass-secs (:length node 0) loop?)]
-                (cond
-                  i            (put! :playhead i)
-                  (neg? elapsed) (put! :playhead nil)
-                  :else        (put! :playing? false :playhead nil)))
-              (Thread/sleep 40)
-              (recur))))
+        (let [started (System/nanoTime)]
+          (loop [gone nil]
+            (let [{:keys [playing?] :as w} (win)
+                  latency (latency-secs w)
+                  now     (System/nanoTime)
+                  gone    (cond (engine/voice-at id) nil
+                                (< (- now started) 5e8) nil
+                                :else (or gone now))]
+              (when playing?
+                (show-heard! latency)
+                (if (and gone (> (/ (- now gone) 1e9) latency))
+                  (put! :playing? false :playhead nil)
+                  (do (Thread/sleep 15)
+                      (recur gone)))))))
         (finally (reset! timer-running? false))))))
 
 (defn play!
@@ -228,11 +243,13 @@
     (if-not (and id (current-node))
       (say! "no pattern picked")
       (try
-        (let [x (if loop? (mt/repetition (mt/fetch id) :infinite []) (mt/fetch id))
-              secs (pass-seconds (current-node) tempo)]
+        (let [x (if loop? (mt/repetition (mt/fetch id) :infinite []) (mt/fetch id))]
+          ;; listening before it starts, so its first cell is not missed
+          (reset! reached clojure.lang.PersistentQueue/EMPTY)
+          (reset! engine/on-cell hear!)
           (mt/play! x (tempo-material tempo) false id)
-          (put! :playing? true :start (System/nanoTime) :pass-secs secs :playhead 0 :message "")
-          (start-timer!))
+          (put! :playing? true :playhead nil :message "")
+          (start-timer! id))
         (catch Exception e (say! (str "can't play: " (ex-message e))))))
     nil))
 

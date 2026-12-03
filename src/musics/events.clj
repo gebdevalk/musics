@@ -239,8 +239,9 @@
 
 (defn- walk-pattern
   "A :PATTERN part: its cells realised, time first (musics.matrix/realise), and walked a step at a
-   time, a sixteenth each: what sounds at a step is played together, a run of steps with nothing is
-   one rest. It plays once; a repeat around it goes round again."
+   time, a sixteenth each: what sounds at a step is played together, a step with nothing is a rest.
+   Before each step a :cell event ({:id pattern :cell i}) says where the pattern is, which the engine
+   reports as it sounds. It plays once; a repeat around it goes round again."
   [node chain st k]
   (let [{:keys [num den]} (pattern/meter-map node)
         ctx   (c/ctx-append (c/context) "Meter" 0 (el/make-meter num den) :fixed)
@@ -249,18 +250,16 @@
         n     (alength ^objects cols)
         play  (fn [parts st k] (fire-together (apply-wall st chain parts) chain st k))]
     (letfn [(step [t st kk]
-              (cond
-                (= t n) (kk st)
-
-                (zero? (matrix/sounds cols t))
-                (let [t2 (or (first (filter #(pos? (matrix/sounds cols %)) (range t n))) n)]
-                  (play [(d/rest* nil nil (/ (- t2 t) 16))] st #(step t2 % kk)))
-
-                :else
-                (play (mapv (fn [i] (assoc (d/drum nil nil 1/16 (matrix/sound-at cols t i))
-                                           :dynamic (matrix/dynamic-at cols t i)))
-                            (range (matrix/sounds cols t)))
-                      st #(step (inc t) % kk))))]
+              (if (= t n)
+                (kk st)
+                (cons (assoc (at st :cell) :id (:id node) :cell t)
+                      (lazy-seq
+                       (play (if (zero? (matrix/sounds cols t))
+                               [(d/rest* nil nil 1/16)]
+                               (mapv (fn [i] (assoc (d/drum nil nil 1/16 (matrix/sound-at cols t i))
+                                                    :dynamic (matrix/dynamic-at cols t i)))
+                                     (range (matrix/sounds cols t))))
+                             st #(step (inc t) % kk))))))]
       (step 0 st k))))
 
 (defn- walk-children
