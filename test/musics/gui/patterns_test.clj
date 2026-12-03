@@ -78,4 +78,4 @@
 (deftest the-window-names-the-drums-in-full
   (is (= 47 (count (g/drum-names))))
   (is (every? #(= % (p/drum-name (p/drum-key %))) (g/drum-names)) "each name adds its own drum")
-  (is (= ["High Agogo" "Low Agogo" "Ride Bell"] (take 3 (g/drum-names))) "in the order of the short names, agh agl blr"))
+  (is (= ["Acoustic Bass Drum" "Bass Drum 1" "Side Stick"] (take 3 (g/drum-names))) "in the order of the MIDI keys"))

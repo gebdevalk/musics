@@ -4112,9 +4112,9 @@ A short name is the official name read from the most significant word to the lea
 noun first: "Acoustic Bass Drum" is drum, bass, acoustic, `dba`; "Closed Hi-Hat" is `hhc`; "Low Floor
 Tom" is `tfl`. The head noun is one or two letters (`d` drum, `t` tom, `hh` hi-hat, `cy` cymbal), each
 qualifier one letter that has only to be unique within its instrument, a digit last (`db1`, `cyc1`).
-So the names sort by instrument (`cyc1 cyc2 cych cyr1 cyr2 cys`), and the pattern window lists its drums,
-and its rows, alphabetically by them. The old short names (`bd1`, `ttfl`, `cr1`, `chn`…) are not kept as
+So the names sort by instrument (`cyc1 cyc2 cych cyr1 cyr2 cys`), and the pattern window (changed 2026-12-03)
+lists its drums, and its rows, in the order of their MIDI keys, named in full. The old short names (`bd1`, `ttfl`, `cr1`, `chn`…) are not kept as
 aliases: one name for each drum. The aliases of the kit (`kick`, `snare`, `crash`, `hihat`…) stay.
 `cyc` is a start of three names (`cyc1`, `cyc2`, `cych`), refused as ambiguous.
 Decided against: the earlier lists (`bd1`, `hhc`… by the usual sampler habit) as not sorting by
-instrument, and a family-and-pitch order of the rows, which the alphabetical one replaces.
+instrument, and a family-and-pitch order of the rows, and then an alphabetical one, both replaced by MIDI order.

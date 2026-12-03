@@ -18,7 +18,7 @@
 
    Everything here is a value: a function returns the pattern changed, never changes it, and `=`
    compares patterns by what they hold. The rows of a grid are shown from the top in the
-   alphabetical order of the short names (`ordered`), and a track's hits can be had as a number, one bit for each cell, the first
+   order of the drums' MIDI keys (`ordered`), and a track's hits can be had as a number, one bit for each cell, the first
    cell the highest bit, so a measure of 4/4 is 4 hex digits, one for each beat (`hits-plane`, `hex`)."
   (:require [musics.common.music-data :as data]
             [musics.common.music-elements :as el]))
@@ -205,9 +205,9 @@
   (update p :children (fn [cs] (mapv #(if (and (track? %) (= k (:program %))) (f %) %) cs))))
 
 (defn ordered
-  "The tracks of p as a grid shows them, from the top: alphabetically by short name (cyc1 before db1)."
+  "The tracks of p as a grid shows them, from the top: in the order of their MIDI keys (35 first)."
   [p]
-  (vec (sort-by (comp drum-abbr :program) (tracks p))))
+  (vec (sort-by :program (tracks p))))
 
 (defn pattern-cell
   "The cell of drum d at index i of p; an error when p has no such track."

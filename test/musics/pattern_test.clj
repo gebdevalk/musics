@@ -103,12 +103,10 @@
         (is (= "x..............." (pat/measure-cells p' (pat/track-of p' :kick) 0)))
         (is (= ">..............." (pat/measure-cells p' (pat/track-of p' :kick) 1)))))))
 
-(deftest the-rows-of-a-grid-run-alphabetically-by-short-name
+(deftest the-rows-of-a-grid-run-by-midi-key
   (let [p (reduce pat/add-track (pat/pattern "4/4" 1)
-                  [:kick :snare "hhc" "hho" :crash "tom-hi" "tom-lo" "clap" "ride" "cow" 56])]
-    (is (= ["clh" "cow" "cyc1" "cyr1" "db1" "hhc" "hho" "sna" "th" "tl" "tml"]
-           (map (comp pat/drum-abbr :program) (pat/ordered (pat/add-track p "tom-mid")))))
-    (is (= [49 51 36 42 46 38 50 45] (map :program (pat/ordered (reduce pat/remove-track (pat/add-track p "tom-mid") [39 56 47])))))))
+                  [:crash :snare "hhc" :kick "hho" "tom-hi" 56])]
+    (is (= [36 38 42 46 49 50 56] (map :program (pat/ordered p))))))
 
 (deftest a-tracks-hits-are-a-number-with-the-first-cell-the-highest-bit
   (let [row (fn [s] {:kind :drum :program 36 :values s})]
