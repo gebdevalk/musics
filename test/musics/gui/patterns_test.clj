@@ -74,3 +74,8 @@
   (is (= 0.0 (g/latency-secs {:latency "-5"})))
   (is (nil? (g/playhead-index -0.05 2.0 16 true)) "the sound has not reached the ear yet: no cell lit")
   (is (= 0 (g/playhead-index 0.0 2.0 16 true))))
+
+(deftest the-window-names-the-drums-in-full
+  (is (= 47 (count (g/drum-names))))
+  (is (every? #(= % (p/drum-name (p/drum-key %))) (g/drum-names)) "each name adds its own drum")
+  (is (= ["High Agogo" "Low Agogo" "Ride Bell"] (take 3 (g/drum-names))) "in the order of the short names, agh agl blr"))

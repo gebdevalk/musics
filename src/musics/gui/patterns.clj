@@ -1,5 +1,5 @@
 (ns musics.gui.patterns
-  "The pattern window: a drum pattern as a grid, a row for each drum, alphabetically by short name,
+  "The pattern window: a drum pattern as a grid, a row for each drum, named in full, in the order of the short names,
    a cell for each sixteenth note. A click on a cell goes to its next state (off, hit, accent, marcato,
    ghost, off) and sounds it; Play plays the pattern (round and round with Loop) and a playhead shows
    where it is; a drum is added or taken away at the bottom, a pattern made or picked at the top.
@@ -29,7 +29,7 @@
 (def initial
   {:open? false :id nil :node nil :loop? true
    :playing? false :playhead nil :start nil :pass-secs nil
-   :latency "250" :message "" :new-id "" :new-meter "4/4" :new-measures "1" :drum "kick"})
+   :latency "250" :message "" :new-id "" :new-meter "4/4" :new-measures "1" :drum "Bass Drum 1"})
 
 (defn win
   "The window's state."
@@ -248,11 +248,11 @@
         cells (map-indexed vector (:values t))]
     {:fx/type :h-box :spacing 8 :alignment :center-left
      :children
-     (into [{:fx/type :h-box :spacing 4 :alignment :center-left :min-width 90 :pref-width 90
+     (into [{:fx/type :h-box :spacing 4 :alignment :center-left :min-width 170 :pref-width 170
              :children [(ui/button {:text "×" :tooltip (str "take away " (p/drum-name k))
                                     :on-action {:event/type :pattern-remove-track :drum k}})
-                        {:fx/type :label :text (p/drum-abbr k)
-                         :tooltip {:fx/type :tooltip :text (p/drum-name k)}}]}]
+                        {:fx/type :label :text (p/drum-name k)
+                         :tooltip {:fx/type :tooltip :text (p/drum-abbr k)}}]}]
            (for [measure (chunks per-measure cells)]
              {:fx/type :h-box :spacing 8
               :children (vec (for [beat (chunks 4 measure)]
@@ -270,9 +270,9 @@
                          [{:fx/type :label :text "no rows yet: add a drum below"}])}})
 
 (defn drum-names
-  "The drums a row can be added for: their short names, alphabetically."
+  "The drums a row can be added for: their full names, in the order of their short names (as the rows are)."
   []
-  (vec (sort (map p/drum-abbr (keys data/drums)))))
+  (mapv p/drum-name (sort-by p/drum-abbr (keys data/drums))))
 
 (defn content
   "The window's contents for window state w."
@@ -310,7 +310,7 @@
     (ui/button-row
       {:children
        [{:fx/type :label :text "add a drum"}
-        {:fx/type :combo-box :items (drum-names) :value drum :editable true :pref-width 100
+        {:fx/type :combo-box :items (drum-names) :value drum :editable true :pref-width 180
          :on-value-changed {:event/type :pattern-field :key :drum}}
         (ui/button {:text "Add" :disabled? (nil? node) :on-action {:event/type :pattern-add-track}})]})]})
 
