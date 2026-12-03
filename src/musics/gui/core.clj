@@ -397,7 +397,8 @@
     {:fx/type :stage
      :showing true
      :title "Musics — state"
-     :width 720
+     ;; wide enough for the row of panel openers (about 850 with the theme), its padding and a scrollbar
+     :width 920
      :height 700
      :scene
      {:fx/type :scene
