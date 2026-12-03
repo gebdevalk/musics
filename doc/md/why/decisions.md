@@ -4118,3 +4118,12 @@ aliases: one name for each drum. The aliases of the kit (`kick`, `snare`, `crash
 `cyc` is a start of three names (`cyc1`, `cyc2`, `cych`), refused as ambiguous.
 Decided against: the earlier lists (`bd1`, `hhc`… by the usual sampler habit) as not sorting by
 instrument, and a family-and-pitch order of the rows, and then an alphabetical one, both replaced by MIDI order.
+
+## 2026-12-03: the pattern window's playhead follows the engine, not a clock of its own
+
+A pattern's walk puts a `:cell` event before each step (an empty step is a rest of its own sixteenth),
+and the engine reports it as it comes due (`musics.engine/on-cell`, the moment in `:at`). The window
+shows each reported cell once the audio latency has passed.
+Decided against: computing the cell from the start time and the tempo, which shifted the beginning when
+the tempo changed while playing (the engine's events change at their own boundaries, and a run of empty
+steps was one long rest that no change could reach).
