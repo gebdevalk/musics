@@ -1094,6 +1094,7 @@
     :pattern-field     (patterns/set-field! (:key event) (:fx/event event))
     :pattern-loop      (patterns/set-field! :loop? (not (:loop? (patterns/win))))
     :pattern-save      (pattern-save! event)
+    :pattern-tempo     (patterns/set-tempo! (:fx/event event))
     :pattern-play      (patterns/play!)
     :pattern-stop      (patterns/stop!)
     :open-transform   (state/open-transform!)

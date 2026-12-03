@@ -2,6 +2,7 @@
   "The pattern window as data (no display): editing commits to the repo, the playhead, the description."
   (:require [clojure.test :refer [deftest is testing use-fixtures]]
             [musics.domain :as d]
+            [musics.events :as ev]
             [musics.gui.patterns :as g]
             [musics.gui.state :as state]
             [musics.pattern :as p]
@@ -79,3 +80,16 @@
   (is (= 47 (count (g/drum-names))))
   (is (every? #(= % (p/drum-name (p/drum-key %))) (g/drum-names)) "each name adds its own drum")
   (is (= ["Acoustic Bass Drum" "Bass Drum 1" "Side Stick"] (take 3 (g/drum-names))) "in the order of the MIDI keys"))
+
+(deftest the-tempo-is-the-patterns-own-and-is-heard
+  (repo/commit-node! :guit (d/pattern-node :guit nil (p/set-pattern-cell (p/pattern "4/4") :kick 4 \x)))
+  (g/select! "guit")
+  (is (= 100 (:tempo (g/win))) "the default until set")
+  (let [at (fn [] (->> (ev/events (repo/registry) :guit) (filter #(= :drum (:kind %))) first :t))]
+    (is (= 0.6 (at)))
+    (g/set-tempo! 200.2)
+    (is (= 200 (:tempo (g/win))))
+    (is (= 0.3 (at)) "the second beat comes twice as soon")
+    (is (= 1.2 (g/pass-seconds (repo/current :guit))))
+    (g/cycle-cell! 36 0)
+    (is (= 200 (g/tempo-of (repo/current :guit))) "an edit keeps it")))
