@@ -98,3 +98,16 @@
     (g/hear! {:id :other :cell 1 :at 0})
     (g/hear! {:id :guih :cell 2 :at 0})
     (is (= [[2 0]] (seq @g/reached)))))
+
+(deftest a-pattern-joins-on-the-next-bar-of-what-plays
+  (let [c 150]
+    (testing "counted on from the last cell reached"
+      (is (= 2400 (g/next-bar {:per 16 :origin 0 :last [0 0]} 10 c)))
+      (is (= 2400 (g/next-bar {:per 16 :origin 0 :last [15 2250]} 2300 c)))
+      (is (= 4800 (g/next-bar {:per 16 :origin 0 :last [16 2400]} 2500 c)) "a later measure of a longer pattern")
+      (is (= 4800 (g/next-bar {:per 16 :origin 0 :last [15 2250]} 2500 c)) "that bar line is past already"))
+    (testing "one that has not started yet: its start"
+      (is (= 900 (g/next-bar {:per 16 :origin 900} 100 c)))))
+  (is (nil? (g/join-at [] 0 100)) "nothing playing: at once")
+  (is (= 2400000000 (g/join-at [{:per 16 :origin 0 :last [0 0]}] 5 100))))
+

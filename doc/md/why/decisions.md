@@ -4127,3 +4127,12 @@ shows each reported cell once the audio latency has passed.
 Decided against: computing the cell from the start time and the tempo, which shifted the beginning when
 the tempo changed while playing (the engine's events change at their own boundaries, and a run of empty
 steps was one long rest that no change could reach).
+
+## 2026-12-03: a pattern played from the window joins on the bar
+
+Play in the pattern window starts at once when the window plays nothing, else on the next bar line of
+its earliest playing pattern, counted from the last cell the engine reached (`patterns/next-bar`), so
+patterns added one at a time stay in step (they share the window's tempo). Patterns played from mu
+are not looked at.
+Decided against (for now): a "Play all" button over ticked patterns, which starts them together but
+makes adding one restart them all.

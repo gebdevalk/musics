@@ -48,6 +48,8 @@
 
 (def tempo-range (data/quantities :tempo))
 
+(declare voices reached)
+
 (defn stored-ids
   "The names of the patterns in the repo, sorted."
   []
@@ -60,7 +62,8 @@
   "The pattern named id (a string or keyword) shown."
   [id]
   (let [k (keyword (name id))]
-    (put! :id k :node (repo/current k) :message "")))
+    (put! :id k :node (repo/current k) :message "" :playhead nil :playing? (contains? @voices k))
+    (reset! reached clojure.lang.PersistentQueue/EMPTY)))
 
 (defn refresh!
   "Read the shown pattern again from the repo (it was changed from elsewhere)."
@@ -186,11 +189,34 @@
 (defonce ^{:doc "[cell at-ns] for each cell the engine has reached that the playhead has not shown yet."}
   reached (atom clojure.lang.PersistentQueue/EMPTY))
 
+(defonce ^{:doc "The patterns the window plays, id -> {:per cells-in-a-measure :origin ns-it-starts-at
+   :last [cell at-ns] the last cell the engine reached :gone ns-it-was-found-ended}."}
+  voices (atom {}))
+
 (defn hear!
-  "A cell the engine reports (musics.engine/on-cell), kept when it is the shown pattern's."
+  "A cell the engine reports (musics.engine/on-cell): where that pattern is, and for the shown one a
+   cell for the playhead."
   [{:keys [id cell at]}]
+  (swap! voices #(if (contains? % id) (assoc-in % [id :last] [cell at]) %))
   (when (= id (:id (win)))
     (swap! reached conj [cell at])))
+
+(defn next-bar
+  "When (ns) the playing voice v is at its next bar line, now-ns being now and a cell cell-ns long:
+   its start when it has not got there yet, else counted on from the last cell it reached."
+  [{:keys [per origin] [cell at] :last} now-ns cell-ns]
+  (if cell
+    (let [bar (* per cell-ns)]
+      (loop [t (+ at (* (- per (mod cell per)) cell-ns))]
+        (if (< t now-ns) (recur (+ t bar)) t)))
+    (max origin now-ns)))
+
+(defn join-at
+  "When a pattern started at now-ns has to start to be on the bar with what the window plays already
+   (playing: voices' values but its own), at bpm; nil for at once, nothing playing."
+  [playing now-ns bpm]
+  (when-let [v (first (sort-by :origin playing))]
+    (next-bar v now-ns (long (/ 15e9 bpm)))))
 
 (defn heard
   "[i left] at now-ns (System/nanoTime) with the sound latency-secs behind the engine: the last cell
@@ -214,28 +240,37 @@
 
 (defonce ^:private timer-running? (atom false))
 
+(defn- follow!
+  "One look at what the window plays: a voice that has ended is dropped once its sound has reached
+   the ear too, and the window shows whether the shown pattern is playing, and where."
+  []
+  (let [now (System/nanoTime)
+        latency (latency-secs (win))]
+    (doseq [[id {:keys [origin gone]}] @voices]
+      (cond
+        (or (engine/voice-at id) (< now (+ origin 500000000))) (swap! voices update id dissoc :gone)
+        (nil? gone) (swap! voices assoc-in [id :gone] now)
+        (> (/ (- now gone) 1e9) latency) (swap! voices dissoc id)))
+    (show-heard! latency)
+    (if (contains? @voices (:id (win)))
+      (when-not (:playing? (win)) (put! :playing? true))
+      (when (or (:playing? (win)) (:playhead (win)))
+        (put! :playing? false :playhead nil)))))
+
 (defn- start-timer!
-  "Move the playhead after the cells as they are heard, until the voice id has ended and the sound
-   of it too."
-  [id]
+  "Follow what the window plays for as long as it plays anything."
+  []
   (when (compare-and-set! timer-running? false true)
     (future
       (try
-        (let [started (System/nanoTime)]
-          (loop [gone nil]
-            (let [{:keys [playing?] :as w} (win)
-                  latency (latency-secs w)
-                  now     (System/nanoTime)
-                  gone    (cond (engine/voice-at id) nil
-                                (< (- now started) 5e8) nil
-                                :else (or gone now))]
-              (when playing?
-                (show-heard! latency)
-                (if (and gone (> (/ (- now gone) 1e9) latency))
-                  (put! :playing? false :playhead nil)
-                  (do (Thread/sleep 15)
-                      (recur gone)))))))
-        (finally (reset! timer-running? false))))))
+        (while (seq @voices)
+          (follow!)
+          (Thread/sleep 15))
+        (follow!)
+        (finally
+          (reset! timer-running? false)
+          ;; one started while this was ending
+          (when (seq @voices) (start-timer!)))))))
 
 (defn pass-source
   "The shown pattern as a voice that is asked for its next pass at the end of each: the pattern as it
@@ -246,8 +281,9 @@
                       (repo/current id)))))
 
 (defn play!
-  "Play the shown pattern, round and round while Loop is on, as the voice of its own name. Loop and the
-   cells can be changed while it plays: both count from the next pass."
+  "Play the shown pattern, round and round while Loop is on, as the voice of its own name. With other
+   patterns of the window playing it starts on their next bar line, else at once. Loop and the cells
+   can be changed while it plays: both count from the next pass."
   []
   (let [{:keys [id tempo]} (win)]
     (if-not (and id (current-node))
@@ -256,14 +292,20 @@
         ;; listening before it starts, so its first cell is not missed
         (reset! reached clojure.lang.PersistentQueue/EMPTY)
         (reset! engine/on-cell hear!)
-        (mt/play-source! (pass-source id) (mt/fetch id) id (tempo-material tempo))
+        (let [now (System/nanoTime)
+              others (vals (dissoc (into {} (filter #(engine/voice-at (key %))) @voices) id))
+              waiting (for [[k v] @voices :when (and (not= k id) (< now (:origin v)))] v)
+              at (join-at (distinct (concat others waiting)) now tempo)]
+          (swap! voices assoc id {:per (p/cells-per-measure (p/meter-map (current-node))) :origin (or at now)})
+          (mt/play-source! (pass-source id) (mt/fetch id) id (tempo-material tempo) at))
         (put! :playing? true :playhead nil :message "")
-        (start-timer! id)
+        (start-timer!)
         (catch Exception e (say! (str "can't play: " (ex-message e))))))
     nil))
 
 (defn stop! []
   (when-let [id (:id (win))]
+    (swap! voices dissoc id)
     (try (mt/stop-voice! id) (catch Exception _ nil)))
   (put! :playing? false :playhead nil))
 
