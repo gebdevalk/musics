@@ -40,6 +40,7 @@ declare -A pages=(
   [doc/md/lilypond.md]=lilypond
   [doc/md/domain.md]=domain
   [doc/md/walk-through.md]=walk-through
+  [doc/md/implementation.md]=implementation
   [doc/md/tutorial.md]=tutorial
   [doc/md/instruments.md]=instruments
   [doc/md/blending.md]=blending
@@ -60,7 +61,7 @@ declare -A pages=(
   [doc/md/why/audits/docs-audit.md]=docs-audit
   [CLAUDE.md]=CLAUDE
 )
-nav='<nav class="docs"><a href="index.html">musics</a> · <a href="start-here.html">start here</a> · <a href="course.html">course</a> · <a href="setup.html">setup</a> · <a href="tutorial.html">tutorial</a> · <a href="cheat-sheet.html">cheat sheet</a> · <a href="mu-tutorial.html">mu</a> · <a href="mu-words.html">words</a> · <a href="mu-repl.html">design</a> · <a href="algo-cookbook.html">algo cookbook</a> · <a href="parsing.html">parsing</a> · <a href="lilypond.html">lilypond</a> · <a href="domain.html">domain</a> · <a href="walk-through.html">walk-through</a> · <a href="decisions.html">why</a> · <a href="CLAUDE.html">architecture</a></nav>'
+nav='<nav class="docs"><a href="index.html">musics</a> · <a href="start-here.html">start here</a> · <a href="course.html">course</a> · <a href="setup.html">setup</a> · <a href="tutorial.html">tutorial</a> · <a href="cheat-sheet.html">cheat sheet</a> · <a href="mu-tutorial.html">mu</a> · <a href="mu-words.html">words</a> · <a href="mu-repl.html">design</a> · <a href="algo-cookbook.html">algo cookbook</a> · <a href="parsing.html">parsing</a> · <a href="lilypond.html">lilypond</a> · <a href="domain.html">domain</a> · <a href="walk-through.html">walk-through</a> · <a href="implementation.html">implementation</a> · <a href="decisions.html">why</a> · <a href="CLAUDE.html">architecture</a></nav>'
 navfile=$(mktemp); echo "$nav" > "$navfile"; stampfile=$(mktemp); trap 'rm -f "$navfile" "$stampfile"' EXIT
 
 for src in "${!pages[@]}"; do
