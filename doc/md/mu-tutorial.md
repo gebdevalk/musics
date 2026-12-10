@@ -168,10 +168,10 @@ instead of waiting; `doc/md/setup.md` has what to do.
 | Word | Does |
 |---|---|
 | `->` or `play` | play now, stopping what plays |
-| `->+` or `play+` | play now, joining what plays |
+| `+>` or `play+` | play now, joining what plays |
 | `-\|>` or `play-next` | play in place of what plays, at its next boundary: the end of it, or of its repeat's pass |
 | `x \| -\|>` | the same, at the next bar line (`\|\|` … `\|\|\|\|` for stronger ones) |
-| `-\|>+` or `play-next+` | join at the next boundary |
+| `+\|>` or `play-next+` | join at the next boundary |
 | `stop` | stop everything (or Alt+., even mid-typing); `:bass stop` stops one voice |
 | `pause` | pause; `pause` again goes on (or Alt+,) |
 | `voices` or `<<-` | what plays, the highest voice on top: each voice's index (`highest` … `1 lowest`, `0 drums` …), id and music |
@@ -199,7 +199,7 @@ replaces only that voice, the others going on:
 ```
 
 Music without a name is no voice of its own: `->` stops everything,
-`->+` adds it under an id the engine gives (`:TA` …), shown by
+`+>` adds it under an id the engine gives (`:TA` …), shown by
 `voices`.
 
 A playing voice is changed with `with`, from the end of its pass, and
@@ -1188,7 +1188,7 @@ voice reaches the next of what it gives now:
 `|` under the quotation says it starts from nothing; without it, the music under the
 quotation is what it runs on. `:riff` is the voice, as for any play word, and `retree` gives
 it another quotation while it goes on from its place. All play words take one: `-|>` from
-the next boundary, `->+` joining what plays.
+the next boundary, `+>` joining what plays.
 
 ### A word as a live voice
 

@@ -247,7 +247,7 @@ defines a word (a `$` input is a local, results are checked), `'( … )` is a qu
 group run now and gathered, `|` a mark that gathering words (`zip`, `par`, `>ctx`) read above.
 The algorithms are plain functions called by name (`"rhythmic.pattern" reqalgo`, `3 8 pattern/euclid`)
 that make raw material, which `zip` puts onto a seq (see the musics-internals skill, "The
-algorithms"). Playback: `->` now, `-|>` at the next boundary, `->+`/`-|>+` joining, a voice's id
+algorithms"). Playback: `->` now, `-|>` at the next boundary, `+>`/`+|>` joining, a voice's id
 on top of a play word is the voice to play as, `stop`, `pause`. The prompt is `mu<n>` (the
 stack's depth); `bye` or Ctrl+D leaves. `"x.mus" load` reads a file (`.ly`/`.abc`/`.gmn`
 converted), `x "x.mid" render` writes a MIDI file, `"x.edn" save-session`/`restore-session` keep
