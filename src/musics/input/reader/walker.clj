@@ -226,7 +226,7 @@
     (when dur-node (parse-duration (second dur-node)))))
 
 (defn- extract-duration-ratio
-  "The DurationRatio -- a *N/M scale factor glued onto an explicit
+  "The DurationRatio -- a *N/M (or whole *N) scale factor glued onto an explicit
    DurationNum (c4*1/3) -- as a plain rational, or nil when this leaf
    has no explicit Duration at all, or an explicit Duration with no
    ratio of its own (DurationSpecial, \\longa/\\breve, never carries
@@ -235,7 +235,19 @@
   (let [dur-node (find-child children :DurationNum)]
     (when dur-node
       (when-let [ratio-node (find-child (rest dur-node) :DurationRatio)]
-        (parse-ratio-str (second (find-child (rest ratio-node) :Ratio)))))))
+        (if-let [r (find-child (rest ratio-node) :Ratio)]
+          (parse-ratio-str (second r))
+          (Integer/parseInt (second (find-child (rest ratio-node) :Int))))))))
+
+(defn- whole-factor?
+  "True when a rest's duration carries a whole-number factor, r1*4: the
+   rest is then R1*4 -- the length is read once and leaves the duration
+   (and ratio) the next note inherits as it was."
+  [children]
+  (boolean
+    (some-> (find-child children :DurationNum) rest
+            (find-child :DurationRatio) rest
+            (find-child :Int))))
 
 (defn- resolve-duration+ratio!
   "This leaf's own effective (base * ratio) duration -- musics.ebnf's
@@ -775,7 +787,8 @@
         :Note  (tag-ratio (walk-note  state children (node-text state node)))
         :Chord (tag-ratio (walk-chord state children (node-text state node)))
         :ChordSymbol (tag-ratio (walk-chord-symbol state children (node-text state node)))
-        :Rest      (tag-ratio (walk-rest      state children (node-text state node)))
+        :Rest      (let [st (walk-rest state children (node-text state node))]
+                     (if (whole-factor? children) st (tag-ratio st)))
         :MultiRest (walk-multi-rest state children (node-text state node))
         :Drum  (tag-ratio (walk-drum  state children (node-text state node)))
         ;; ---- Id / Primitives ----
@@ -1441,7 +1454,9 @@
 (defn- walk-rest [state children token]
   (let [ctx   (flat/current-context state)
         chain (flat/current-context-chain state)
-        dur   (resolve-duration+ratio! state children)]
+        dur   (if (whole-factor? children)
+                (* (extract-duration children) (extract-duration-ratio children))
+                (resolve-duration+ratio! state children))]
     (flat/append-child state
                        (assoc (d/rest* (or token (str "rest-" dur)) (or ctx (c/context)) dur (has-tie? children))
                               :ctx-chain chain))))

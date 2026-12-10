@@ -92,6 +92,16 @@
     (let [ts (wrapped-tokens "c4*1/3 d e f4 g")]
       (is (= [1/12 1/12 1/12 1/4 1/4] (mapv :duration ts))))))
 
+(deftest a-whole-factor-on-a-rest-is-the-multi-measure-rest
+  (testing "r1*4 is R1*4: four whole notes"
+    (is (= [4] (map :duration (wrapped-tokens "r1*4"))))
+    (is (= (map :duration (wrapped-tokens "R1*4")) (map :duration (wrapped-tokens "r1*4")))))
+  (testing "the next note keeps the duration it had, as after R1*4"
+    (is (= (mapv :duration (wrapped-tokens "c4 R1*4 d")) (mapv :duration (wrapped-tokens "c4 r1*4 d"))))
+    (is (= [1/4 4 1/4] (mapv :duration (wrapped-tokens "c4 r1*4 d")))))
+  (testing "a whole factor on a note multiplies its value, and is inherited as a ratio is"
+    (is (= [1/2 1/2] (mapv :duration (wrapped-tokens "c4*2 d"))))))
+
 ;; ── Transpose ───────────────────────────────────────────────
 
 (deftest transpose-shifts-pitches

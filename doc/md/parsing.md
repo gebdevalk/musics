@@ -199,6 +199,7 @@ written: `c8*2/3` is a triplet eighth.
 ```mus
 [r4 r]                     // rests; a bare r keeps the previous duration
 [R1*4]                     // multi-measure rest: 4 bars of a whole note
+[r1*4]                     // the same: a whole factor on a rest is R's *n
 [x8\kick x x4\36 x]        // drum hits by name or MIDI number; a bare x is the previous drum
 [x4\snare~ x8 x\kick]      // a tie: the snare is struck once, held a dotted quarter
 [x8\kick,clap x x\42]      // layered: one stroke sounds every key listed

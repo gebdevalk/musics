@@ -558,8 +558,10 @@ DurationNum     = #'[1-9][0-9]{0,2}\.*' DurationRatio?
    base duration AND ratio the previous note last wrote, until an
    explicit new Duration appears -- that inheritance is walk-time
    behavior (walker), this rule only defines the syntax
-   itself. *)
+   itself. A whole number is a ratio over 1: r1*4 is the rest R1*4 (four
+   whole notes), c4*2 a half note. *)
 DurationRatio   = <'*'> Ratio
+                | <'*'> Int !'/'
 
 (* BareDuration: a duration value with no pitch attached, e.g. /4, /8,
    /16., authored as pure data inside a Data container -- a talea (an
