@@ -8,6 +8,7 @@ have what you need.
 
 | You | Read | You can then |
 |---|---|---|
+| A musician who does not program | [course.md](course.md) | work through three levels, beginner to pro, with exercises |
 | Never started it | [README.md](../../README.md) quick start | run `lein mu`, play a part, store it, stop |
 | Want sound that works | [setup.md](setup.md) | use Fluidsynth (Gervill needs no setup) |
 | New, want a tour | [tutorial.md](tutorial.md) | write, play, change and keep a piece; open the GUI |
