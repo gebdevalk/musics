@@ -1471,7 +1471,7 @@
         leaves (for [i (range n)]
                  (note-of (into {} (for [{:keys [part els]} ps] [part (els (mod i (count els)))]))))
         notes (if groups
-                (line (map line (first (reduce (fn [[out ls] k] [(conj out (take k ls)) (drop k ls)])
+                (line (map group-of (first (reduce (fn [[out ls] k] [(conj out (take k ls)) (drop k ls)])
                                                [[] leaves] groups))))
                 (line leaves))]
     (if (:loop dur) (repetition notes :infinite []) notes)))
