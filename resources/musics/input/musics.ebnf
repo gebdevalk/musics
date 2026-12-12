@@ -112,12 +112,15 @@ BarLine = #'\|{1,4}'
    to the group only; what it does not set itself comes from the sequence
    around it. It is an element of a Sequence only: the
    ( at mu's top level is mu's own group. *)
-Grouping    = <'('> ws? EdgeBar? Element (Sep Element)* EdgeBar? ws? <')'>
+Grouping    = <'('> ws? EdgeBar? SeqItem (Sep SeqItem)* EdgeBar? ws? <')'>
+(* groups may sit side by side with no space between: [(c8 d4)(e8 f g)]. Only after a group:
+   a note's own ( slur is glued to it, and must stay one. *)
+<SeqItem>   = Element | Grouping Grouping+
 
 Context     = <'^{'> ws? (Id ws)?  Instruction (ws Instruction)* ws? <'}'>
             | <'^{'> ws? (Id ws)                                 ws? <'}'>
 
-Sequence    = <'['>  ws? (Id ws)? EdgeBar? Element (Sep Element)* EdgeBar? ws? <']'>
+Sequence    = <'['>  ws? (Id ws)? EdgeBar? SeqItem (Sep SeqItem)* EdgeBar? ws? <']'>
             | <'['>  ws? (Id ws)                                          ws? <']'>
 
 (* ParElement's alternatives (Context/Sequence/Reference/Instruction/

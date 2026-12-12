@@ -60,6 +60,15 @@
   (is (= [:Data] (first (items "'[]"))))
   (is (some? (first (items "'[(a b) (c (d e))]"))) "groups nest"))
 
+(deftest groups-in-a-seq-may-touch
+  (is (= [:Sequence :Grouping :Grouping :Grouping]
+         (mapv #(if (vector? %) (first %) %) (first (items "[(c8 d4)(e8 f g)(a)]"))))
+      "no space needed between groups")
+  (is (= [:Grouping :Grouping]
+         (into [] (comp (filter vector?) (map first)) (rest (first (items "[(c8 d4) (e8 f g)]")))))
+      "a space is still fine")
+  (is (g/failure? (g/parse "[c4(d e)]")) "only after a group: a note's ( is its slur"))
+
 (deftest literals-are-musics-text
   (is (= [:Sequence] (tags "[c4 d e]")))
   (is (= [:Parallel] (tags "{[c d] [e f]}")))

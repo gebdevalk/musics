@@ -44,7 +44,7 @@ parses.
 | `{ }` | `Parallel` | simultaneous parts |
 | `^{ }` | `Context` | a named set of instructions (a context/envelope definition), replayed where it's referenced |
 | `'[ ]` | `Data` | a data container of plain values; `nil` is no value, a `'[ ]` or a `( )` inside is a list (`'[60 nil '[60 64]]`, `'[(/8 /4)(/8 /8 /8)]`; a `( )` needs no space beside its neighbours), and a `:keyword` may stand beside any value (`'[40 :Sea 73]`) |
-| `( )` | `Grouping` | notes grouped as one element of a seq, `[c4 ( d e ) f]`: inline, with no id, and its own instructions (`( !pp d e )`) apply to the group alone. Order words (`[R]`, `rotate`, `shuffle`, `take`) move it whole; pitch words (`+`, `[I]`, `[M]`) reach inside |
+| `( )` | `Grouping` | notes grouped as one element of a seq, `[c4 ( d e ) f]` (groups may touch: `[(c8 d4)(e8 f g)]`): inline, with no id, and its own instructions (`( !pp d e )`) apply to the group alone. Order words (`[R]`, `rotate`, `shuffle`, `take`) move it whole; pitch words (`+`, `[I]`, `[M]`) reach inside |
 | `[ ]` after `transpose`, a row form or a tuplet count | `OpBody` | the body of `3:2[ c8 d e ]`, `transpose`, `retrograde`, `inversion`, `retrograde-inversion`, `mirror`: changed now, the result spliced, never a container of its own |
 
 `( )` also closes and opens a slur when it's glued onto a note
