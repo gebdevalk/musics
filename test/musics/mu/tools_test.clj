@@ -484,6 +484,14 @@
   (is (= "'[60 64 67]" (top "[c e g] '( pitch ) map")) "anything else a stream")
   (is (= "'[10 20]" (top "'[1 2] '( 10 * ) map"))))
 
+(deftest zip-keeps-the-groups-of-its-durations
+  (is (= "[[A3/8 B3/4] [C4/8 D4 E4] [F4/4 G4/8]]"
+         (top "'[(/8 /4)(/8 /8 /8)(/4 /8)] '[a b c d e f g] zip"))
+      "one note per duration across the groups, the pitches stepping on from one group to the next")
+  (is (= "[[A3/8 B3/4] [A3/8 B3 A3] [B3/4 A3/8]]"
+         (top "'[(/8 /4)(/8 /8 /8)(/4 /8)] '[a b] zip"))
+      "a short list of pitches cycles through them"))
+
 (deftest a-line-taken-apart-and-zipped-again
   (is (= "'[1/8 1/4 1/8 1/8]" (top "[c8 <e g>4 r8 d] durations")))
   (is (= "'[60 '[64 67] nil 62]" (top "[c8 <e g>4 r8 d] pitches")))
