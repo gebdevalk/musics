@@ -53,6 +53,13 @@
   (is (= [:Note] (tags "D")) "without a scale it is the note")
   (is (g/failure? (g/parse "Bb.major")) "b is no flat: write B&"))
 
+(deftest a-group-inside-data-is-a-list
+  (is (= [:Data :DataGroup :DataGroup :DataGroup]
+         (mapv #(if (vector? %) (first %) %) (first (items "'[(/8 /4)(/8 /8 /8)(/4 /8)]"))))
+      "no space needed between groups")
+  (is (= [:Data] (first (items "'[]"))))
+  (is (some? (first (items "'[(a b) (c (d e))]"))) "groups nest"))
+
 (deftest literals-are-musics-text
   (is (= [:Sequence] (tags "[c4 d e]")))
   (is (= [:Parallel] (tags "{[c d] [e f]}")))

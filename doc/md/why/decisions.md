@@ -4154,3 +4154,9 @@ boundary, so `->` `-|>` `+>` `+|>`. `->+` and `-|>+` stay as the same words unde
 Decided against: `=>` for playing (`=` is already the equality word and says nothing of playing), and a bare
 `>` / `>>` (`>` is greater-than, `>>` and `>+` are old signs that explain themselves). `->>` for joining,
 after the shell's `>>` that appends, would also have worked; `+` says "add" without that background.
+
+## 2026-12-12: `( )` is a list inside data
+
+`'[(/8 /4)(/8 /8 /8)(/4 /8)]` reads as `'[ '[/8 /4] '[/8 /8 /8] '[/4 /8] ]`, with no space needed between
+groups. Not added: a name inside the brackets (`'[durations: …]`), since `'durations '[…] :=` already names
+data, and a literal that binds a name would be the one literal doing what `:=` is for.

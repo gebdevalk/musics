@@ -733,6 +733,9 @@
                          ;; inside data, a list of values, not a container
                          (-> s (update :stack pop) (flat/append-child (vec (:children (peek (:stack s))))))
                          (flat/pop-container s)))
+        ;; ( … ) inside data: a list, as a nested '[ … ]
+        :DataGroup   (let [s (walk-children (flat/push-container state :DATA) children)]
+                       (-> s (update :stack pop) (flat/append-child (vec (:children (peek (:stack s)))))))
         :Nil         (flat/append-child state nil)
         ;; ./. inside data: idem, the value before once more
         :Idem        (let [cs (:children (peek (:stack state)))]

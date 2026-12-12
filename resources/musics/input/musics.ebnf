@@ -128,8 +128,12 @@ Sequence    = <'['>  ws? (Id ws)? EdgeBar? Element (Sep Element)* EdgeBar? ws? <
 Parallel    = <'{'>  ws? (Id ws)? EdgeBar? ParElement (Sep? ParElement)* EdgeBar? ws? <'}'>
             | <'{'>  ws? (Id ws)                                                  ws? <'}'>
 
-Data        = <"'["> ws? (type ws)? (DataElement (ws DataElement)*)? ws? <']'>
+Data        = <"'["> ws? (type ws)? (DataItem (ws DataItem | DataGroup)*)? ws? <']'>
 type        = Name
+(* ( … ) inside data: a list, as '[ … ] there is, needing no space before or after it:
+   '[(/8 /4)(/8 /8 /8)] *)
+<DataItem>  = DataElement | DataGroup
+DataGroup   = <'('> ws? (DataItem (ws DataItem | DataGroup)*)? ws? <')'>
 
 (* X{ … }: a drum pattern, the parallel of its tracks. Optionally a name (beat:), a meter (4/4, from
    which the cells of a measure follow: a sixteenth note each) and a number of measures, then the
