@@ -45,14 +45,14 @@
 
 | Word | Does |
 |---|---|
-| `->` `->+` | play now (`play`: replacing what plays; `play+` `->+`: joining it) |
+| `->` `+>` | play now (`play`: replacing what plays; `play+` `+>`: joining it; `->+` is the older spelling of `+>`, `-\|>+` of `+\|>`) |
 | `x -\|>` | replace what plays at its end (or its repeat's current pass) |
 | `x \| -\|>` … `x \|\|\|\| -\|>` | at the next bar line of that strength: `\|` `\|\|` `\|\|\|` `\|\|\|\|` |
-| `x -\|>+` | the same, but joining: what plays goes on, a second part enters |
+| `x +\|>` | the same, but joining: what plays goes on, a second part enters |
 | `[bass: g a] -\|>` | named music: replaces only voice `:bass`, at the end of its own pass |
 | `x :bass -\|>` `x 1 -\|>` | as the voice with that id or index; alone, `:bass -\|>` restarts its own music |
 | `:bass <- 5 + -\|>` | fetch what a voice plays, change it, put it back at the boundary |
-| `->` `->+` `stop` | forget a staged `-\|>` (one waits at a time for each voice it replaces) |
+| `->` `+>` `stop` | forget a staged `-\|>` (one waits at a time for each voice it replaces) |
 | `x :bass ->` `x ^{ !mf } ->` | a voice's id on top: the voice to play as; a context on top: played under it |
 | `[~]` | loop |
 | `stop` `:bass stop` | stop all, or one voice |

@@ -94,7 +94,7 @@
   (testing "the old play signs say what replaced them"
     (is (re-find #"^>>: isn't a word; write -|>" (:error (run "[c] >>"))))
     (is (re-find #"^<<: isn't a word; write <<-" (:error (run "<<"))))
-    (is (re-find #"^>\+: isn't a word; write ->\+" (:error (run "[c] >+")))))
+    (is (re-find #"^>\+: isn't a word; write \+>" (:error (run "[c] >+")))))
   (testing "the names are gone"
     (doseq [w ["lt" "gt" "le" "ge" "eq" "ne" "neg" "add" "sub" "mul" "div"]]
       (is (re-find #"unknown word" (:error (run (str "1 2 " w)))) w))))
@@ -189,6 +189,8 @@
         (is (= 2 (count @(:voices engine/*engine*))) "the earlier voice keeps playing")
         (is (:ok (run "[g] ->+")) "->+ is play+")
         (is (= 3 (count @(:voices engine/*engine*))))
+        (is (:ok (run "[g] +>")) "+> is play+ too")
+        (is (= 4 (count @(:voices engine/*engine*))))
         (is (:ok (run "[g] ->")) "-> is play")
         (is (= 1 (count @(:voices engine/*engine*))) "play stops everything first")
         (run "pause")
@@ -357,6 +359,10 @@
           (Thread/sleep 300)
           (is (empty? (conductor/scheduled)) "-|>+ is taken at the bar line too")
           (is (= 2 (count @(:voices eng))) "and joins: the first voice goes on")
+          (run "[!tempo:240 c16 d | e f | g a b c d e f g] ->")
+          (run "[c16 d] | +|>")
+          (Thread/sleep 300)
+          (is (empty? (conductor/scheduled)) "+|> is -|>+ under its new name")
           (run "[c d] -|>")
           (run "stop")
           (is (empty? (conductor/scheduled)) "stop also forgets a staged play")
@@ -615,7 +621,7 @@
 
 
 (deftest the-dotted-play-signs-say-what-replaced-them
-  (doseq [[old new] [[".>" "->"] [".>+" "->+"] [".>>" "-|>"] [".>>+" "-|>+"] [".<" "<-"] [".<<" "<<-"]]]
+  (doseq [[old new] [[".>" "->"] [".>+" "+>"] [".>>" "-|>"] [".>>+" "+|>"] [".<" "<-"] [".<<" "<<-"]]]
     (is (= (str old ": isn't a word; write " new) (first (str/split-lines (:error (run (str "[c] " old)))))) old)))
 
 ;; R! refuses to redefine an id other stored parts use; R!! does it and says which

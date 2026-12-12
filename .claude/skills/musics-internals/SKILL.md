@@ -46,7 +46,7 @@ it, just passes it through.
 - Every signal carries `:at`, when it is due (`System/nanoTime`), so
   an action can start material exactly there:
   `musics.engine/play-from!` replaces what plays with a voice whose
-  `:t` 0 is that moment (or, joining, adds one) — mu's `-|>`/`-|>+`
+  `:t` 0 is that moment (or, joining, adds one) — mu's `-|>`/`+|>`
   (`musics.mu.material/stage!`).
 - **`musics.engine/schedule-tx!`** — the primary use case: `(schedule-tx!
   id phase)` moves every voice that crosses `[id phase]` onto whatever
@@ -337,7 +337,7 @@ is made at that leaf's onset: `walk-source` hands the source a memoized lookup
 (`context/getter`) bound at the walk's `:onset`, `resolve` reads the contexts at the
 same `:onset`, and the other inputs are read as they are at that leaf
 (`:voice/input` `!` is heard on the next leaf). Under `^{ !tempo:120 }` it plays as
-`[ctx source]`; it starts now (`->`, not `-|>`) or `1/8 later` (`'hoke $ctx 1/8 later :B ->+`: a start
+`[ctx source]`; it starts now (`->`, not `-|>`) or `1/8 later` (`'hoke $ctx 1/8 later :B +>`: a start
 delay in whole notes, taken beside the context, at the tempo it plays under; the voice's onset counts
 from its own start, and the voices one input starts share one start moment, `eval/*start-moment*`, so
 the delay is exact), and a start that fails is refused

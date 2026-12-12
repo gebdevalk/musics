@@ -112,12 +112,15 @@ BarLine = #'\|{1,4}'
    to the group only; what it does not set itself comes from the sequence
    around it. It is an element of a Sequence only: the
    ( at mu's top level is mu's own group. *)
-Grouping    = <'('> ws? EdgeBar? Element (Sep Element)* EdgeBar? ws? <')'>
+Grouping    = <'('> ws? EdgeBar? SeqItem (Sep SeqItem)* EdgeBar? ws? <')'>
+(* groups may sit side by side with no space between: [(c8 d4)(e8 f g)]. Only after a group:
+   a note's own ( slur is glued to it, and must stay one. *)
+<SeqItem>   = Element | Grouping Grouping+
 
 Context     = <'^{'> ws? (Id ws)?  Instruction (ws Instruction)* ws? <'}'>
             | <'^{'> ws? (Id ws)                                 ws? <'}'>
 
-Sequence    = <'['>  ws? (Id ws)? EdgeBar? Element (Sep Element)* EdgeBar? ws? <']'>
+Sequence    = <'['>  ws? (Id ws)? EdgeBar? SeqItem (Sep SeqItem)* EdgeBar? ws? <']'>
             | <'['>  ws? (Id ws)                                          ws? <']'>
 
 (* ParElement's alternatives (Context/Sequence/Reference/Instruction/
@@ -128,8 +131,12 @@ Sequence    = <'['>  ws? (Id ws)? EdgeBar? Element (Sep Element)* EdgeBar? ws? <
 Parallel    = <'{'>  ws? (Id ws)? EdgeBar? ParElement (Sep? ParElement)* EdgeBar? ws? <'}'>
             | <'{'>  ws? (Id ws)                                                  ws? <'}'>
 
-Data        = <"'["> ws? (type ws)? (DataElement (ws DataElement)*)? ws? <']'>
+Data        = <"'["> ws? (type ws)? (DataItem (ws DataItem | DataGroup)*)? ws? <']'>
 type        = Name
+(* ( … ) inside data: a list, as '[ … ] there is, needing no space before or after it:
+   '[(/8 /4)(/8 /8 /8)] *)
+<DataItem>  = DataElement | DataGroup
+DataGroup   = <'('> ws? (DataItem (ws DataItem | DataGroup)*)? ws? <')'>
 
 (* X{ … }: a drum pattern, the parallel of its tracks. Optionally a name (beat:), a meter (4/4, from
    which the cells of a measure follow: a sixteenth note each) and a number of measures, then the
@@ -558,8 +565,10 @@ DurationNum     = #'[1-9][0-9]{0,2}\.*' DurationRatio?
    base duration AND ratio the previous note last wrote, until an
    explicit new Duration appears -- that inheritance is walk-time
    behavior (walker), this rule only defines the syntax
-   itself. *)
+   itself. A whole number is a ratio over 1: r1*4 is the rest R1*4 (four
+   whole notes), c4*2 a half note. *)
 DurationRatio   = <'*'> Ratio
+                | <'*'> Int !'/'
 
 (* BareDuration: a duration value with no pitch attached, e.g. /4, /8,
    /16., authored as pure data inside a Data container -- a talea (an

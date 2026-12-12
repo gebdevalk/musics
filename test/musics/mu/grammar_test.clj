@@ -39,7 +39,7 @@
         "or with + and a letter")
     (is (= [[:SignedInt "+5"]] (items "+5")) "+ and a digit stays a number")
     (is (= [[:Word "tool/[*]"]] (items "tool/[*]")) "ns/symbol word")
-    (doseq [w ["->" "->+" "-|>" "-|>+" "[*]" "[/]" "[+]" "[%]" "[?]" "[~]" "{+}" "[M]" "[H]" "[T]" "[!]" "[|]" "[||]" "[\\]" "[I]" "[RI]" "*" "+" "-" "/" "," "." ".s" ".." "<>" "<-" "->" "<<-" "<" ">" ">>" ">>+" ">+" "<<" "1+" "1-" "2dup" "2drop" "-rot" "<=" ">=" "=" "R!" "R@" "!" "@" "[_]"]]
+    (doseq [w ["->" "->+" "+>" "+|>" "-|>" "-|>+" "[*]" "[/]" "[+]" "[%]" "[?]" "[~]" "{+}" "[M]" "[H]" "[T]" "[!]" "[|]" "[||]" "[\\]" "[I]" "[RI]" "*" "+" "-" "/" "," "." ".s" ".." "<>" "<-" "->" "<<-" "<" ">" ">>" ">>+" ">+" "<<" "1+" "1-" "2dup" "2drop" "-rot" "<=" ">=" "=" "R!" "R@" "!" "@" "[_]"]]
       (is (= [[:Word w]] (items w)) w))))
 
 (deftest an-empty-line-and-the-measures-word
@@ -52,6 +52,22 @@
   (is (= [[:KeyValue "D.major"] [:KeyValue "B&.minor"] [:KeyValue "f#.harmonic-minor"]] (items "D.major B&.minor f#.harmonic-minor")))
   (is (= [:Note] (tags "D")) "without a scale it is the note")
   (is (g/failure? (g/parse "Bb.major")) "b is no flat: write B&"))
+
+(deftest a-group-inside-data-is-a-list
+  (is (= [:Data :DataGroup :DataGroup :DataGroup]
+         (mapv #(if (vector? %) (first %) %) (first (items "'[(/8 /4)(/8 /8 /8)(/4 /8)]"))))
+      "no space needed between groups")
+  (is (= [:Data] (first (items "'[]"))))
+  (is (some? (first (items "'[(a b) (c (d e))]"))) "groups nest"))
+
+(deftest groups-in-a-seq-may-touch
+  (is (= [:Sequence :Grouping :Grouping :Grouping]
+         (mapv #(if (vector? %) (first %) %) (first (items "[(c8 d4)(e8 f g)(a)]"))))
+      "no space needed between groups")
+  (is (= [:Grouping :Grouping]
+         (into [] (comp (filter vector?) (map first)) (rest (first (items "[(c8 d4) (e8 f g)]")))))
+      "a space is still fine")
+  (is (g/failure? (g/parse "[c4(d e)]")) "only after a group: a note's ( is its slur"))
 
 (deftest literals-are-musics-text
   (is (= [:Sequence] (tags "[c4 d e]")))

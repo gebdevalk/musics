@@ -1454,6 +1454,12 @@
   [ps]
   (let [dur  (first (filter #(= :duration (:part %)) ps))
         _    (when (:endless dur) (e/mu-error "zip: endless durations, not a loop -- take some first"))
+        groups (when (and (not (:loop dur)) (seq (:els dur)) (every? sequential? (:els dur)))
+                 (mapv count (:els dur)))
+        ps   (if groups
+               (mapv #(if (= :duration (:part %)) (update % :els (fn [g] (vec (mapcat identity g)))) %) ps)
+               ps)
+        dur  (first (filter #(= :duration (:part %)) ps))
         n    (when-not (:loop dur) (count (vec (:els dur))))
         ps   (for [{:keys [part els endless] :as p} ps]
                (cond
@@ -1462,8 +1468,12 @@
                          (when (empty? els) (e/mu-error "zip: no" (name part) "to take"))
                          (assoc p :els els))))
         n    (or n (apply mtools/lcm-multiple (map (comp count :els) ps)))
-        notes (line (for [i (range n)]
-                      (note-of (into {} (for [{:keys [part els]} ps] [part (els (mod i (count els)))])))))]
+        leaves (for [i (range n)]
+                 (note-of (into {} (for [{:keys [part els]} ps] [part (els (mod i (count els)))]))))
+        notes (if groups
+                (line (map group-of (first (reduce (fn [[out ls] k] [(conj out (take k ls)) (drop k ls)])
+                                               [[] leaves] groups))))
+                (line leaves))]
     (if (:loop dur) (repetition notes :infinite []) notes)))
 
 (defn- bundle-of

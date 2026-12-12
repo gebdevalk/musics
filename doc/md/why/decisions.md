@@ -4136,3 +4136,27 @@ patterns added one at a time stay in step (they share the window's tempo). Patte
 are not looked at.
 Decided against (for now): a "Play all" button over ticked patterns, which starts them together but
 makes adding one restart them all.
+
+## 2026-12-09: `r1*4` is `R1*4`
+
+A duration's factor took only a ratio (`c8*2/3`), so `r1*4` was refused while `R1*4` worked, and mu printed
+`R1*4` as `r1*4/1`. `DurationRatio` now also takes a whole number (`*4` is `*4/1`; `c4*2` is a half note).
+On a rest a whole factor reads as `R` does: the length is `value * n`, and the next note keeps the duration
+it had before the rest (`walker/whole-factor?`), where `c8*2/3 d e` goes on as a triplet. A ratio factor
+on a rest still carries on, as on a note.
+Left out: `r*4` (a bar of the meter times n), which stays `R*4`'s; a lowercase rest has no meter to read.
+
+## 2026-12-10: joining is a `+` in front: `+>` and `+|>`
+
+The play signs now pair up: `-` replaces what plays, `+` joins it, a `|` in the middle waits for the
+boundary, so `->` `-|>` `+>` `+|>`. `->+` and `-|>+` stay as the same words under their older names, and
+`>+` / `>>+` / `.>+` / `.>>+` (not words, they say what replaced them) now point at `+>` and `+|>`.
+Decided against: `=>` for playing (`=` is already the equality word and says nothing of playing), and a bare
+`>` / `>>` (`>` is greater-than, `>>` and `>+` are old signs that explain themselves). `->>` for joining,
+after the shell's `>>` that appends, would also have worked; `+` says "add" without that background.
+
+## 2026-12-12: `( )` is a list inside data
+
+`'[(/8 /4)(/8 /8 /8)(/4 /8)]` reads as `'[ '[/8 /4] '[/8 /8 /8] '[/4 /8] ]`, with no space needed between
+groups. Not added: a name inside the brackets (`'[durations: …]`), since `'durations '[…] :=` already names
+data, and a literal that binds a name would be the one literal doing what `:=` is for.

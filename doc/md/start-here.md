@@ -8,6 +8,7 @@ have what you need.
 
 | You | Read | You can then |
 |---|---|---|
+| A musician who does not program | [course.md](course.md) | work through three levels, beginner to pro, with exercises |
 | Never started it | [README.md](../../README.md) quick start | run `lein mu`, play a part, store it, stop |
 | Want sound that works | [setup.md](setup.md) | use Fluidsynth (Gervill needs no setup) |
 | New, want a tour | [tutorial.md](tutorial.md) | write, play, change and keep a piece; open the GUI |
@@ -22,6 +23,7 @@ have what you need.
 | Want to know how material is read (time, next) | [algo-access.md](algo-access.md) | see which algorithms are lazy, seekable or stateful |
 | Want one technique | [blending.md](blending.md), [counterpoint.md](counterpoint.md), [row-forms.md](row-forms.md), [grid.md](grid.md) | use it on its own |
 | Want something that changes while it plays | [pull-voice.md](pull-voice.md), [hoketus-dynamic.md](hoketus-dynamic.md) | write a voice as a function of the onset |
+| Want to read the Clojure | [implementation.md](implementation.md) | follow the advanced constructs (protocols, lazy streams, the sender thread, the interpreter) |
 | Want to know how it works | [walk-through.md](walk-through.md), [domain.md](domain.md), [grammar-notes.md](grammar-notes.md) | follow one piece from text to sound |
 | Want to change the code | [../../CLAUDE.md](../../CLAUDE.md), [namespace.md](namespace.md), [decisions.md](why/decisions.md) | know where things live and why |
 

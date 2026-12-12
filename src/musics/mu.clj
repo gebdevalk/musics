@@ -199,7 +199,7 @@
              "about    'about tempo' says what a name is -- a word, parameter, mark, instrument -- and where it can appear"
              "start    gervill (default) connects to the JVM's own synth, fluidsynth to an external synthesizer"
              "play     'x ->' plays immediately, 'x -|>' at the next boundary, 'x | -|>' at the next |"
-             "         'x ->+' joins now and 'x -|>+' joins at the boundary"
+             "         'x +>' joins now and 'x +|>' joins at the boundary"
              "         '[id: …] ->' replaces only :id"
              "stop     Alt+."
              "pause    Alt+, (again resumes)"
