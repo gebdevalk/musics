@@ -31,6 +31,7 @@
             [musics.common.music-data :as data]
             [musics.common.context-keys :as ck]
             [musics.common.music-elements :as el]
+            [musics.common.tuning :as tuning]
             [musics.pattern :as pattern]
             [musics.input.reader.leaf-parser :as leaf]
             [musics.input.reader.builder :as flat]
@@ -610,7 +611,7 @@
 ;; ============================================================
 
 (declare with-at walk-context walk-reference
-         walk-bang-const walk-assignment walk-key-assignment walk-invalidate
+         walk-bang-const walk-assignment walk-key-assignment walk-tuning-assignment walk-invalidate
          walk-partial
          walk-note walk-degrees walk-chord walk-chord-symbol walk-rest walk-multi-rest walk-drum
          walk-bareword walk-primitive walk-container-field
@@ -813,6 +814,7 @@
         :BangConst    (with-at walk-bang-const state children)
         :Assignment   (with-at walk-assignment state children)
         :KeyAssignment (with-at walk-key-assignment state children)
+        :TuningAssignment (with-at walk-tuning-assignment state children)
         :Invalidate   (walk-invalidate    state children)
         :Partial      (walk-partial       state children)
         :BarLine      (flat/append-child state (d/bar (count (first children))))
@@ -1298,6 +1300,13 @@
         (c/ctx-append ctx "Key" t ks :fixed)
         state')
       state)))
+
+(defn- walk-tuning-assignment [state children]
+  (let [spec (second (find-child children :TuningSpec))
+        ctx  (flat/current-context state)
+        t    (point-time state children)]
+    (c/ctx-append ctx "tuning" t (tuning/tuning spec) :fixed)
+    (flat/append-child state {:type :assignment :key :tuning :val spec :raw (str "!tuning:" spec)})))
 
 ;; ============================================================
 ;; Leaf nodes

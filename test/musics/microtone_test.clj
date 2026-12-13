@@ -2,7 +2,9 @@
   "Pitches between the keys: c%25 (a percent of a semitone), a fractional MIDI number as a note
    (60.25/4), how they print and read back, and how they sound: a pitch bend on a channel of its
    own for each distinct bend, the range set first (musics.midi.channels/micro-groups)."
-  (:require [clojure.test :refer [deftest is testing use-fixtures]]
+  (:require [clojure.string :as str]
+            [musics.common.tuning :as tn]
+            [clojure.test :refer [deftest is testing use-fixtures]]
             [musics.midi.channels :as ch]
             [musics.midi.file :as midi-file]
             [musics.mu.eval :as e]
@@ -114,3 +116,60 @@
   (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "[$1]")))
   (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "[c d S[5 3]]")) "note names or degrees, not both")
   (is (thrown-with-msg? Exception #"degree 200 .* off the MIDI keys" (doall (sounded "S[200]")))))
+
+(defn- heard
+  "The pitches x plays, to two decimals."
+  [x]
+  (mapv (fn [ps] (mapv #(/ (Math/round (* 100.0 %)) 100.0) ps)) (sounded x)))
+
+(deftest a-tuning-retunes-the-keys-as-they-play
+  (is (= [[60.0] [63.86] [67.02]] (heard "[!tuning:just c e g]")) "pure third and fifth on C")
+  (is (= [[62.0] [64.04] [65.86]] (heard "[!K:D.major !tuning:just d e f]")) "the table starts on the tonic")
+  (is (= [[61.12] [63.86] [65.9]] (heard "[!K:D.major !tuning:just.C d& e f]")) "or where it is told")
+  (is (= [[63.86]] (heard "[!tuning:just e]")))
+  (is (= [[64.0]] (heard "[!tuning:just !tuning:12edo e]")))
+  (is (= [[64.08]] (heard "[!tuning:pythagorean e]")))
+  (is (= [[60.0 63.86 66.97]] (heard "[!tuning:meantone <c e g>]")))
+  (is (= [[64.11]] (heard "[!tuning:just e%25]")) "cents on top of the tuned key")
+  (is (= [[61.86]] (heard "[!tuning:just d%-18]")) "from the nearer key's place")
+  (is (= [[63.86]] (heard "[!tuning:just 64.0]")) "numbers too")
+  (is (= [[60.0] [63.86] [67.02]] (heard "S[!tuning:just 1 3 5]")) "and degrees")
+  (is (= [[60.0] [63.86]] (heard "[c e] ^{ !tuning:just } with")) "a context around")
+  (is (= [[76.0]] (heard "[!tuning:12edo e']"))))
+
+(deftest the-table-follows-a-transpose
+  (is (= [[62.0] [65.86]] (heard "[!t:2 !tuning:just c e]")) "C's third, a tone up, is as pure"))
+
+(deftest drums-are-left-alone
+  (is (= (sounded "[x4\\kick x]") (sounded "[!tuning:just x4\\kick x]"))))
+
+(deftest a-tuning-is-written-back
+  (is (= "[!tuning:just.D C4/4]" (run "[!tuning:just.D c]")))
+  (is (= "just.D" (run "[!tuning:just.D c] :tuning setting")) "a setting prints by name")
+  (is (= "^{ !tuning:just !tuning:meantone@1 }" (run "| :duration '[1/1 1/1] :tuning '[\"just\" \"meantone\"] >ctx")))
+  (is (thrown-with-msg? Exception #"no tuning nope: 12edo, just" (e/run-text [] "[!tuning:nope c]"))))
+
+(deftest a-scala-file-of-twelve-pitches-is-a-tuning
+  (let [scl   (str "! a comment\ntwelve\n 12\n!\n"
+                   (str/join "\n" (concat ["100.0" "9/8 a ratio" "300." "400.0" "500.0" "600.0" "700.0"
+                                           "800.0" "900.0" "1000.0" "1100.0"]
+                                          ["2/1"]))
+                   "\n")
+        cents (tn/parse-scl scl)]
+    (is (= 12 (count cents)))
+    (is (= 0.0 (first cents)))
+    (is (< 203.9 (nth cents 2) 203.92))
+    (is (thrown-with-msg? Exception #"needs 12 pitches, this scale has 5" (tn/parse-scl "five\n5\n1\n2\n3\n4\n2/1\n")))
+    (let [f (java.io.File. "tunings/mu-test.scl")
+          made (not (.isDirectory (.getParentFile f)))]
+      (.mkdirs (.getParentFile f))
+      (try (spit f scl)
+           (is (= [[62.04]] (heard "[!tuning:mu-test d]")))
+           (finally (.delete f) (when made (.delete (.getParentFile f))))))))
+
+(deftest the-tunings-that-come-with-mu-read
+  (let [names (for [f (.listFiles (java.io.File. "tunings"))] (str/replace (.getName f) ".scl" ""))]
+    (is (= ["19edo" "harmonics" "kirnberger" "rast" "septimal" "vallotti" "werckmeister" "young"] (sort names)))
+    (doseq [n names
+            :let [cents (:cents (tn/tuning n))]]
+      (is (and (= 12 (count cents)) (apply < cents) (< (last cents) 1200)) n))))

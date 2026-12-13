@@ -60,6 +60,7 @@
             [musics.common.context-keys :as ck]
             [musics.common.music-data :as data]
             [musics.common.music-elements :as el]
+            [musics.common.tuning :as tn]
             [musics.repo :as repo]))
 
 (defn humanize
@@ -257,7 +258,8 @@
 (def ^:private leaf-keys+defaults
   "What resolve-leaf samples on top of common-keys+defaults."
   {:instrument (dflt :instrument) :transposition (dflt :semitones)
-   :octave (dflt :octave) :panning (dflt :panning)})
+   :octave (dflt :octave) :panning (dflt :panning)
+   :tuning nil :Key nil})
 
 (defn- as-strings
   "m with its keyword keys as the strings a context stores them under."
@@ -342,10 +344,20 @@
            :dur-secs   dur-secs
            :dur-played dur-played)))
 
+(defn- tuned
+  "pitches as tuning sounds them. Its table starts on the tonic of the key in force, moved as
+   the notes are by a transpose around them."
+  [pitches tuning key shift]
+  (if (:cents tuning)
+    (let [tonic (+ (:tonic-pc (:signature key) 0) shift)]
+      (mapv #(tn/tune tuning tonic %) pitches))
+    pitches))
+
 (defn- resolve-leaf
   [{:keys [part chain-links]} channel onset structural-time]
   (let [{:keys [volume dur-secs dur-played meter partial instrument transposition octave panning
-                micro humanization swing swingUnit groove accent accentDepth]}
+                micro humanization swing swingUnit groove accent accentDepth]
+         :as sampled}
         (resolve-common part chain-links structural-time leaf-strs)
         final-vel  (ck/volume->midi (+ volume (or (:dynamic part) 0)))
         program    (if (vector? instrument) (mapv int instrument) (int instrument))
@@ -358,7 +370,8 @@
      ;; !transpose: anywhere -- mapv-ing +0 over every note's pitches
      ;; would still allocate a whole new, element-wise-identical
      ;; vector, on every single note, for nothing.
-     :pitches    (if (zero? transpose) (:pitches part) (mapv #(+ % transpose) (:pitches part)))
+     :pitches    (tuned (if (zero? transpose) (:pitches part) (mapv #(+ % transpose) (:pitches part)))
+                        (:tuning sampled) (:Key sampled) (+ transpose (:key-shift part 0)))
      :velocity   final-vel
      :dur-secs   dur-secs
      :dur-played dur-played

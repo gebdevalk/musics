@@ -4181,3 +4181,13 @@ as it does a letter's implied accidental. Decided against: `$1` among note names
 `$` already means the segno, a local and a pitch-class set); `$[ … ]` (taken by pitch-class sets); a wall
 function for the scale (a voice has one wall slot, which live voices use); counting from 0; and an
 `S[ ]` among note names inside `[ ]` (a seq is one or the other; settings go inside the `S[ ]`).
+
+## 2026-12-13: a tuning is a table of twelve keys, applied to the MIDI number as it plays
+
+`!tuning:` gives the twelve keys their pitches; notes, words and printing stay in 12-note numbers,
+and everything that sounds goes through one lookup. The table starts on the key's tonic (realistic
+instruments fix it; `!tuning:just.C` does too). Decided against: a chain tuning <- scale <- key in
+the domain, with each note keeping its spelling so that `c#` and `d&` could differ (every word and
+importer would carry it); a tuned key stored in the context (a tuning and a key are set in different
+places and inherit apart). The cost: `c#` is `d&`, and a tuning of another size needs a mapping
+onto the twelve keys, not built.

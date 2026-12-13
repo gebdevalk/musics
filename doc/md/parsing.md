@@ -133,6 +133,17 @@ rests, instructions and a nested `S[ ]` work as in `[ ]`. There is no `S{ }`: pa
 as long as they are at their own pitches; after a word has changed a pitch (`+`, `[I]`) the notes
 print as pitches. A degree that sounds off the MIDI keys is an error.
 
+**Tunings.** `!tuning:` says what the twelve keys of an octave sound: `12edo` (equal temperament,
+the default), `just`, `pythagorean`, `meantone` (quarter-comma), or a Scala file of twelve pitches,
+`!tuning:werckmeister` reading `werckmeister.scl` here or in `tunings/`, which holds `werckmeister`,
+`kirnberger`, `vallotti`, `young` (temperaments made for one start: `!tuning:vallotti.C`), `septimal`,
+`harmonics`, `rast` and `19edo`. It is a context setting,
+so it is inherited, can change along a line and be set in `^{ }`. Every pitched note is tuned as it
+plays, however it was written; drums are not, and the note itself (what words and printing see)
+does not change. The table starts on the tonic of the key in force, which keeps its equal-tempered
+pitch: under `!tuning:just`, E is 63.86 in C major and 64.04 in D major. `!tuning:just.D` starts it
+on D whatever the key. Cents written on a note (`e%25`) are added to the tuned pitch.
+
 **Key-implied accidentals.** A bare letter takes the accidental its key
 implies, as on a real staff: under `!key:D.major`, `f` and `c` sound as
 F# and C#. An accidental written on the note always wins. `!acc:explicit`

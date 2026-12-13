@@ -1,6 +1,6 @@
 # Microtones: a plan
 
-Status: step 1 built on branch `microtones` (the `%` and fractional-number notation, printing, transposing, bend output live and in files) and so are degrees, `S[ … ]`, in the key's scale; tunings and the single-note/octave messages are not. Decisions and what is still open are at the end.
+Status: step 1 built on branch `microtones` (the `%` and fractional-number notation, printing, transposing, bend output live and in files) and so are degrees, `S[ … ]`, in the key's scale, and tunings of twelve keys, `!tuning:`; other sizes and the single-note/octave messages are not. Decisions and what is still open are at the end.
 
 The goal: write and play pitches that fall between the twelve keys, measured in **cents**
 (1200 to the octave, 100 to an equal-tempered semitone), and tune whole scales the way the
@@ -72,15 +72,31 @@ tuning, not the input to composing.
 - Out of the MIDI keys is an error that names the degree.
 - No `S{ }`; parts are `{S[…] S[…]}`. A seq is note names or degrees: `S[ ]` is not read inside `[ ]`.
 
-### 3. Tuning as a value and as a setting
+### 3. Tuning (built, for twelve keys)
 
-- **`"31edo.scl" tuning`** reads a Scala file and leaves a *tuning* value on the stack: the period
-  and the degrees in cents. With a `.kbm`, `"x.kbm" mapping` is the second half.
-- **Built in**: `n edo` (n equal divisions of the octave), `just` (a few ratio sets), `cents`
-  and `ratio` converters, `hz>` and `>hz`.
-- **A `:tuning` setting in the tctx**, scoped like the others (per voice: `:bass/tuning`). It
-  names the tuning in force; it can change over time like any curve. Default is 12-edo, so
-  nothing existing changes meaning.
+Every way of writing a pitch gives a MIDI number; the tuning is applied to that number when the
+note plays.
+
+```
+note with accidental  ─┐
+pitch with cents      ─┼─>  MIDI number (+ cents)  ->  tuning  ->  pitch played
+degree (via the key)  ─┘
+```
+
+- **A tuning is a table**: what each of the twelve keys of an octave sounds, in cents above the
+  table's start. It knows nothing of scales or of how a note was written. A scale does its work
+  before, in the key, where a degree becomes a number.
+- **`!tuning:`** is a context setting, default `12edo`.
+- **The table starts on the tonic** of the key in force, which keeps its equal-tempered pitch; a
+  transpose around the notes moves the start with them. `!tuning:just.D` fixes it.
+- **Sources**: `12edo`, `just` (5-limit), `pythagorean`, `meantone` (quarter-comma), and Scala
+  `.scl` files of twelve pitches repeating at the octave.
+- A pitch between two keys takes the place of the nearer one, halfway the lower's.
+
+`c#` and `d&` are one number and so one pitch, as on a keyboard.
+
+**Not built**: other sizes (31edo, slendro). They need a mapping of the twelve keys to their steps,
+a selection from the tuning or a `.kbm` file.
 
 ### 4. Sounding it
 
@@ -160,7 +176,7 @@ the output takes it. Both Gervill and Fluidsynth are measured above, and behave 
 2. Tuning values: `.scl` and `.kbm` reading (with the spec's edge cases: comments with `!`, a
    ratio with no `/`, an `x` in a map), `edo`, `just`, the converters. Test against published
    Scala files (a few go in `dev-resources/fixtures/`).
-3. The `:tuning` setting and `steps`; the resolve step that gives a note its cents.
+3. The `:tuning` setting and the resolve step that gives a note its cents (done).
 4. The engine: bend per channel (works everywhere), then MTS, then `:auto`.
 5. The mod-*n* generalization of the pitch-class words; GUI (the Settings window follows the
    tctx by itself).
@@ -180,14 +196,13 @@ the output takes it. Both Gervill and Fluidsynth are measured above, and behave 
 1. **Output**: octave tuning (2-byte) for a tuning of twelve pitch classes, bend for individual
    notes and a few offsets, the single-note change for arbitrary pitches that sound together;
    Gervill and Fluidsynth behave alike, so one implementation serves both.
-2. **First version**: the notation (`c%25`, `60.25`, `$n`), printing, transposing, a MIDI file with
+2. **First version**: the notation (`c%25`, `60.25`), printing, transposing, a MIDI file with
    bend, live playback by bend. Tunings (`.scl`, `.kbm`) and the single-note and octave messages
    come in step two.
 3. **Rounding**: the fraction of a semitone is kept exact (a ratio) in the domain, rounded only
    when sent (bend ≈ 0.012 cent a step at ±2, MTS ≈ 0.006).
 4. **Relative pitch**: a `%` offset applies to its own note only.
-5. **Scales that are not 12 notes**: degrees and step numbers only; no note names for other
-   tunings.
+5. **Scales that are not 12 notes**: degrees only; no note names for other tunings.
 6. **Pitch-class words** (`$[047]`, prime form, interval vector) stay mod 12; a microtonal pitch is
    read as its nearest semitone there, and a 24-tone set is an error until asked for.
 7. **Bend range**: mu sends RPN 0 with ±2 semitones itself, on a channel before the first bend
@@ -196,8 +211,12 @@ the output takes it. Both Gervill and Fluidsynth are measured above, and behave 
 9. **Importers** (LilyPond `cih`/`ceh`, ABC `^/`/`_/`): later, read as `%50` / `%-50`.
 10. **Degrees**: `S[ … ]` as above: numbers, 1-based, the scale named by context (the key's for
     now), out of range is an error.
+11. **Tuning**: a table of twelve keys applied to the MIDI number at playback, starting on the key's
+    tonic unless the setting names a start (section 3).
 
 ## Still open
 
-- How a context names a scale that is not a key's (a `.scl` scale, its root and reference), in step 2.
+- How the steps of a tuning of another size (31edo, slendro) are mapped onto the keys, and `.kbm`.
+- Sending a twelve-key tuning as the MTS octave message instead of a bend per note: a retuned
+  timbre now takes a channel for each distinct offset.
 - Whether a word should make `S[ ]` notes from plain numbers (`'[1 3 5]`), for the algorithms.

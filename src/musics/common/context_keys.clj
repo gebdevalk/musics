@@ -6,7 +6,8 @@
 
 (ns musics.common.context-keys
   (:require [musics.common.music-data :as data]
-            [musics.common.music-elements :as el]))
+            [musics.common.music-elements :as el]
+            [musics.common.tuning :as tuning]))
 
 ;; ============================================================
 ;; Context key defaults
@@ -59,6 +60,8 @@
       :default' "major" :aliases [:S] :category :world)
 (reg! :Tempo :int "Beats per minute"
       :quantity :tempo :aliases [:T :tempo] :category :world)
+(reg! :tuning :any "Tuning: what the twelve keys sound (!tuning:just, !tuning:just.D)"
+      :default' tuning/equal :category :world)
 (reg! :Voice :str "Voice name or selection"
       :default' "" :aliases [:V] :category :world)
 (reg! :Width :float "Stereo width 0.0-1.0"

@@ -376,7 +376,12 @@ VarName = #'(?!(prallmordent|prallprall|lineprall|prallup|pralldown|downprall|pr
    active on its own very first leaf, to seed where its first :bar
    crossing actually falls (see musics.engine's own comment on
    :partial-pending?). *)
-<Instruction> = BangConst | KeyAssignment | Assignment | Invalidate | Partial
+<Instruction> = BangConst | KeyAssignment | TuningAssignment | Assignment | Invalidate | Partial
+
+(* !tuning:just, !tuning:12edo, !tuning:werckmeister.D -- a tuning's name, which may begin
+   with a digit, and .D for where its table starts (musics.common.tuning) *)
+TuningAssignment = <'!tuning:'> TuningSpec At?
+TuningSpec       = #'[A-Za-z0-9_-]+(?:\.[A-Ga-g][#&]?)?'
 
 Partial = <'partial'> ws Duration
 
@@ -409,7 +414,7 @@ Assignment    = <'!'> AssignName Ramp
 CombinedRamp  = Direction DurationExpr <':'> Target
               | Direction CurvePrefix <':'> DurationExpr <':'> Target
 
-AssignName = #'(?!(?:Key|key|K|k)\b)[a-zA-Z][a-zA-Z0-9_]*'
+AssignName = #'(?!(?:Key|key|K|k|tuning)\b)[a-zA-Z][a-zA-Z0-9_]*'
 
 (* Invalidate: counterpart of ! -- !mf sets a context value, !/mf marks
    it no-longer-active from here on, so the search falls through to

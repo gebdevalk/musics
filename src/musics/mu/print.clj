@@ -10,6 +10,7 @@
    its first 16 elements and an ellipsis."
   (:require [clojure.string :as str]
             [musics.common.music-elements :as el]
+            [musics.common.tuning :as tn]
             [musics.domain :as d]
             [musics.input.reader.builder :as builder]
             [musics.input.reader.leaf-parser :as lp]
@@ -212,6 +213,7 @@
     (symbol? x)      (str "'" x)
     (instance? musics.common.music_elements.Key x) (el/key->str x)
     (instance? musics.common.music_elements.Meter x) (el/meter->str x)
+    (and (map? x) (contains? x :cents) (contains? x :root)) (tn/spec x)
     (and (map? x) (#{:PITCHED :REST :DRUM :LEAF} (:type x))) (leaf-text x)
     (and (map? x) (d/bar? x)) (apply str (repeat (:count x) "|"))
     (and (map? x) (d/jump? x)) (d/jump-text x)
