@@ -96,6 +96,8 @@ degree (via the key)  ─┘
   turn through a key of that shape (`C.pentatonic-major`).
 - **`.kbm`** beside the `.scl` gives the mapping instead, its start and reference frequency.
 - A pitch between two keys takes the place of the nearer one, halfway the lower's.
+- **`!a4:`** moves everything by one amount after the tuning. Precedence: 440, then a `.kbm`'s
+  reference frequency, then a written `!a4:`.
 
 `c#` and `d&` are one number and so one pitch, as on a keyboard.
 

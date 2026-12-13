@@ -23,13 +23,15 @@
 (defn- reg!
   "Register a context key. With :quantity, its default, range and scale
    come from musics.common.music-data/quantities; otherwise :default' is given."
-  [kw type description & {:keys [quantity default' aliases category]}]
+  [kw type description & {:keys [quantity default' aliases category limits]}]
   (let [q  (when quantity (data/quantity quantity))
         ck {:name (name kw)
             :type type
             :default (if q (:default q) default')
             :description description
             :range (when q [(:min q) (:max q)])
+            ;; bounds a written value must keep, for a key no slider shows
+            :limits limits
             :scale (:scale q)
             :aliases aliases
             :category (or category :leaf)}]
@@ -60,6 +62,8 @@
       :default' "major" :aliases [:S] :category :world)
 (reg! :Tempo :int "Beats per minute"
       :quantity :tempo :aliases [:T :tempo] :category :world)
+(reg! :a4 :float "The frequency of A, Hz (!a4:432); unset, 440 or what a .kbm tuning says"
+      :limits [300 600] :category :world)
 (reg! :tuning :any "Tuning: what the twelve keys sound (!tuning:just, !tuning:just.D)"
       :default' tuning/equal :category :world)
 (reg! :Voice :str "Voice name or selection"
@@ -174,6 +178,9 @@
             [lo hi] (:range ck)]
         (when (and lo hi (= :linear (:scale ck)) (not (<= lo v' hi)))
           (throw (ex-info (str (:name ck) " is " lo ".." hi ", got " v) {:key kw :value v})))
+        (when-let [[lo hi] (:limits ck)]
+          (when-not (<= lo v' hi)
+            (throw (ex-info (str (:name ck) " is " lo ".." hi ", got " v) {:key kw :value v}))))
         v')
       v)))
 

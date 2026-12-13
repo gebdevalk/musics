@@ -139,6 +139,12 @@ the default), `just`, `pythagorean`, `meantone` (quarter-comma), or a Scala file
 `kirnberger`, `vallotti`, `young` (temperaments made for one start: `!tuning:vallotti.C`), `septimal`,
 `harmonics`, `rast`, `19edo`, `slendro`, `pelog` and `divine9` (with its `.kbm`: fixed on C, A at 427.15 Hz).
 
+**The frequency of A.** `!a4:432` sets it, for 300 to 600 Hz. Unset, A stands at 440, or where a
+tuning's `.kbm` puts it (`divine9`: 427.15); a written `!a4:` wins over both. Every pitched note
+moves by the same amount, so a tuning keeps its intervals. Without a `.kbm` it is the
+equal-tempered grid the tuning stands on that moves: under `just` on C, C is that of A = 432 and
+A lies a just sixth above it.
+
 **Fewer than twelve pitches** are laid on the keys: five on C D E G A and seven on the white keys
 (counted from the table's start), any other number spread evenly. A key left out plays the pitch of
 the mapped key below it. `S[ ]` plays the steps in turn under a key of the same shape:

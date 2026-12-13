@@ -259,7 +259,7 @@
   "What resolve-leaf samples on top of common-keys+defaults."
   {:instrument (dflt :instrument) :transposition (dflt :semitones)
    :octave (dflt :octave) :panning (dflt :panning)
-   :tuning nil :Key nil})
+   :tuning nil :a4 nil :Key nil})
 
 (defn- as-strings
   "m with its keyword keys as the strings a context stores them under."
@@ -345,13 +345,17 @@
            :dur-played dur-played)))
 
 (defn- tuned
-  "pitches as tuning sounds them. Its table starts on the tonic of the key in force, moved as
-   the notes are by a transpose around them."
-  [pitches tuning key shift]
-  (if (:cents tuning)
-    (let [tonic (+ (:tonic-pc (:signature key) 0) shift)]
-      (mapv #(tn/tune tuning tonic %) pitches))
-    pitches))
+  "pitches as they sound: by tuning, whose table starts on the tonic of the key in force, moved
+   as the notes are by a transpose around them, then by the frequency of A when one is set."
+  [pitches tuning key shift a4]
+  (let [pitches (if (:cents tuning)
+                  (let [tonic (+ (:tonic-pc (:signature key) 0) shift)]
+                    (mapv #(tn/tune tuning tonic %) pitches))
+                  pitches)]
+    (if a4
+      (let [d (tn/reference-shift tuning a4)]
+        (mapv #(+ % d) pitches))
+      pitches)))
 
 (defn- resolve-leaf
   [{:keys [part chain-links]} channel onset structural-time]
@@ -371,7 +375,8 @@
      ;; would still allocate a whole new, element-wise-identical
      ;; vector, on every single note, for nothing.
      :pitches    (tuned (if (zero? transpose) (:pitches part) (mapv #(+ % transpose) (:pitches part)))
-                        (:tuning sampled) (:Key sampled) (+ transpose (:key-shift part 0)))
+                        (:tuning sampled) (:Key sampled) (+ transpose (:key-shift part 0))
+                        (:a4 sampled))
      :velocity   final-vel
      :dur-secs   dur-secs
      :dur-played dur-played

@@ -4192,3 +4192,10 @@ importer would carry it); a tuned key stored in the context (a tuning and a key 
 places and inherit apart). The cost: `c#` is `d&`. A scale of fewer than twelve pitches is laid on
 the keys (a key left out plays the one below, rather than falling silent or failing); of more than
 twelve, only a choice of twelve, as more keys to the octave would leave note names meaningless.
+
+## 2026-12-13: `!a4:` sets the frequency of A over the tuning's own
+
+440 unless a tuning fixes another (a `.kbm`), and a written `!a4:` over both. For a `.kbm` tuning
+its A then sounds at exactly that; for the others the equal grid moves, as their tonic stands on it
+(making their A exact would move the tonic with the key). Decided against: `!a4:` as a ratio to a
+`.kbm`'s own frequency (`!a4:432` would not give 432).

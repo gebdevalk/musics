@@ -182,3 +182,11 @@
           i (Math/floorMod (long (- k (or root start tonic))) 12)]
       (+ pitch (- (/ (nth cents i) 100.0) i)))
     pitch))
+
+(defn reference-shift
+  "The semitones a written A frequency a4 (Hz) moves a tuned pitch: from 440, on which the
+   keys of a tuning stand, or for a tuning a .kbm fixed, from what its A sounds -- so that A
+   then sounds at a4."
+  [{:keys [start] :as tuning} a4]
+  (- (/ (* 12 (Math/log (/ a4 440.0))) (Math/log 2.0))
+     (if start (- (tune tuning start 69) 69) 0)))

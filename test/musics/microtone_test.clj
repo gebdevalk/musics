@@ -213,3 +213,17 @@
       (fn [] (is (= [[68.0]] (heard "[!tuning:mu-ref 69.0]")) "the reference key at its frequency")))
     (with-files {"mu-bad.scl" scl "mu-bad.kbm" "5\n0\n127\n60\n60\n440.0\n2\n"}
       (fn [] (is (thrown-with-msg? Exception #"mu-bad.kbm: a mapping of 12 keys" (tn/tuning "mu-bad")))))))
+
+(deftest the-frequency-of-a
+  (let [hz (fn [text] (* 440.0 (Math/pow 2.0 (/ (- (ffirst (sounded text)) 69) 12.0))))
+        near (fn [a b] (< (abs (- a b)) 0.001))]
+    (is (near (hz "[69.0]") 440.0))
+    (is (near (hz "[!a4:432 69.0]") 432.0))
+    (is (near (hz "[!a4:432 57.0]") 216.0) "every note with it")
+    (is (near (hz "[!a4:432 !tuning:just 60.0]") (* 432 (Math/pow 2.0 (/ -9 12.0)))) "the grid a tuning stands on")
+    (is (near (hz "[!tuning:divine9 69.0]") 427.1484375) "a tuning's own frequency")
+    (is (near (hz "[!tuning:divine9 !a4:432 69.0]") 432.0) "written here, it wins")
+    (is (near (hz "[!tuning:divine9 !a4:432 60.0]") (/ 432.0 (/ 27 16))) "the tuning's intervals kept")
+    (is (= (sounded "[x4\\kick x]") (sounded "[!a4:432 x4\\kick x]")) "drums are not pitched")
+    (is (= "[!a4:432 C4/4]" (run "[!a4:432 c]")))
+    (is (thrown-with-msg? Exception #"a4 is 300..600" (e/run-text [] "[!a4:43 c]")))))
