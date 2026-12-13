@@ -107,6 +107,22 @@ would run together.
 [c4 f# b& cn']        // sharp, flat, natural (the accidental comes before the octave)
 ```
 
+**Between the keys.** `%n` after a pitch adds n percent of a semitone, so `n` is also the cents:
+`c%25` is C and a quarter of a semitone (MIDI 60.25), `d%-14` is D, 14 cents flat, `C4%50` a quarter
+tone up. It belongs to its own note, as an accidental does: in `[c%25 d]` the d follows the c, not
+the cents. It takes up to three digits, so a duration right after it needs the slash, as after an
+absolute octave: `c%25/4`. A fractional MIDI number is a note of its own inside a seq, `60.25/4`,
+`64.5` (the decimal point is what makes it one: `[1 2 3]` stays data written without its quote, and
+a bare number at mu's top level is a number). Such a pitch is the exact ratio of semitones (`241/4`),
+prints as the nearest key and the cents (`C4%25`, whole cents; halfway prints on the key below), and
+sounds as a pitch bend on a channel of its own for each bend, the range (RPN 0, ±2 semitones) sent
+first. In `'[ ]` data, whole and fractional numbers mix (`'[60.25 62]`).
+
+```mus
+[c4 c%25 d%-14 e%50/8]   // C4, then 25 cents up, 14 cents flat, a half-sharp eighth
+[60.25/4 62 64.5/8]      // the same notes as numbers (62 is no note: write 62.0 or D)
+```
+
 **Key-implied accidentals.** A bare letter takes the accidental its key
 implies, as on a real staff: under `!key:D.major`, `f` and `c` sound as
 F# and C#. An accidental written on the note always wins. `!acc:explicit`

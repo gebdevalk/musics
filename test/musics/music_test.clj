@@ -237,7 +237,8 @@
   (is (= "'[1 0 1/3]" (run "'[1 0 1/3]")))
   (is (= "{[C4/4 D4] [r C4 D4] [3:1[r1] C4/4 D4]}" (run "{[c d] [c d] [c d]} '[0 1/4 1/3] delays")) "delays takes it as it is")
   (is (= "'[1/3 0 1/4]" (run "'[1/3 0 1/4]")) "whole numbers anywhere in it")
-  (is (thrown-with-msg? Exception #"mixes" (e/run-text [] "'[1 0.5]")) "an int and a float are still two kinds"))
+  (is (= "'[1 0.5]" (run "'[1 0.5]")) "whole and fractional numbers mix, as floats")
+  (is (thrown-with-msg? Exception #"mixes" (e/run-text [] "'[1/4 0.5]")) "a ratio and a float are still two kinds"))
 
 (deftest a-key-is-guessed-from-the-pitch-classes
   (testing "music: the time each class sounds, correlated with the key profiles"

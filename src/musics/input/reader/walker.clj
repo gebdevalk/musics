@@ -177,15 +177,34 @@
       (el/key :C :major)
       (or (c/ctx-value-chain chain "Key" t) (el/key :C :major)))))
 
+(defn- cents-of
+  "The percent of a semitone a pitch's %n writes, as a ratio (c%25 is 1/4), 0 when none."
+  [pitch-children]
+  (if-let [c (some-> (first (filter #(tag? % :PitchCents) pitch-children)) second)]
+    (/ (parse-long (str/replace (subs c 1) #"[+/]" "")) 100)
+    0))
+
 (defn- resolve-pitch-from-tree
   "Resolve one written note against the walk's own running :last-pitch
    ref and key-for-mode's Key (for a bare letter's implied accidental).
-   A written accidental is always one of musics.ebnf's symbols."
+   A written accidental is always one of musics.ebnf's symbols. A %n adds
+   its fraction of a semitone to the pitch; the ref the next note resolves
+   from is the letter's own, without it."
   [pitch-children state]
   (let [chain (walk-key-chain state)
-        t     (duration state)]
-    (leaf/resolve-pitch (pitch-tuple pitch-children) @(:last-pitch state)
-                         (key-for-mode chain t))))
+        t     (duration state)
+        [midi ref] (leaf/resolve-pitch (pitch-tuple pitch-children) @(:last-pitch state)
+                                       (key-for-mode chain t))]
+    [(+ midi (cents-of pitch-children)) ref]))
+
+(defn- midi-pitch
+  "The MIDI number a MidiPitch node writes: whole when written whole, else the exact ratio."
+  [node]
+  (let [s (str/replace (second node) "/" "")
+        v (if (str/includes? s ".") (rationalize (bigdec s)) (parse-long s))]
+    (when (> v 127)
+      (throw (ex-info (str s " is above the top MIDI key (127)") {:midi s})))
+    v))
 
 (defn- pitch-class-of
   "The pitch class (0 .. 11) of a capital letter written without an octave, a
@@ -631,6 +650,9 @@
       ;; a whole number is a ratio: '[1 0 1/3] is a list of ratios
       (and (#{:int :ratio} current) (#{:int :ratio} type-kw))
       (assoc-in state [:stack idx :data-type] :ratio)
+      ;; whole and fractional numbers mix: '[60.25 62] is a list of floats
+      (and (#{:int :float} current) (#{:int :float} type-kw))
+      (assoc-in state [:stack idx :data-type] :float)
       :else (throw (ex-info
                      (str "Data container mixes " current " and " type-kw
                           " -- a Data container's elements must all share one type")
@@ -788,6 +810,7 @@
                                                         (first children))))
         ;; ---- Leaves ----
         :Note  (tag-ratio (walk-note  state children (node-text state node)))
+        :MidiNote (tag-ratio (walk-note state children (node-text state node)))
         :Chord (tag-ratio (walk-chord state children (node-text state node)))
         :ChordSymbol (tag-ratio (walk-chord-symbol state children (node-text state node)))
         :Rest      (let [st (walk-rest state children (node-text state node))]
@@ -1274,6 +1297,7 @@
   (let [ctx        (flat/current-context state)
         chain       (flat/current-context-chain state)
         pitch-node (find-child children :Pitch)
+        midi-node  (find-child children :MidiPitch)
         dur        (resolve-duration+ratio! state children)
         art        (extract-articulation children)
         slur-marks (extract-slur-marks children)
@@ -1281,6 +1305,17 @@
         overrides  (extract-overrides children)
         tied       (has-tie? children)]
     (cond
+      midi-node
+      (let [midi (midi-pitch midi-node)]
+        (reset! (:last-pitch state) (leaf/midi->ref (long (Math/floor (double midi)))))
+        (flat/append-child state
+                           (cond-> (assoc (d/pitched (or token (str "note-" midi))
+                                                  (or ctx (c/context)) dur [midi]
+                                                  (slur-articulation! state (articulation-ratio art) slur-marks)
+                                                  (when (map? art) (:dynamic art)) modifiers tied)
+                                          :ctx-chain chain)
+                             overrides (assoc :overrides overrides))))
+
       (and pitch-node (pulse-letter? pitch-node))
       (flat/append-child state
                          (assoc (d/skeleton (or token (str "pulse-" dur)) (or ctx (c/context)) dur 1 tied)

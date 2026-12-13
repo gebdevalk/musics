@@ -1,6 +1,6 @@
 # Microtones: a plan
 
-Status: a plan, nothing built. Branch `microtones`. Open questions are at the end; none is settled.
+Status: step 1 built on branch `microtones` (the `%` and fractional-number notation, printing, transposing, bend output live and in files); degrees `$n`, tunings and the single-note/octave messages are not. Decisions and what is still open are at the end.
 
 The goal: write and play pitches that fall between the twelve keys, measured in **cents**
 (1200 to the octave, 100 to an equal-tempered semitone), and tune whole scales the way the
@@ -51,7 +51,9 @@ tuning, not the input to composing.
   articulation. The offset belongs to that one note, as `#` does: it does not carry to the next
   note in a relative line. The grammar takes `%` and a signed integer as one token, ahead of the
   articulation rule.
-- **A bare number as a note**: `[60.25/4 62 64.5/8]`, a MIDI number with a duration. It is the value
+- **A bare number as a note**: `[60.25/4 62.0 64.5/8]`, a MIDI number with a duration. It needs its
+  decimal point: a whole number written bare stays refused (`[1 2 3]` is data without its quote, and
+  `[3/2 ( … )]` is checked as a tuplet slip), so `62.0` where `D4` would do. It is the value
   the algorithms and `zip` produce, and it reads back as printed. A pitch list may mix whole and
   fractional numbers (`'[60.25 62]`), which data refuses today (one element type per container).
 - **Scale degrees, `$n`**: `[$1/4 $3 $5 $3/2]`, the notated form of the step numbers in section 3,

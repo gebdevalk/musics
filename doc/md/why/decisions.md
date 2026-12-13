@@ -4160,3 +4160,15 @@ after the shell's `>>` that appends, would also have worked; `+` says "add" with
 `'[(/8 /4)(/8 /8 /8)(/4 /8)]` reads as `'[ '[/8 /4] '[/8 /8 /8] '[/4 /8] ]`, with no space needed between
 groups. Not added: a name inside the brackets (`'[durations: …]`), since `'durations '[…] :=` already names
 data, and a literal that binds a name would be the one literal doing what `:=` is for.
+
+## 2026-12-13: microtones are `%` after a note, and a fractional number is a note
+
+The notation chosen for pitches between the keys (plan: `doc/md/why/microtones.md`): `c%25`, a percent
+of a semitone (so the 25 is the cents, and 60.25 the MIDI number), and a fractional number as a note,
+`60.25/4`, for what the algorithms give. Decided against: `c+25` / `d-14` (a `-` after a note is an
+articulation, and a digit after the pitch would run into the duration) and quarter-tone accidental signs
+(`#` and `&` are taken; cents say every tuning). A bare *whole* number is not a note in a seq
+(`[1 2 3]` keeps its "numbers in a list are data" refusal, and `[3/2 ( … )]` its tuplet check), so the
+decimal point is what makes a number a note. A `%n` offset belongs to its note: the relative chain goes on
+from the letter. Played, the notes of one bend share a channel, each other bend takes one (a pitch bend is
+per channel), and the bend range is sent (RPN 0, ±2) before the first bend on a channel, live and in files.

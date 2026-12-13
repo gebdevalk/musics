@@ -69,7 +69,7 @@
    LilyPond's own \\relative default and this DSL's old plain-60 default."
   {:letter \c :octave 4})
 
-(defn- midi->ref
+(defn midi->ref
   "Best-effort {:letter :octave} for a plain MIDI int with no known
    spelling -- only needed at resolve-pitches-seq's public int-in
    boundary; the real walker chain threads the exact ref throughout via
@@ -159,14 +159,18 @@
      (let [combined (* ratio factor)]
        (str "1*" (numerator combined) "/" (denominator combined))))))
 
+(declare spell-pitch)
+
 (defn pitch->mus
   "A MIDI int -> absolute musics pitch text (\"C#4/\"), always with the
    '/' after the octave digit: without it, a following duration digit
    reparses as part of a wrong octave (see musics.input.abc-import/
    note->pitch-text). musics text has octaves 1-8, MIDI 24-119."
   [midi]
-  (let [{:keys [letter accidental octave]} (midi->spelling midi)]
-    (str (str/upper-case letter) accidental octave "/")))
+  (if (integer? midi)
+    (let [{:keys [letter accidental octave]} (midi->spelling midi)]
+      (str (str/upper-case letter) accidental octave "/"))
+    (spell-pitch midi nil nil)))
 
 (def ^:private accidental-text {-2 "&&" -1 "&" 0 "" 1 "#" 2 "##"})
 
@@ -207,13 +211,27 @@
   [ks]
   (boolean (and ks (some #(neg? (el/key-letter-offset ks %)) data/letter-order))))
 
+(declare spell-whole)
+
 (defn spell-pitch
   "midi as absolute pitch text (\"B&4/\"): as token wrote it, else as
    the key ks implies, else with a flat when the note was written with
    flats (flat?) or ks writes flats, else a sharp (pitch->mus)."
   ([midi token ks] (spell-pitch midi token ks false))
   ([midi token ks flat?]
-   (let [[l a] (or (written-spelling token midi) (key-spelling ks midi) (when (or flat? (flat-key? ks)) (flat-spelling midi))
+   (if (integer? midi)
+     (spell-whole midi token ks flat?)
+     ;; between the keys: the nearest key written as it would be, then the cents (%25, %-14);
+     ;; a fraction of a cent is rounded off, the text carries whole cents
+     (let [n (long (Math/ceil (- (double midi) 0.5)))
+           c (Math/round (* 100.0 (double (- midi n))))]
+       (if (zero? c)
+         (spell-whole n token ks flat?)
+         (str (str/replace (spell-whole n token ks flat?) #"/$" "") "%" c "/"))))))
+
+(defn- spell-whole
+  [midi token ks flat?]
+  (let [[l a] (or (written-spelling token midi) (key-spelling ks midi) (when (or flat? (flat-key? ks)) (flat-spelling midi))
                    (let [{:keys [letter accidental]} (midi->spelling midi)]
                      [(Character/toLowerCase (char (first (str letter)))) (if (= "#" (str accidental)) 1 0)]))
          text  (spelled l a midi)]
@@ -221,7 +239,7 @@
      ;; back natural under ks (Cn4 in D major), not as the key implies
      (if (and ks (zero? a) (not (zero? (el/key-letter-offset ks l))))
        (str (subs text 0 1) "n" (subs text 1))
-       text))))
+       text)))
 
 (defn- spelling-token
   "The i-th tone's letter and accidental as a note would write them, from the spelling a

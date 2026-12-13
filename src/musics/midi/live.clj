@@ -171,6 +171,14 @@
         msb (bit-shift-right value 7)]
     (.send rcv (ShortMessage. ShortMessage/PITCH_BEND channel lsb msb) -1)))
 
+(defn bend-to
+  "Set channel's pitch bend to value (0-16383, 8192 the centre), after telling it the range
+   (RPN 0, in semitones) the value is read against, so a bend means the same on any synth."
+  [^Receiver rcv channel value range-semitones]
+  (doseq [[c v] [[101 0] [100 0] [6 range-semitones] [38 0] [101 127] [100 127]]]
+    (control-change rcv channel c v))
+  (pitch-bend rcv channel value))
+
 (defn all-notes-off
   "Send all-notes-off (CC 123) on the given channel."
   [^Receiver rcv channel]
