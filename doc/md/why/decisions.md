@@ -4172,3 +4172,12 @@ articulation, and a digit after the pitch would run into the duration) and quart
 decimal point is what makes a number a note. A `%n` offset belongs to its note: the relative chain goes on
 from the letter. Played, the notes of one bend share a channel, each other bend takes one (a pitch bend is
 per channel), and the bend range is sent (RPN 0, ±2) before the first bend on a channel, live and in files.
+
+## 2026-12-13: degrees are numbers in `S[ … ]`, given a pitch by the scale in force
+
+A degree is a step of a scale, not a pitch: `S[1 3 5]` takes its pitches from the key in force where it
+plays. The note keeps its degrees and the key it was read under, and `rekey` moves it to the playing key,
+as it does a letter's implied accidental. Decided against: `$1` among note names (a second spelling, and
+`$` already means the segno, a local and a pitch-class set); `$[ … ]` (taken by pitch-class sets); a wall
+function for the scale (a voice has one wall slot, which live voices use); counting from 0; and an
+`S[ ]` among note names inside `[ ]` (a seq is one or the other; settings go inside the `S[ ]`).

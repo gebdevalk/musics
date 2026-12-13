@@ -1,6 +1,6 @@
 # Microtones: a plan
 
-Status: step 1 built on branch `microtones` (the `%` and fractional-number notation, printing, transposing, bend output live and in files); degrees `$n`, tunings and the single-note/octave messages are not. Decisions and what is still open are at the end.
+Status: step 1 built on branch `microtones` (the `%` and fractional-number notation, printing, transposing, bend output live and in files) and so are degrees, `S[ … ]`, in the key's scale; tunings and the single-note/octave messages are not. Decisions and what is still open are at the end.
 
 The goal: write and play pitches that fall between the twelve keys, measured in **cents**
 (1200 to the octave, 100 to an equal-tempered semitone), and tune whole scales the way the
@@ -56,23 +56,21 @@ tuning, not the input to composing.
   `[3/2 ( … )]` is checked as a tuplet slip), so `62.0` where `D4` would do. It is the value
   the algorithms and `zip` produce, and it reads back as printed. A pitch list may mix whole and
   fractional numbers (`'[60.25 62]`), which data refuses today (one element type per container).
-- **Scale degrees, `$n`**: `[$1/4 $3 $5 $3/2]`, the notated form of the step numbers in section 3,
-  a degree of the tuning in force. See below.
+- **Scale degrees, `S[ … ]`**: `S[1/4 3 5 3/2]`, numbers that are degrees of the scale in force.
+  See below.
 
-#### Degrees
+#### Degrees (built, for the key's scale)
 
-- `$1` is the root, counting from 1 as musicians do. `$0`, `$-1` … go below it and `$8` in a
-  7-note scale is the root an octave up (in a tuning whose period is not an octave, whatever the
-  period gives).
-- No bounds in the grammar: any whole number. The limit is the pitch: a degree whose pitch falls
-  outside the keys 0 to 127 (cents included) is an **error** that names the degree and the tuning
-  (`$200: pitch 135.4 is above the top key (127) in 31edo`), not a clamp. The help lists the valid
-  range of the tuning in force (12 notes: `$-59 … $68`; 31-edo: about `$-185 … $208`).
-- The root key is a setting, `:root`, **default 60** (middle C), as a `.kbm`'s middle note.
-- A degree takes what a note takes: a duration (`$3/4`), articulations, dynamics and a `%` offset
-  (`$3%-14`). In a seq, `$` followed by a digit or `-` is a degree; a bare `$` stays the segno.
-- The scale is the `:tuning` setting in force for the voice (12-edo by default, where `$1 … $12`
-  are the chromatic degrees), so the same melody sounds in another scale when the tuning changes.
+- A degree is only a step of a scale: it has no pitch of its own. `S[ … ]` holds degrees, and the
+  scale in force where it plays gives them their pitches. Today that is the key's scale (`!K:`, which
+  carries a scale and a signature); a scale with microtones will be named by a context setting once
+  the `.scl` reader exists.
+- 1 is the tonic, in the octave of middle C; 0 and negatives go below it; counting goes on into
+  higher octaves (or the scale's period).
+- A degree takes what a note takes: a duration after its slash (`3/4`), articulations, dynamics, and
+  cents (`3%-14`). Chords are `<1 3 5>`.
+- Out of the MIDI keys is an error that names the degree.
+- No `S{ }`; parts are `{S[…] S[…]}`. A seq is note names or degrees: `S[ ]` is not read inside `[ ]`.
 
 ### 3. Tuning as a value and as a setting
 
@@ -196,10 +194,10 @@ the output takes it. Both Gervill and Fluidsynth are measured above, and behave 
    there and in a MIDI file, so the bend means the same live and in a file.
 8. **Data**: `'[60.25 62]` is allowed, whole and fractional numbers mix in pitch data.
 9. **Importers** (LilyPond `cih`/`ceh`, ABC `^/`/`_/`): later, read as `%50` / `%-50`.
-10. **Degrees**: `$n` as above: 1-based, `$0` and negatives allowed, out of range is an error, default
-    root 60.
+10. **Degrees**: `S[ … ]` as above: numbers, 1-based, the scale named by context (the key's for
+    now), out of range is an error.
 
 ## Still open
 
-- Whether `$1..?` was meant as a range shorthand (`$1..$7` for the degrees of a scale) as well. Not
-  part of the first version until this is answered.
+- How a context names a scale that is not a key's (a `.scl` scale, its root and reference), in step 2.
+- Whether a word should make `S[ ]` notes from plain numbers (`'[1 3 5]`), for the algorithms.

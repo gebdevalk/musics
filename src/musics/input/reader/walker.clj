@@ -149,6 +149,12 @@
   [pitch-node]
   (= "p" (first (pitch-tuple (rest pitch-node)))))
 
+(defn- degree-of
+  "[n cents] of a Degree node: 3%-14 is [3 -7/50], cents as a fraction of a semitone."
+  [node]
+  (let [[_ n c] (re-find #"^(-?[0-9]+)(?:%([+-]?[0-9]+))?" (second node))]
+    [(parse-long n) (if c (/ (parse-long (str/replace c "+" "")) 100) 0)]))
+
 (defn- walk-key-chain
   "Nearest-first vector of every Context still open on the walker's own
    stack right now -- same idea as respell-fn's chain (below) and
@@ -606,7 +612,7 @@
 (declare with-at walk-context walk-reference
          walk-bang-const walk-assignment walk-key-assignment walk-invalidate
          walk-partial
-         walk-note walk-chord walk-chord-symbol walk-rest walk-multi-rest walk-drum
+         walk-note walk-degrees walk-chord walk-chord-symbol walk-rest walk-multi-rest walk-drum
          walk-bareword walk-primitive walk-container-field
          walk-transpose walk-row-form walk-tuplet walk-shuffle walk-rotate walk-choose walk-alternate
          walk-repeat walk-grace)
@@ -734,6 +740,10 @@
         :Context     (walk-context state children)
         :Sequence    (let [s (flat/push-container state :SEQ)]
                        (->> (walk-children s children) flat/pop-container))
+        :DegreeSeq   (let [s (flat/push-container state :SEQ)]
+                       (->> (walk-children s children) flat/pop-container))
+        :DegreeNote  (tag-ratio (walk-degrees state children (node-text state node)))
+        :DegreeChord (tag-ratio (walk-degrees state children (node-text state node)))
         :Grouping    (let [s (flat/push-container state :GROUP)]
                        (->> (walk-children s children) flat/pop-container))
         :Parallel    (let [s (flat/push-container state :PAR)]
@@ -1335,6 +1345,32 @@
                              overrides (assoc :overrides overrides))))
 
       :else state)))
+
+(defn- walk-degrees
+  "A note or chord written in degrees. It keeps :degrees ([[n cents] …]) and the key they were
+   read under (:degree-key); its :pitches are those degrees of that key, which playback moves to
+   the key in force where it plays (musics.domain.resolve/rekey)."
+  [state children token]
+  (let [ctx        (flat/current-context state)
+        chain      (flat/current-context-chain state)
+        degrees    (mapv degree-of (filter #(tag? % :Degree) children))
+        dur        (resolve-duration+ratio! state children)
+        art        (extract-articulation children)
+        slur-marks (extract-slur-marks children)
+        modifiers  (extract-modifiers children)
+        overrides  (extract-overrides children)
+        tied       (has-tie? children)
+        ks         (key-for-mode (walk-key-chain state) (duration state))
+        pitches    (mapv (fn [[n c]] (+ (el/degree-pitch ks n) c)) degrees)]
+    (flat/append-child state
+                       (cond-> (assoc (d/pitched (or token (str "degree-" (str/join "-" pitches)))
+                                                 (or ctx (c/context)) dur pitches
+                                                 (slur-articulation! state (articulation-ratio art) slur-marks)
+                                                 (when (map? art) (:dynamic art)) modifiers tied)
+                                      :ctx-chain chain
+                                      :degrees degrees
+                                      :degree-key ks)
+                         overrides (assoc :overrides overrides)))))
 
 (defn- walk-chord [state children token]
   (let [ctx       (flat/current-context state)

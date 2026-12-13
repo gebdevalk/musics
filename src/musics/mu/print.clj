@@ -141,6 +141,22 @@
                            kids))]
     (str "X{ " (id-prefix node) (str/join " " parts) (when (seq parts) " ") "}")))
 
+(def ^:private ^:dynamic *in-seq*
+  "True while the children of a [ ] print."
+  false)
+
+(defn- degree-seq?
+  "Can node be written S[ ]: its notes are all degree notes at their own degrees (rests and bar
+   lines beside them), or nested seqs that can?"
+  [repo node]
+  (let [kids (map #(if (keyword? %) (get repo %) %) (:children node))
+        ok?  (fn [k] (cond (= :PITCHED (:type k)) (lp/degree-note? k)
+                           (= :SEQ (:type k))     (degree-seq? repo k)
+                           ;; rests, bar lines and instructions go with either
+                           :else (not (or (#{:PAR :GROUP :DRUM} (:type k)) (d/iterator? k)))))]
+    (boolean (and (seq kids) (every? ok? kids)
+                  (some #(or (:degrees %) (= :SEQ (:type %))) kids)))))
+
 (defn- show-node [repo node]
   (cond
     (nil? node)        nil
@@ -163,7 +179,10 @@
                  (str "'[" (when (typed-data t) (str (name t) " "))
                       (str/join " " (map #(data-element t %) (:children node))) "]"))
       (str (when (:shuffle node) "shuffle ") (when (:choose node) (str "choose " (some->> (:weights node) (str/join ",") (#(str % " "))))) (when (:alternate node) "alternate ") (when-let [k (:rotate node)] (str "rotate " k " "))
-           "[" (id-prefix node) (show-children repo node) "]"))
+           (if (and (not *in-seq*) (degree-seq? repo node))
+             (str "S[" (id-prefix node) (binding [lp/*degrees* true] (show-children repo node)) "]")
+             ;; S[ ] is not read inside [ ]: what is nested there prints as its pitches
+             (str "[" (id-prefix node) (binding [*in-seq* true] (show-children repo node)) "]"))))
     :else (leaf-text node)))
 
 (declare show*)

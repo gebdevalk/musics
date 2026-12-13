@@ -146,6 +146,20 @@
             (recur (inc i) (conj front [ctx (- structural-time offset)]))))))
     ctx-chain))
 
+(defn- redegree
+  "part's degree notes under the key to: each pitch is its degree of to, moved by as much as a
+   word had moved it from that degree of the key it was read under. A degree off the MIDI keys
+   is refused."
+  [{:keys [degrees degree-key pitches] :as part} to]
+  (let [pitches (if (and to (not= to degree-key))
+                  (mapv (fn [p [n _]] (+ p (- (el/degree-pitch to n) (el/degree-pitch degree-key n))))
+                        pitches degrees)
+                  pitches)]
+    (doseq [[p [n _]] (map vector pitches degrees) :when (not (<= 0 p 127))]
+      (throw (ex-info (str "S[ ]: degree " n " is pitch " (double p) ", off the MIDI keys (0 to 127)")
+                      {:degree n :pitch p})))
+    (assoc part :pitches pitches :degree-key (or to degree-key))))
+
 (defn rekey
   "part with its pitches read under the key it is played in: a leaf
    keeps the Key its bare letters were resolved against (:key, see
@@ -178,7 +192,11 @@
             (let [d (- (el/rekey f t root) root)]
               (assoc part :key to :key-root (+ root d) :pitches (mapv #(+ % d) (:pitches part))))
             (assoc part :key to :pitches (mapv #(el/rekey f t %) (:pitches part)))))))
-    part))
+    (if (:degrees part)
+      (redegree part (get (c/sample-many (chain-links part ctx-chain structural-time)
+                                         {"Key" nil} structural-time)
+                          "Key"))
+      part)))
 
 (defn- musical->seconds
   "duration is a whole-note fraction (quarter note = 1/4, per

@@ -297,6 +297,20 @@
       (or (nil? k) (= 1 k) (note-value? r)) (duration->mus r)
       :else (duration->mus (/ r k) k))))
 
+(def ^:dynamic *degrees*
+  "True while the notes of an S[ ] print: a degree note is written as its degrees."
+  false)
+
+(defn degree-note?
+  "Is part a degree note still at its degrees' pitches? (A word that moved it leaves it a note
+   of its pitches.)"
+  [{:keys [degrees degree-key pitches]}]
+  (boolean (and degrees (= (count degrees) (count pitches))
+                (every? true? (map (fn [p [n c]] (== p (+ (el/degree-pitch degree-key n) c))) pitches degrees)))))
+
+(defn- degree-text [[n c]]
+  (str n (when-not (zero? c) (str "%" (long (* 100 c))))))
+
 (defn part->mus
   "A Leaf/Rest/Drum as musics text: absolute pitch, explicit duration --
    c4 as \"C4/4\", a chord as \"<C4 E4 G4>4\", \"r8\", a drum as
@@ -320,9 +334,15 @@
                    (overrides->mus (:overrides part))
                    (when (:tied part) "~"))
         :PITCHED (let [ps (:pitches part)]
-                (str (if (= 1 (count ps))
+                (str (cond
+                       *degrees* (let [ds (map degree-text (:degrees part))]
+                                   (if (= 1 (count ds))
+                                     (str (first ds) (when dur (str "/" dur)))
+                                     (str "<" (str/join " " ds) ">" dur)))
+                       (= 1 (count ps))
                        (let [p (spell-pitch (first ps) (:id part) (:key part) (flat-written? part))]
                          (if dur (str p dur) (str/replace p #"/$" "")))
+                       :else
                        ;; no '/' after a chord pitch's octave: a space or > follows it, never a digit
                        (let [toks (when-let [t (and (string? (:id part)) (re-find #"^<([^>]*)>" (:id part)))]
                                     (str/split (str/trim (second t)) #"\s+"))]

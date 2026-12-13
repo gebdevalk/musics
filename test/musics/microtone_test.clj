@@ -86,3 +86,31 @@
   (testing "a note on a key after a bent one is bent back"
     (let [bends (for [[_ c _ d1 d2] (messages "[A3%25/4 A3]") :when (= c ShortMessage/PITCH_BEND)] (+ d1 (* 128 d2)))]
       (is (= [9216 8192] bends) "the voice, alone on its channel, is bent back before the next note"))))
+
+(defn- sounded
+  "The pitches of the notes x (mu text) plays."
+  [x]
+  (mapv :pitches (filter #(= :note (:kind %)) (mt/events (mu x)))))
+
+(deftest a-degree-is-a-step-of-the-keys-scale
+  (is (= [[60] [64] [67]] (sounded "S[1 3 5]")) "C major without a key; 1 is the tonic in middle C's octave")
+  (is (= [[62] [66] [69]] (sounded "S[!K:D.major 1 3 5]")) "D F# A")
+  (is (= [[69] [72] [76] [81]] (sounded "S[!K:A.minor 1 3 5 8]")) "8 is the tonic an octave up")
+  (is (= [[60] [59] [57]] (sounded "S[1 0 -1]")) "0 and below go under the tonic")
+  (is (= [[62 66 69]] (sounded "S[!K:D.major <1 3 5>]")) "a chord")
+  (is (= [[125/2]] (sounded "S[!K:D.major 1%50]")) "cents on top of the degree"))
+
+(deftest degrees-print-as-degrees
+  (is (= "S[1/4 3 5]" (run "S[1 3 5]")))
+  (is (= "S[1/4 0 -1 8 <1 3 5>2 r 3%-14]" (run "S[1 0 -1 8 <1 3 5>2 r 3%-14]")))
+  (is (= "S[1/4 S[5 3] 2]" (run "S[1 S[5 3] 2]")) "nested in degrees")
+  (is (= "{S[1/4 2] S[5 6]}" (run "{S[1 2] S[5 6]}")) "parts")
+  (is (= "S[5/4 3 1]" (run "S[1 3 5] [R]")) "a word that only moves notes keeps them degrees")
+  (is (re-find #"D4/4 F#4\]$" (run "S[1 3] 2 +")) "one that changes their pitch leaves notes")
+  (is (= [60 64] (vec (mu "S[1 3] pitches"))) "words see the pitches of the key they were written in"))
+
+(deftest a-degree-seq-that-is-not-one
+  (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "S{1 2}")))
+  (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "[$1]")))
+  (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "[c d S[5 3]]")) "note names or degrees, not both")
+  (is (thrown-with-msg? Exception #"degree 200 .* off the MIDI keys" (doall (sounded "S[200]")))))

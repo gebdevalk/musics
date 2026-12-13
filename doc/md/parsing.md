@@ -123,6 +123,16 @@ first. In `'[ ]` data, whole and fractional numbers mix (`'[60.25 62]`).
 [60.25/4 62 64.5/8]      // the same notes as numbers (62 is no note: write 62.0 or D)
 ```
 
+**Scale degrees.** `S[ … ]` is a seq written in numbers: degrees of the scale of the key in force
+where it plays. 1 is the tonic (in the octave of middle C), 8 the tonic an octave up in a seven-note
+scale, 0 and -1 go below it. So `S[1 3 5]` is C E G, and `S[!K:D.major 1 3 5]` D F# A. A duration
+follows the degree's slash (`1/4`), a `%n` may stand before it (`3%-14`), chords are `<1 3 5>`, and
+rests, instructions and a nested `S[ ]` work as in `[ ]`. There is no `S{ }`: parts are
+`{S[1 2] S[5 6]}`. A seq is note names or degrees, not both: an `S[ ]` is never written inside
+`[ ]`. Degrees print as degrees
+as long as they are at their own pitches; after a word has changed a pitch (`+`, `[I]`) the notes
+print as pitches. A degree that sounds off the MIDI keys is an error.
+
 **Key-implied accidentals.** A bare letter takes the accidental its key
 implies, as on a real staff: under `!key:D.major`, `f` and `c` sound as
 F# and C#. An accidental written on the note always wins. `!acc:explicit`
