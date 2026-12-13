@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build target/mu.jar, the whole of mu in one file, run by bin/mu.
+# Build target/mu.jar, the whole of mu in one file, run by bin/mu, with a
+# copy that carries the version in its name, target/mu-<version>.jar.
 #
 #   scripts/build.sh
 #
@@ -23,5 +24,6 @@ echo "$version" > resources/musics/version.txt
 trap 'rm -f resources/musics/version.txt' EXIT
 
 lein uberjar
+cp target/mu.jar "target/mu-$version.jar"   # lein's clean removes the last build's
 echo
-echo "built target/mu.jar, mu $version -- run it with bin/mu"
+echo "built target/mu.jar (and target/mu-$version.jar), mu $version -- run it with bin/mu"

@@ -61,7 +61,8 @@ it while it plays" and its section on settings (`8 :steps T!`) show how.
 ### As a single file
 
 `scripts/build.sh` builds `target/mu.jar`, the whole of mu in one file
-(about 70 MB, with JavaFX for the GUI), and `bin/mu` runs it:
+(about 70 MB, with JavaFX for the GUI), and `bin/mu` runs it. A copy,
+`target/mu-<version>.jar`, carries the version in its name:
 
 ```bash
 scripts/build.sh          # about half a minute; a tagged commit's jar carries the tag as its version
