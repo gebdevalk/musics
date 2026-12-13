@@ -135,7 +135,8 @@ print as pitches. A degree that sounds off the MIDI keys is an error.
 
 **Tunings.** `!tuning:` says what the twelve keys of an octave sound: `12edo` (equal temperament,
 the default), `just`, `pythagorean`, `meantone` (quarter-comma), or a Scala file of 1 to 12 pitches an octave,
-`!tuning:werckmeister` reading `werckmeister.scl` here or in `tunings/`, which holds `werckmeister`,
+`!tuning:werckmeister` reading `werckmeister.scl`: your own, here or in `tunings/`, else the one that
+comes with mu (`resources/musics/tunings`, in the jar). Those are `werckmeister`,
 `kirnberger`, `vallotti`, `young` (temperaments made for one start: `!tuning:vallotti.C`), `septimal`,
 `harmonics`, `rast`, `19edo`, `slendro`, `pelog` and `divine9` (with its `.kbm`: fixed on C, A at 427.15 Hz).
 

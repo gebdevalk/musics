@@ -129,11 +129,17 @@
         shift  (* 100.0 (- wanted (+ (- note i) (/ (nth cents i) 100.0))))]
     {:cents (mapv #(+ % shift) cents) :start (mod middle 12)}))
 
-(defn- tuning-file
-  "name.ext, in the working directory or in tunings/ under it."
-  [name ext]
-  (first (filter #(.isFile ^java.io.File %)
-                 [(io/file (str name ext)) (io/file "tunings" (str name ext))])))
+(defn- tuning-files
+  "[scl kbm] of the tuning name: files here or in tunings/ under it, else the ones that come
+   with mu (resources/musics/tunings, in the jar); kbm nil when there is none beside the scl;
+   nil when there is no scl."
+  [name]
+  (let [here  (fn [ext] (for [dir ["" "tunings/"]
+                              :let [f (io/file (str dir name ext))]]
+                          (when (.isFile f) f)))
+        mine  (some (fn [[scl kbm]] (when scl [scl kbm])) (map vector (here ".scl") (here ".kbm")))
+        ships (fn [ext] (io/resource (str "musics/tunings/" name ext)))]
+    (or mine (when-let [scl (ships ".scl")] [scl (ships ".kbm")]))))
 
 (defn- read-file
   "(f (slurp file)), its failure naming the file."
@@ -145,10 +151,9 @@
 (defn- from-files
   "The table of name.scl, laid on the keys by name.kbm when there is one beside it."
   [name]
-  (if-let [scl (tuning-file name ".scl")]
-    (let [steps (read-file scl parse-scl)
-          kbm   (io/file (.getParentFile ^java.io.File scl) (str name ".kbm"))]
-      (if (.isFile kbm)
+  (if-let [[scl kbm] (tuning-files name)]
+    (let [steps (read-file scl parse-scl)]
+      (if kbm
         (read-file kbm #(mapped steps (parse-kbm % (count steps))))
         {:cents (table steps (default-map (count steps)))}))
     (throw (ex-info (str "no tuning " name ": " (str/join ", " (sort (keys built-ins)))

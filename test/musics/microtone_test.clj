@@ -169,7 +169,7 @@
            (finally (.delete f) (when made (.delete (.getParentFile f))))))))
 
 (deftest the-tunings-that-come-with-mu-read
-  (let [names (for [f (.listFiles (java.io.File. "tunings")) :when (str/ends-with? (.getName f) ".scl")]
+  (let [names (for [f (.listFiles (java.io.File. "resources/musics/tunings")) :when (str/ends-with? (.getName f) ".scl")]
                 (str/replace (.getName f) ".scl" ""))]
     (is (= ["19edo" "divine9" "harmonics" "kirnberger" "pelog" "rast" "septimal" "slendro" "vallotti" "werckmeister" "young"]
            (sort names)))
@@ -186,8 +186,17 @@
 (defn- with-files
   "Run f with the files of m (name -> text) in tunings/, removed after."
   [m f]
-  (let [files (for [[n text] m] (let [file (java.io.File. "tunings" ^String n)] (spit file text) file))]
-    (try (dorun files) (f) (finally (run! #(.delete ^java.io.File %) files)))))
+  (let [dir   (java.io.File. "tunings")
+        made  (.mkdirs dir)
+        files (vec (for [[n text] m] (let [file (java.io.File. dir ^String n)] (spit file text) file)))]
+    (try (f)
+         (finally (run! #(.delete ^java.io.File %) files)
+                  (when made (.delete dir))))))
+
+(deftest a-file-of-your-own-comes-first
+  (with-files {"slendro.scl" "mine\n1\n2/1\n"}
+    (fn [] (is (= [[60.0] [60.0]] (heard "[!tuning:slendro c d]")) "one pitch an octave: all C")))
+  (is (= [[60.0] [62.4]] (heard "[!tuning:slendro c d]")) "the one that comes with mu"))
 
 (deftest fewer-than-twelve-steps-are-laid-on-the-keys
   (is (= [[60.0] [62.4] [64.8] [67.2] [69.6] [72.0]]
