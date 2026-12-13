@@ -250,3 +250,29 @@
     (is (= (sounded "[x4\\kick x]") (sounded "[!a4:432 x4\\kick x]")) "drums are not pitched")
     (is (= "[!a4:432 C4/4]" (run "[!a4:432 c]")))
     (is (thrown-with-msg? Exception #"a4 is 300..600" (e/run-text [] "[!a4:43 c]")))))
+
+(deftest a-channel-taken-again-goes-back-to-the-defaults
+  (let [[p c _] (ch/take-channel ch/empty-pool [:a 0] [0 {10 64 :bend 9000 91 127}])
+        p (ch/release-voice p :a)
+        [p2 c2 sends] (ch/take-channel p [:b 0] [0 {10 64}])]
+    (is (= c c2))
+    (is (= {:program 0 :cc {10 64 :bend 8192 91 40}} sends) "the synth kept both")
+    (is (= {:program 0 :cc {10 64}} (last (ch/take-channel (ch/release-voice p2 :b) [:c 0] [0 {10 64}])))
+        "once is enough")))
+
+(defn- controls
+  "The values controller n is set to in the file x renders to, per channel, in order."
+  [text n]
+  (for [track (.getTracks (midi-file/events->sequence (mt/events (mu text)) 0))
+        i (range (.size track))
+        :let [m (.getMessage (.get track i))]
+        :when (and (instance? ShortMessage m) (= ShortMessage/CONTROL_CHANGE (.getCommand m)) (= n (.getData1 m)))]
+    [(.getChannel m) (.getData2 m)]))
+
+(deftest reverb-is-controller-91
+  (is (empty? (controls "[c d]" 91)) "unsaid, the synth keeps its own")
+  (is (= [[0 114]] (controls "[!Reverb:0.9 c d]" 91)) "sent once")
+  (is (= [[0 0] [0 64] [0 127]] (controls "[!reverb:0 c !R:0.5 d !Reverb:1 e]" 91)))
+  (is (= [[0 127] [0 40]] (controls "[[!Reverb:1 c] c]" 91)) "one part after another, on one channel")
+  (is (= [[9 127]] (controls "[!Reverb:1 x4\\kick x]" 91)) "drums too")
+  (is (thrown-with-msg? Exception #"Reverb is" (e/run-text [] "[!Reverb:2 c]"))))

@@ -146,6 +146,12 @@ moves by the same amount, so a tuning keeps its intervals. Without a `.kbm` it i
 equal-tempered grid the tuning stands on that moves: under `just` on C, C is that of A = 432 and
 A lies a just sixth above it.
 
+**Reverb.** `!Reverb:0.8` (also `!reverb:`, `!R:`) sets how much of the synth's reverb a part gets,
+0 dry to 1. It is sent as MIDI controller 91 with the note; unset, nothing is sent and the synth
+keeps its own (0.31 on Gervill; FluidSynth adds next to none until told). It changes over time as
+any setting does, `!Reverb:0.1<2:0.9`, read as each note starts. A voice's reverb is its channel's,
+so a change also reaches the tail of the note before it.
+
 **Fewer than twelve pitches** are laid on the keys: five on C D E G A and seven on the white keys
 (counted from the table's start), any other number spread evenly. A key left out plays the pitch of
 the mapped key below it. `S[ ]` plays the steps in turn under a key of the same shape:

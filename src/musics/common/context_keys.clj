@@ -57,7 +57,7 @@
 (reg! :QuantMode :str "Quantization mode"
       :default' "grid" :aliases [:Q] :category :world)
 (reg! :Reverb :float "Reverb amount 0.0-1.0"
-      :quantity :reverb :aliases [:R] :category :world)
+      :quantity :reverb :aliases [:R :reverb] :category :world)
 (reg! :Scale :str "Scale/mode name"
       :default' "major" :aliases [:S] :category :world)
 (reg! :Tempo :int "Beats per minute"
