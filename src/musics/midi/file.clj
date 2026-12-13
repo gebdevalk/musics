@@ -118,6 +118,8 @@
         pool   (atom channels/empty-pool)
         dropped (atom 0)
         kit    (atom nil)
+        ;; the drum channel's reverb send, as the synth starts
+        wet    (atom (channels/control-defaults channels/reverb-cc))
         open   (atom {})   ; voice path -> [[track channel pitch]] a tie holds open
         tick   #(long (Math/round (* (double %) ticks-per-sec)))
         release! (fn [path at]
@@ -169,6 +171,11 @@
                                                       (keep identity [(channel-of 0 program nil)]))
                                                  p pitches]
                                              [ch p]))]
+          (when (= kind :drum)
+            (let [reverb (get cc channels/reverb-cc (channels/control-defaults channels/reverb-cc))]
+              (when (not= reverb @wet)
+                (reset! wet reverb)
+                (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE channel channels/reverb-cc reverb) on)))))
           (when (and (= kind :drum) (not= program @kit))
             (reset! kit program)
             (.add tr (MidiEvent. (short-msg ShortMessage/PROGRAM_CHANGE channel program 0) on)))

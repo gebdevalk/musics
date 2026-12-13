@@ -4200,3 +4200,10 @@ twelve, only a choice of twelve, as more keys to the octave would leave note nam
 its A then sounds at exactly that; for the others the equal grid moves, as their tonic stands on it
 (making their A exact would move the tonic with the key). Decided against: `!a4:` as a ratio to a
 `.kbm`'s own frequency (`!a4:432` would not give 432).
+
+## 2026-12-13: reverb is controller 91, sent only when it is not the synth's own
+
+The default of `Reverb` is 40/127, what Gervill applies unasked (measured), and nothing is sent at
+that value, so music that says nothing sounds as before and MIDI files gain no messages. A channel
+remembers what it was given away from its default (reverb, bend) and gets the default back when it
+next carries a timbre without it: a freed channel kept its bend before this.

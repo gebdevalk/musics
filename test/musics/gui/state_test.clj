@@ -10,7 +10,7 @@
 (deftest a-slider-only-for-a-key-playback-reads
   (is (seq gs/param-specs))
   (is (every? resolve/played-keys (keys gs/param-specs)))
-  (is (not-any? #{:Delay :Reverb :Width} (keys gs/param-specs))))
+  (is (not-any? #{:Delay :Width} (keys gs/param-specs))))
 
 (deftest named-choices-are-dropdowns-not-sliders
   (is (= #{:instrument :kit :accent :key-tonic :key-scale :accidentals :Meter} (set (keys gs/combo-specs))))
@@ -44,7 +44,7 @@
 
 (deftest controls-come-by-importance
   (is (= ["General" "Playing" "Feel"] (map first gs/control-groups)) "Feel last")
-  (is (= [:Tempo ["Key" :key-tonic :key-scale] :Meter :volume :accidentals :panning [:instrument :kit]]
+  (is (= [:Tempo ["Key" :key-tonic :key-scale] :Meter :volume :accidentals :panning :Reverb [:instrument :kit]]
          (second (first gs/control-groups)))
       "tonic and scale share a line, instrument and kit another")
   (is (= (set (concat (keys gs/param-specs) (keys gs/combo-specs)))

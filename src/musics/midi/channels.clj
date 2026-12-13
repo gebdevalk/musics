@@ -14,8 +14,10 @@
 (def channels (vec (remove #{9} (range 16))))
 
 (def empty-pool
-  "{:claims {channel {:key [program cc] :refcount n}} :voices {[path layer] [channel key]}}"
-  {:claims {} :voices {}})
+  "{:claims {channel {:key [program cc] :refcount n}} :voices {[path layer] [channel key]}
+    :left {channel #{control}}}, :left the controls a channel was last given away from their
+    default, kept when the channel is freed: the synth keeps them."
+  {:claims {} :voices {} :left {}})
 
 (defn- carrying [claims key]
   (some (fn [[ch {k :key}]] (when (= k key) ch)) claims))
@@ -33,6 +35,13 @@
   2)
 
 (def bend-centre 8192)
+
+(def reverb-cc 91)
+
+(def control-defaults
+  "What a channel given something else goes back to for a timbre that says nothing of it: the
+   bend's centre, and General MIDI's reverb send."
+  {:bend bend-centre, reverb-cc 40})
 
 (defn micro-groups
   "[[bend keys] ...] for pitches (MIDI numbers, some between the keys), in order of first
@@ -55,13 +64,21 @@
 (defn- changes
   "What to send moving a channel from timbre from to timbre to:
    {:program p :cc {n v}}, each only when it differs. A :bend among the cc is the pitch bend, not
-   a controller; a channel that was bent and no longer is, goes back to the centre."
+   a controller."
   [[from-program from-cc] [program cc]]
-  (let [cc (cond-> cc (and (contains? from-cc :bend) (not (contains? cc :bend))) (assoc :bend bend-centre))
-        cc (into {} (remove (fn [[n v]] (= v (get from-cc n))) cc))]
+  (let [cc (into {} (remove (fn [[n v]] (= v (get from-cc n))) cc))]
     (cond-> {}
       (not= from-program program) (assoc :program program)
       (seq cc)                    (assoc :cc cc))))
+
+(defn- settle
+  "[pool' sends'] for channel ch about to carry cc: sends, plus the default of each control the
+   channel was left with that cc says nothing of."
+  [pool ch cc sends]
+  (let [sends (reduce (fn [s n] (if (contains? cc n) s (assoc-in s [:cc n] (control-defaults n))))
+                      sends (get-in pool [:left ch]))]
+    [(assoc-in pool [:left ch] (set (filter #(contains? cc %) (keys control-defaults))))
+     (not-empty sends)]))
 
 (defn take-channel
   "[pool' channel sends] for the voice layer path playing key, [program
@@ -81,14 +98,17 @@
 
       ;; alone on its channel: it stays, the channel carrying the new timbre
       (and ch (= 1 (get-in pool [:claims ch :refcount])))
-      [(-> pool (assoc-in [:claims ch :key] key) (assoc-in [:voices path] [ch key]))
-       ch (not-empty (changes k key))]
+      (let [[pool sends] (settle (-> pool (assoc-in [:claims ch :key] key) (assoc-in [:voices path] [ch key]))
+                                 ch cc (changes k key))]
+        [pool ch sends])
 
       :else
       (let [pool (-> pool (release ch) (update :voices dissoc path))]
         (if-let [free (some #(when-not (contains? (:claims pool) %) %) channels)]
-          [(-> pool (assoc-in [:claims free] {:key key :refcount 1}) (assoc-in [:voices path] [free key]))
-           free {:program program :cc cc}]
+          (let [[pool sends] (settle (-> pool (assoc-in [:claims free] {:key key :refcount 1})
+                                         (assoc-in [:voices path] [free key]))
+                                     free cc {:program program :cc cc})]
+            [pool free sends])
           [pool nil nil])))))
 
 (defn release-voice
