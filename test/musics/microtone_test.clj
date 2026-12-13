@@ -114,7 +114,21 @@
 (deftest a-degree-seq-that-is-not-one
   (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "S{1 2}")))
   (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "[$1]")))
-  (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "[c d S[5 3]]")) "note names or degrees, not both")
+  (is (thrown-with-msg? Exception #"note names or degrees, not both" (e/run-text [] "[c d S[5 3]]"))))
+
+(deftest degree-seqs-can-be-gathered-and-wrapped
+  (is (= "S[!mf 1/4 2 3]" (run "S[1 2 3] !mf with")))
+  (is (= "S[!tuning:just 1/4 2 3]" (run "S[1 2 3] ^{ !tuning:just } with")))
+  ;; stored by an input of its own: an input's literals are read before it runs
+  (mu "S[1 2 3] :tune R!")
+  (mu "[c d e] :n R!")
+  (is (= [60 62 64 60 62 64] (vec (mu "[:tune :tune] ^{ !tuning:just } with pitches")))
+      "stored parts too, each time they come")
+  (is (= [60 62 64 60 62 64] (vec (mu "[:n :n] !mf with pitches"))) "of notes as well")
+  (is (= "[!mf :n :n]" (run "[:n :n] !mf with")) "stored parts stay references")
+  (is (= "[[a: C4/4 D4] :a]" (run "[[a: c d] :a]")) "one written out here is named the second time")
+  (is (= 6 (count (sounded "S[1 2 3] 2 times"))))
+  (is (= [[62] [64]] (sounded "[!K:D.major S[1 2]]")) "a [ ] of degree seqs, no notes of its own")
   (is (thrown-with-msg? Exception #"degree 200 .* off the MIDI keys" (doall (sounded "S[200]")))))
 
 (defn- heard

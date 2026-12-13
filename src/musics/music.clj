@@ -875,9 +875,9 @@
         ;; at the start of a seq (or a note made a seq); a { } or a
         ;; repeat wrapped in a seq holding them
         (mt/read-text
-         (if-let [[_ id body] (and (or (mt/leaf? x) (and (= :SEQ (mt/kind x)) (not (mt/repetition? x))))
-                                   (re-matches #"(?s)\[([a-zA-Z][a-zA-Z0-9_\-]*: )?(.*)\]" shown))]
-           (str "[" id settings " " body "]")
+         (if-let [[_ open id body] (and (or (mt/leaf? x) (and (= :SEQ (mt/kind x)) (not (mt/repetition? x))))
+                                        (re-matches #"(?s)(S?\[)([a-zA-Z][a-zA-Z0-9_\-]*: )?(.*)\]" shown))]
+           (str open id settings " " body "]")
            (str "[" settings " " shown "]")))))))
 
 (defn transpose

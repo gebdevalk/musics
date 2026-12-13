@@ -128,8 +128,8 @@ where it plays. 1 is the tonic (in the octave of middle C), 8 the tonic an octav
 scale, 0 and -1 go below it. So `S[1 3 5]` is C E G, and `S[!K:D.major 1 3 5]` D F# A. A duration
 follows the degree's slash (`1/4`), a `%n` may stand before it (`3%-14`), chords are `<1 3 5>`, and
 rests, instructions and a nested `S[ ]` work as in `[ ]`. There is no `S{ }`: parts are
-`{S[1 2] S[5 6]}`. A seq is note names or degrees, not both: an `S[ ]` is never written inside
-`[ ]`. Degrees print as degrees
+`{S[1 2] S[5 6]}`. A seq is note names or degrees, not both: a `[ ]` may gather `S[ ]` seqs
+(`[S[1 2] S[5 6]]`) but not hold one beside notes of its own. Degrees print as degrees
 as long as they are at their own pitches; after a word has changed a pitch (`+`, `[I]`) the notes
 print as pitches. A degree that sounds off the MIDI keys is an error.
 

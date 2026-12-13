@@ -610,6 +610,13 @@
 ;; Main walker dispatch
 ;; ============================================================
 
+(defn- refuse-notes-beside-degrees!
+  "A [ ] is note names or degrees: refuse one whose own elements are both."
+  [children]
+  (let [tags (set (map #(when (vector? %) (first %)) children))]
+    (when (and (tags :DegreeSeq) (some tags [:Note :Chord :ChordSymbol :MidiNote :Drum]))
+      (throw (ex-info "a [ ] is note names or degrees, not both: S[ ] beside notes" {})))))
+
 (declare with-at walk-context walk-reference
          walk-bang-const walk-assignment walk-key-assignment walk-tuning-assignment walk-invalidate
          walk-partial
@@ -740,6 +747,7 @@
         ;; its own header comment on what was dropped and why)
         :Context     (walk-context state children)
         :Sequence    (let [s (flat/push-container state :SEQ)]
+                       (refuse-notes-beside-degrees! children)
                        (->> (walk-children s children) flat/pop-container))
         :DegreeSeq   (let [s (flat/push-container state :SEQ)]
                        (->> (walk-children s children) flat/pop-container))

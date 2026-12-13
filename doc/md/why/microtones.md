@@ -70,7 +70,7 @@ tuning, not the input to composing.
 - A degree takes what a note takes: a duration after its slash (`3/4`), articulations, dynamics, and
   cents (`3%-14`). Chords are `<1 3 5>`.
 - Out of the MIDI keys is an error that names the degree.
-- No `S{ }`; parts are `{S[…] S[…]}`. A seq is note names or degrees: `S[ ]` is not read inside `[ ]`.
+- No `S{ }`; parts are `{S[…] S[…]}`. A seq is note names or degrees: a `[ ]` may gather `S[ ]` seqs, not hold one beside notes.
 
 ### 3. Tuning (built, for twelve keys)
 

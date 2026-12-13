@@ -4180,7 +4180,8 @@ plays. The note keeps its degrees and the key it was read under, and `rekey` mov
 as it does a letter's implied accidental. Decided against: `$1` among note names (a second spelling, and
 `$` already means the segno, a local and a pitch-class set); `$[ … ]` (taken by pitch-class sets); a wall
 function for the scale (a voice has one wall slot, which live voices use); counting from 0; and an
-`S[ ]` among note names inside `[ ]` (a seq is one or the other; settings go inside the `S[ ]`).
+`S[ ]` beside notes in one `[ ]` (a seq is one or the other). A `[ ]` of `S[ ]` seqs is read: words
+that gather, repeat or wrap music write one, and refusing `S[ ]` inside any `[ ]` broke them.
 
 ## 2026-12-13: a tuning is a table of twelve keys, applied to the MIDI number as it plays
 
