@@ -1,0 +1,11 @@
+! slendro.scl
+! an approximation: five equal steps, where every gamelan has its own
+!
+Slendro, five steps
+ 5
+!
+240.000
+480.000
+720.000
+960.000
+2/1

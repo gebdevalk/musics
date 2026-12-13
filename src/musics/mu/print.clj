@@ -10,6 +10,7 @@
    its first 16 elements and an ellipsis."
   (:require [clojure.string :as str]
             [musics.common.music-elements :as el]
+            [musics.common.tuning :as tn]
             [musics.domain :as d]
             [musics.input.reader.builder :as builder]
             [musics.input.reader.leaf-parser :as lp]
@@ -141,6 +142,40 @@
                            kids))]
     (str "X{ " (id-prefix node) (str/join " " parts) (when (seq parts) " ") "}")))
 
+(def ^:private ^:dynamic *pitches-only*
+  "True while what is inside a [ ] with notes of its own prints: S[ ] is not read there."
+  false)
+
+(defn- degree-seq?
+  "Can node be written S[ ]: its notes are all degree notes at their own degrees (rests and bar
+   lines beside them), or nested seqs that can?"
+  [repo node]
+  (let [kids (map #(if (keyword? %) (get repo %) %) (:children node))
+        ok?  (fn [k] (cond (= :PITCHED (:type k)) (lp/degree-note? k)
+                           (= :SEQ (:type k))     (degree-seq? repo k)
+                           ;; rests, bar lines and instructions go with either
+                           :else (not (or (#{:PAR :GROUP :DRUM} (:type k)) (d/iterator? k)))))]
+    (boolean (and (seq kids) (every? ok? kids)
+                  (some :degrees kids)))))
+
+(def ^:private ^:dynamic *written*
+  "An atom holding the names already written out in this show, or nil outside one."
+  nil)
+
+(defn- written-before
+  "The reference to write for a seq or parallel whose name this show has written out already
+   (:n), else nil, its name noted. Two definitions of one name in a text read as one."
+  [node]
+  (when-let [id (and *written* (id-prefix node) (:id node))]
+    (if (contains? @*written* id)
+      (str ":" (name id))
+      (do (swap! *written* conj id) nil))))
+
+(defn- note-children?
+  "Does node hold a note or a drum of its own?"
+  [repo node]
+  (some #(let [k (if (keyword? %) (get repo %) %)] (#{:PITCHED :DRUM} (:type k))) (:children node)))
+
 (defn- show-node [repo node]
   (cond
     (nil? node)        nil
@@ -156,14 +191,22 @@
     (d/track? node)    (track-text node)
     (d/container? node)
     (case (:type node)
-      :PAR     (str "{" (id-prefix node) (show-children repo node) "}")
+      :PAR     (or (written-before node) (str "{" (id-prefix node) (show-children repo node) "}"))
       :GROUP   (str "( " (show-children repo node) " )")
       :CONTEXT (str "^{ " (id-prefix node) (show-children repo node) " }")
       :DATA    (let [t (:data-type node)]
                  (str "'[" (when (typed-data t) (str (name t) " "))
                       (str/join " " (map #(data-element t %) (:children node))) "]"))
       (str (when (:shuffle node) "shuffle ") (when (:choose node) (str "choose " (some->> (:weights node) (str/join ",") (#(str % " "))))) (when (:alternate node) "alternate ") (when-let [k (:rotate node)] (str "rotate " k " "))
-           "[" (id-prefix node) (show-children repo node) "]"))
+           (or (written-before node)
+               (if (and (not *pitches-only*) (degree-seq? repo node))
+                 (str "S[" (id-prefix node) (binding [lp/*degrees* true] (show-children repo node)) "]")
+                 ;; beside notes of its own, what is nested prints as its pitches
+                 (str "[" (id-prefix node)
+                      (binding [*pitches-only* (or *pitches-only* (note-children? repo node))
+                                lp/*degrees* false]
+                        (show-children repo node))
+                      "]")))))
     :else (leaf-text node)))
 
 (declare show*)
@@ -174,7 +217,7 @@
   [x]
   (if *last-dur*
     (show* x)
-    (binding [*last-dur* (atom nil) *last-drum* (atom nil)] (show* x))))
+    (binding [*last-dur* (atom nil) *last-drum* (atom nil) *written* (atom #{})] (show* x))))
 
 (defn- show*
   [x]
@@ -193,6 +236,7 @@
     (symbol? x)      (str "'" x)
     (instance? musics.common.music_elements.Key x) (el/key->str x)
     (instance? musics.common.music_elements.Meter x) (el/meter->str x)
+    (and (map? x) (contains? x :cents) (contains? x :root)) (tn/spec x)
     (and (map? x) (#{:PITCHED :REST :DRUM :LEAF} (:type x))) (leaf-text x)
     (and (map? x) (d/bar? x)) (apply str (repeat (:count x) "|"))
     (and (map? x) (d/jump? x)) (d/jump-text x)

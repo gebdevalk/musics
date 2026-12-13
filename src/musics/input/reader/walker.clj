@@ -31,6 +31,7 @@
             [musics.common.music-data :as data]
             [musics.common.context-keys :as ck]
             [musics.common.music-elements :as el]
+            [musics.common.tuning :as tuning]
             [musics.pattern :as pattern]
             [musics.input.reader.leaf-parser :as leaf]
             [musics.input.reader.builder :as flat]
@@ -149,6 +150,12 @@
   [pitch-node]
   (= "p" (first (pitch-tuple (rest pitch-node)))))
 
+(defn- degree-of
+  "[n cents] of a Degree node: 3%-14 is [3 -7/50], cents as a fraction of a semitone."
+  [node]
+  (let [[_ n c] (re-find #"^(-?[0-9]+)(?:%([+-]?[0-9]+))?" (second node))]
+    [(parse-long n) (if c (/ (parse-long (str/replace c "+" "")) 100) 0)]))
+
 (defn- walk-key-chain
   "Nearest-first vector of every Context still open on the walker's own
    stack right now -- same idea as respell-fn's chain (below) and
@@ -177,15 +184,34 @@
       (el/key :C :major)
       (or (c/ctx-value-chain chain "Key" t) (el/key :C :major)))))
 
+(defn- cents-of
+  "The percent of a semitone a pitch's %n writes, as a ratio (c%25 is 1/4), 0 when none."
+  [pitch-children]
+  (if-let [c (some-> (first (filter #(tag? % :PitchCents) pitch-children)) second)]
+    (/ (parse-long (str/replace (subs c 1) #"[+/]" "")) 100)
+    0))
+
 (defn- resolve-pitch-from-tree
   "Resolve one written note against the walk's own running :last-pitch
    ref and key-for-mode's Key (for a bare letter's implied accidental).
-   A written accidental is always one of musics.ebnf's symbols."
+   A written accidental is always one of musics.ebnf's symbols. A %n adds
+   its fraction of a semitone to the pitch; the ref the next note resolves
+   from is the letter's own, without it."
   [pitch-children state]
   (let [chain (walk-key-chain state)
-        t     (duration state)]
-    (leaf/resolve-pitch (pitch-tuple pitch-children) @(:last-pitch state)
-                         (key-for-mode chain t))))
+        t     (duration state)
+        [midi ref] (leaf/resolve-pitch (pitch-tuple pitch-children) @(:last-pitch state)
+                                       (key-for-mode chain t))]
+    [(+ midi (cents-of pitch-children)) ref]))
+
+(defn- midi-pitch
+  "The MIDI number a MidiPitch node writes: whole when written whole, else the exact ratio."
+  [node]
+  (let [s (str/replace (second node) "/" "")
+        v (if (str/includes? s ".") (rationalize (bigdec s)) (parse-long s))]
+    (when (> v 127)
+      (throw (ex-info (str s " is above the top MIDI key (127)") {:midi s})))
+    v))
 
 (defn- pitch-class-of
   "The pitch class (0 .. 11) of a capital letter written without an octave, a
@@ -584,10 +610,17 @@
 ;; Main walker dispatch
 ;; ============================================================
 
+(defn- refuse-notes-beside-degrees!
+  "A [ ] is note names or degrees: refuse one whose own elements are both."
+  [children]
+  (let [tags (set (map #(when (vector? %) (first %)) children))]
+    (when (and (tags :DegreeSeq) (some tags [:Note :Chord :ChordSymbol :MidiNote :Drum]))
+      (throw (ex-info "a [ ] is note names or degrees, not both: S[ ] beside notes" {})))))
+
 (declare with-at walk-context walk-reference
-         walk-bang-const walk-assignment walk-key-assignment walk-invalidate
+         walk-bang-const walk-assignment walk-key-assignment walk-tuning-assignment walk-invalidate
          walk-partial
-         walk-note walk-chord walk-chord-symbol walk-rest walk-multi-rest walk-drum
+         walk-note walk-degrees walk-chord walk-chord-symbol walk-rest walk-multi-rest walk-drum
          walk-bareword walk-primitive walk-container-field
          walk-transpose walk-row-form walk-tuplet walk-shuffle walk-rotate walk-choose walk-alternate
          walk-repeat walk-grace)
@@ -631,6 +664,9 @@
       ;; a whole number is a ratio: '[1 0 1/3] is a list of ratios
       (and (#{:int :ratio} current) (#{:int :ratio} type-kw))
       (assoc-in state [:stack idx :data-type] :ratio)
+      ;; whole and fractional numbers mix: '[60.25 62] is a list of floats
+      (and (#{:int :float} current) (#{:int :float} type-kw))
+      (assoc-in state [:stack idx :data-type] :float)
       :else (throw (ex-info
                      (str "Data container mixes " current " and " type-kw
                           " -- a Data container's elements must all share one type")
@@ -711,7 +747,12 @@
         ;; its own header comment on what was dropped and why)
         :Context     (walk-context state children)
         :Sequence    (let [s (flat/push-container state :SEQ)]
+                       (refuse-notes-beside-degrees! children)
                        (->> (walk-children s children) flat/pop-container))
+        :DegreeSeq   (let [s (flat/push-container state :SEQ)]
+                       (->> (walk-children s children) flat/pop-container))
+        :DegreeNote  (tag-ratio (walk-degrees state children (node-text state node)))
+        :DegreeChord (tag-ratio (walk-degrees state children (node-text state node)))
         :Grouping    (let [s (flat/push-container state :GROUP)]
                        (->> (walk-children s children) flat/pop-container))
         :Parallel    (let [s (flat/push-container state :PAR)]
@@ -781,6 +822,7 @@
         :BangConst    (with-at walk-bang-const state children)
         :Assignment   (with-at walk-assignment state children)
         :KeyAssignment (with-at walk-key-assignment state children)
+        :TuningAssignment (with-at walk-tuning-assignment state children)
         :Invalidate   (walk-invalidate    state children)
         :Partial      (walk-partial       state children)
         :BarLine      (flat/append-child state (d/bar (count (first children))))
@@ -788,6 +830,7 @@
                                                         (first children))))
         ;; ---- Leaves ----
         :Note  (tag-ratio (walk-note  state children (node-text state node)))
+        :MidiNote (tag-ratio (walk-note state children (node-text state node)))
         :Chord (tag-ratio (walk-chord state children (node-text state node)))
         :ChordSymbol (tag-ratio (walk-chord-symbol state children (node-text state node)))
         :Rest      (let [st (walk-rest state children (node-text state node))]
@@ -1266,6 +1309,13 @@
         state')
       state)))
 
+(defn- walk-tuning-assignment [state children]
+  (let [spec (second (find-child children :TuningSpec))
+        ctx  (flat/current-context state)
+        t    (point-time state children)]
+    (c/ctx-append ctx "tuning" t (tuning/tuning spec) :fixed)
+    (flat/append-child state {:type :assignment :key :tuning :val spec :raw (str "!tuning:" spec)})))
+
 ;; ============================================================
 ;; Leaf nodes
 ;; ============================================================
@@ -1274,6 +1324,7 @@
   (let [ctx        (flat/current-context state)
         chain       (flat/current-context-chain state)
         pitch-node (find-child children :Pitch)
+        midi-node  (find-child children :MidiPitch)
         dur        (resolve-duration+ratio! state children)
         art        (extract-articulation children)
         slur-marks (extract-slur-marks children)
@@ -1281,6 +1332,17 @@
         overrides  (extract-overrides children)
         tied       (has-tie? children)]
     (cond
+      midi-node
+      (let [midi (midi-pitch midi-node)]
+        (reset! (:last-pitch state) (leaf/midi->ref (long (Math/floor (double midi)))))
+        (flat/append-child state
+                           (cond-> (assoc (d/pitched (or token (str "note-" midi))
+                                                  (or ctx (c/context)) dur [midi]
+                                                  (slur-articulation! state (articulation-ratio art) slur-marks)
+                                                  (when (map? art) (:dynamic art)) modifiers tied)
+                                          :ctx-chain chain)
+                             overrides (assoc :overrides overrides))))
+
       (and pitch-node (pulse-letter? pitch-node))
       (flat/append-child state
                          (assoc (d/skeleton (or token (str "pulse-" dur)) (or ctx (c/context)) dur 1 tied)
@@ -1300,6 +1362,32 @@
                              overrides (assoc :overrides overrides))))
 
       :else state)))
+
+(defn- walk-degrees
+  "A note or chord written in degrees. It keeps :degrees ([[n cents] …]) and the key they were
+   read under (:degree-key); its :pitches are those degrees of that key, which playback moves to
+   the key in force where it plays (musics.domain.resolve/rekey)."
+  [state children token]
+  (let [ctx        (flat/current-context state)
+        chain      (flat/current-context-chain state)
+        degrees    (mapv degree-of (filter #(tag? % :Degree) children))
+        dur        (resolve-duration+ratio! state children)
+        art        (extract-articulation children)
+        slur-marks (extract-slur-marks children)
+        modifiers  (extract-modifiers children)
+        overrides  (extract-overrides children)
+        tied       (has-tie? children)
+        ks         (key-for-mode (walk-key-chain state) (duration state))
+        pitches    (mapv (fn [[n c]] (+ (el/degree-pitch ks n) c)) degrees)]
+    (flat/append-child state
+                       (cond-> (assoc (d/pitched (or token (str "degree-" (str/join "-" pitches)))
+                                                 (or ctx (c/context)) dur pitches
+                                                 (slur-articulation! state (articulation-ratio art) slur-marks)
+                                                 (when (map? art) (:dynamic art)) modifiers tied)
+                                      :ctx-chain chain
+                                      :degrees degrees
+                                      :degree-key ks)
+                         overrides (assoc :overrides overrides)))))
 
 (defn- walk-chord [state children token]
   (let [ctx       (flat/current-context state)

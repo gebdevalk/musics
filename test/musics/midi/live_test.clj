@@ -60,3 +60,15 @@
     (let [[^ShortMessage msg] @sent]
       (is (= 127 (.getData1 msg))))
     (is (re-find #"pitch 142 above MIDI's 0-127 range, clamped to 127" out))))
+
+(deftest bend-to-sets-the-range-then-bends
+  (let [sent (atom [])
+        rcv  (stub-receiver sent)]
+    (live/bend-to rcv 3 9216 2)
+    (let [msgs @sent
+          cc   (for [^ShortMessage m msgs :when (= ShortMessage/CONTROL_CHANGE (.getCommand m))] [(.getData1 m) (.getData2 m)])
+          ^ShortMessage bend (last msgs)]
+      (is (= [[101 0] [100 0] [6 2] [38 0] [101 127] [100 127]] cc) "RPN 0, two semitones, then the null parameter")
+      (is (every? #(= 3 (.getChannel ^ShortMessage %)) msgs))
+      (is (= ShortMessage/PITCH_BEND (.getCommand bend)))
+      (is (= 9216 (+ (.getData1 bend) (* 128 (.getData2 bend))))))))

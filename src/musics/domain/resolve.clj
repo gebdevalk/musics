@@ -60,6 +60,7 @@
             [musics.common.context-keys :as ck]
             [musics.common.music-data :as data]
             [musics.common.music-elements :as el]
+            [musics.common.tuning :as tn]
             [musics.repo :as repo]))
 
 (defn humanize
@@ -146,6 +147,20 @@
             (recur (inc i) (conj front [ctx (- structural-time offset)]))))))
     ctx-chain))
 
+(defn- redegree
+  "part's degree notes under the key to: each pitch is its degree of to, moved by as much as a
+   word had moved it from that degree of the key it was read under. A degree off the MIDI keys
+   is refused."
+  [{:keys [degrees degree-key pitches] :as part} to]
+  (let [pitches (if (and to (not= to degree-key))
+                  (mapv (fn [p [n _]] (+ p (- (el/degree-pitch to n) (el/degree-pitch degree-key n))))
+                        pitches degrees)
+                  pitches)]
+    (doseq [[p [n _]] (map vector pitches degrees) :when (not (<= 0 p 127))]
+      (throw (ex-info (str "S[ ]: degree " n " is pitch " (double p) ", off the MIDI keys (0 to 127)")
+                      {:degree n :pitch p})))
+    (assoc part :pitches pitches :degree-key (or to degree-key))))
+
 (defn rekey
   "part with its pitches read under the key it is played in: a leaf
    keeps the Key its bare letters were resolved against (:key, see
@@ -178,7 +193,11 @@
             (let [d (- (el/rekey f t root) root)]
               (assoc part :key to :key-root (+ root d) :pitches (mapv #(+ % d) (:pitches part))))
             (assoc part :key to :pitches (mapv #(el/rekey f t %) (:pitches part)))))))
-    part))
+    (if (:degrees part)
+      (redegree part (get (c/sample-many (chain-links part ctx-chain structural-time)
+                                         {"Key" nil} structural-time)
+                          "Key"))
+      part)))
 
 (defn- musical->seconds
   "duration is a whole-note fraction (quarter note = 1/4, per
@@ -239,7 +258,8 @@
 (def ^:private leaf-keys+defaults
   "What resolve-leaf samples on top of common-keys+defaults."
   {:instrument (dflt :instrument) :transposition (dflt :semitones)
-   :octave (dflt :octave) :panning (dflt :panning)})
+   :octave (dflt :octave) :panning (dflt :panning)
+   :tuning nil :a4 nil :Key nil})
 
 (defn- as-strings
   "m with its keyword keys as the strings a context stores them under."
@@ -324,10 +344,24 @@
            :dur-secs   dur-secs
            :dur-played dur-played)))
 
+(defn- tuned
+  "pitches as they sound: by tuning, whose table starts on the tonic of the key in force, moved
+   as the notes are by a transpose around them, then by the frequency of A when one is set."
+  [pitches tuning key shift a4]
+  (let [pitches (if (:cents tuning)
+                  (let [tonic (+ (:tonic-pc (:signature key) 0) shift)]
+                    (mapv #(tn/tune tuning tonic %) pitches))
+                  pitches)]
+    (if a4
+      (let [d (tn/reference-shift tuning a4)]
+        (mapv #(+ % d) pitches))
+      pitches)))
+
 (defn- resolve-leaf
   [{:keys [part chain-links]} channel onset structural-time]
   (let [{:keys [volume dur-secs dur-played meter partial instrument transposition octave panning
-                micro humanization swing swingUnit groove accent accentDepth]}
+                micro humanization swing swingUnit groove accent accentDepth]
+         :as sampled}
         (resolve-common part chain-links structural-time leaf-strs)
         final-vel  (ck/volume->midi (+ volume (or (:dynamic part) 0)))
         program    (if (vector? instrument) (mapv int instrument) (int instrument))
@@ -340,7 +374,9 @@
      ;; !transpose: anywhere -- mapv-ing +0 over every note's pitches
      ;; would still allocate a whole new, element-wise-identical
      ;; vector, on every single note, for nothing.
-     :pitches    (if (zero? transpose) (:pitches part) (mapv #(+ % transpose) (:pitches part)))
+     :pitches    (tuned (if (zero? transpose) (:pitches part) (mapv #(+ % transpose) (:pitches part)))
+                        (:tuning sampled) (:Key sampled) (+ transpose (:key-shift part 0))
+                        (:a4 sampled))
      :velocity   final-vel
      :dur-secs   dur-secs
      :dur-played dur-played

@@ -404,6 +404,15 @@
 
 (defn key-pitches [^Key ks] (:pitches ks))
 
+(defn degree-pitch
+  "The MIDI number of degree n of ks: 1 the tonic in the octave of middle C, counting on up
+   the scale into higher octaves, 0 and negatives below the tonic."
+  [^Key ks n]
+  (let [ps (:pitches ks)
+        i  (dec n)
+        size (count ps)]
+    (+ 60 (nth ps (Math/floorMod (long i) (long size))) (* 12 (Math/floorDiv (long i) (long size))))))
+
 (defn key-absolute [^Key ks octave]
   (mapv #(+ % (* octave 12)) (key-pitches ks)))
 

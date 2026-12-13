@@ -27,11 +27,38 @@
       (update-in pool [:claims ch :refcount] dec))
     pool))
 
+(def bend-range
+  "The pitch bend range mu sets (RPN 0) on a channel before it bends there, in semitones: a bend
+   of 8192 +- 8192 is +- this many."
+  2)
+
+(def bend-centre 8192)
+
+(defn micro-groups
+  "[[bend keys] ...] for pitches (MIDI numbers, some between the keys), in order of first
+   appearance: the notes to sound on each channel. keys are whole MIDI keys, each pitch's nearest
+   (halfway goes down); bend is the 14-bit pitch bend that moves them to the pitch, nil on the
+   key itself. All whole: one group, no bend."
+  [pitches]
+  (if (every? integer? pitches)
+    [[nil (vec pitches)]]
+    (let [per (/ bend-centre bend-range)
+          one (fn [p] (let [n (long (Math/ceil (- (double p) 0.5)))
+                            u (Math/round (* (double per) (- (double p) n)))]
+                        [(when-not (zero? u) (+ bend-centre u)) n]))]
+      (->> pitches (map one)
+           (reduce (fn [acc [b n]] (if (some #(= b (first %)) acc)
+                                     (mapv #(if (= b (first %)) (update % 1 conj n) %) acc)
+                                     (conj acc [b [n]])))
+                   [])))))
+
 (defn- changes
   "What to send moving a channel from timbre from to timbre to:
-   {:program p :cc {n v}}, each only when it differs."
+   {:program p :cc {n v}}, each only when it differs. A :bend among the cc is the pitch bend, not
+   a controller; a channel that was bent and no longer is, goes back to the centre."
   [[from-program from-cc] [program cc]]
-  (let [cc (into {} (remove (fn [[n v]] (= v (get from-cc n))) cc))]
+  (let [cc (cond-> cc (and (contains? from-cc :bend) (not (contains? cc :bend))) (assoc :bend bend-centre))
+        cc (into {} (remove (fn [[n v]] (= v (get from-cc n))) cc))]
     (cond-> {}
       (not= from-program program) (assoc :program program)
       (seq cc)                    (assoc :cc cc))))

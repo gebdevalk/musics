@@ -107,6 +107,60 @@ would run together.
 [c4 f# b& cn']        // sharp, flat, natural (the accidental comes before the octave)
 ```
 
+**Between the keys.** `%n` after a pitch adds n percent of a semitone, so `n` is also the cents:
+`c%25` is C and a quarter of a semitone (MIDI 60.25), `d%-14` is D, 14 cents flat, `C4%50` a quarter
+tone up. It belongs to its own note, as an accidental does: in `[c%25 d]` the d follows the c, not
+the cents. It takes up to three digits, so a duration right after it needs the slash, as after an
+absolute octave: `c%25/4`. A fractional MIDI number is a note of its own inside a seq, `60.25/4`,
+`64.5` (the decimal point is what makes it one: `[1 2 3]` stays data written without its quote, and
+a bare number at mu's top level is a number). Such a pitch is the exact ratio of semitones (`241/4`),
+prints as the nearest key and the cents (`C4%25`, whole cents; halfway prints on the key below), and
+sounds as a pitch bend on a channel of its own for each bend, the range (RPN 0, ±2 semitones) sent
+first. In `'[ ]` data, whole and fractional numbers mix (`'[60.25 62]`).
+
+```mus
+[c4 c%25 d%-14 e%50/8]   // C4, then 25 cents up, 14 cents flat, a half-sharp eighth
+[60.25/4 62 64.5/8]      // the same notes as numbers (62 is no note: write 62.0 or D)
+```
+
+**Scale degrees.** `S[ … ]` is a seq written in numbers: degrees of the scale of the key in force
+where it plays. 1 is the tonic (in the octave of middle C), 8 the tonic an octave up in a seven-note
+scale, 0 and -1 go below it. So `S[1 3 5]` is C E G, and `S[!K:D.major 1 3 5]` D F# A. A duration
+follows the degree's slash (`1/4`), a `%n` may stand before it (`3%-14`), chords are `<1 3 5>`, and
+rests, instructions and a nested `S[ ]` work as in `[ ]`. There is no `S{ }`: parts are
+`{S[1 2] S[5 6]}`. A seq is note names or degrees, not both: a `[ ]` may gather `S[ ]` seqs
+(`[S[1 2] S[5 6]]`) but not hold one beside notes of its own. Degrees print as degrees
+as long as they are at their own pitches; after a word has changed a pitch (`+`, `[I]`) the notes
+print as pitches. A degree that sounds off the MIDI keys is an error.
+
+**Tunings.** `!tuning:` says what the twelve keys of an octave sound: `12edo` (equal temperament,
+the default), `just`, `pythagorean`, `meantone` (quarter-comma), or a Scala file of 1 to 12 pitches an octave,
+`!tuning:werckmeister` reading `werckmeister.scl`: your own, here or in `tunings/`, else the one that
+comes with mu (`resources/musics/tunings`, in the jar). Those are `werckmeister`,
+`kirnberger`, `vallotti`, `young` (temperaments made for one start: `!tuning:vallotti.C`), `septimal`,
+`harmonics`, `rast`, `19edo`, `slendro`, `pelog` and `divine9` (with its `.kbm`: fixed on C, A at 427.15 Hz).
+
+**The frequency of A.** `!a4:432` sets it, for 300 to 600 Hz. Unset, A stands at 440, or where a
+tuning's `.kbm` puts it (`divine9`: 427.15); a written `!a4:` wins over both. Every pitched note
+moves by the same amount, so a tuning keeps its intervals. Without a `.kbm` it is the
+equal-tempered grid the tuning stands on that moves: under `just` on C, C is that of A = 432 and
+A lies a just sixth above it.
+
+**Fewer than twelve pitches** are laid on the keys: five on C D E G A and seven on the white keys
+(counted from the table's start), any other number spread evenly. A key left out plays the pitch of
+the mapped key below it. `S[ ]` plays the steps in turn under a key of the same shape:
+`S[!K:C.pentatonic-major !tuning:slendro 1 2 3 4 5]`.
+
+**A `.kbm` file** of the same name, Scala's keyboard mapping, says instead which key plays which
+step: a map of twelve keys whose octave is the scale's (`x` leaves a key out). Its middle key then
+starts the table, whatever the key of the music, and its reference key sounds at its reference
+frequency; the range of keys it names is not used. It is a context setting,
+so it is inherited, can change along a line and be set in `^{ }`. Every pitched note is tuned as it
+plays, however it was written; drums are not, and the note itself (what words and printing see)
+does not change. The table starts on the tonic of the key in force, which keeps its equal-tempered
+pitch: under `!tuning:just`, E is 63.86 in C major and 64.04 in D major. `!tuning:just.D` starts it
+on D whatever the key. Cents written on a note (`e%25`) are added to the tuned pitch.
+
 **Key-implied accidentals.** A bare letter takes the accidental its key
 implies, as on a real staff: under `!key:D.major`, `f` and `c` sound as
 F# and C#. An accidental written on the note always wins. `!acc:explicit`

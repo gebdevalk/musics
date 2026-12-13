@@ -102,7 +102,10 @@
   [fs {:keys [channel pitches velocity]} sends]
   (when (and fs channel)
     (when-let [p (:program sends)] (live/program-change fs channel p))
-    (doseq [[n v] (:cc sends)] (live/control-change fs channel n v))
+    (doseq [[n v] (:cc sends)]
+      (if (= n :bend)
+        (live/bend-to fs channel v channels/bend-range)
+        (live/control-change fs channel n v)))
     (doseq [p pitches] (live/note-on fs channel p velocity))))
 
 (defn- send-midi-off! [fs {:keys [channel pitches tied]}]
@@ -212,12 +215,22 @@
   "note-on! for a voice that isn't hushed or soloed away."
   [eng top {:keys [e box]}]
   (let [progs (:program e)
+        ;; notes between the keys sound on a channel of their own per bend (channels/micro-groups)
+        groups (when (not= :drum (:kind e)) (channels/micro-groups (:pitches e)))
+        micro? (and groups (not (and (= 1 (count groups)) (nil? (ffirst groups)))))
+        layer  (fn [i p] (if micro?
+                           (map-indexed (fn [j [bend ks]]
+                                          (let [e' (assoc e :program p :pitches ks)]
+                                            [e' (channel-for! eng [(:path e) (if (zero? j) i [i j])] p
+                                                              (cond-> (:cc e) bend (assoc :bend bend)))]))
+                                        groups)
+                           [[(assoc e :program p) (channel-for! eng [(:path e) i] p (:cc e))]]))
         layers (if (= :drum (:kind e))
                  (let [kit (:program e)]
                    [[e [(:channel e) (when (not= kit @(:drum-kit eng)) (reset! (:drum-kit eng) kit) {:program kit})]]])
                  (if (vector? progs)
-                   (map-indexed (fn [i p] [(assoc e :program p) (channel-for! eng [(:path e) i] p (:cc e))]) progs)
-                   [[e (channel-for! eng [(:path e) 0] progs (:cc e))]]))
+                   (mapcat (fn [i p] (layer i p)) (range) progs)
+                   (layer 0 progs)))
         midis (vec (for [[m [ch sends]] layers]
                      (let [midi (assoc m :channel ch)]
                        (when ch

@@ -271,6 +271,25 @@
          (engine/stop!)))
      (is (= [[40 [60]] [73 [60]] [0 [62]]] @sent)))))
 
+(deftest notes-between-the-keys-sound-on-a-channel-per-bend
+  (with-fresh-session
+   (with-out-str (store/read! "[l: !tempo:240 <c%25 e%-14 g>8 c%25]"))
+   (let [sent (atom [])]
+     (with-redefs [engine/send-midi-on!  (fn [fs ev sends]
+                                           (when (= fs ::fs)
+                                             (swap! sent conj [(:channel ev) (:pitches ev) (:bend (:cc sends))])))
+                   engine/send-midi-off! (fn [_ _])]
+       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
+         (engine/play :l)
+         (Thread/sleep 400)
+         (engine/stop!)))
+     (let [[chord later] [(take 3 @sent) (drop 3 @sent)]]
+       (is (= [[60] [64] [67]] (map second chord)) "the keys, one group a bend")
+       (is (= 3 (count (distinct (map first chord)))) "each on a channel of its own")
+       (is (= [9216 7619 nil] (map #(nth % 2) chord)) "the bend each channel is set to, none for the key itself")
+       (is (= [(ffirst chord) [60] nil] [(ffirst later) (second (first later)) (nth (first later) 2)])
+           "the next note finds a channel already bent that far, and sends no bend")))))
+
 ;; ============================================================
 ;; display -- greedy, synchronous realization (no core.async, no engine)
 ;; ============================================================

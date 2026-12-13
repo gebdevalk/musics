@@ -4160,3 +4160,43 @@ after the shell's `>>` that appends, would also have worked; `+` says "add" with
 `'[(/8 /4)(/8 /8 /8)(/4 /8)]` reads as `'[ '[/8 /4] '[/8 /8 /8] '[/4 /8] ]`, with no space needed between
 groups. Not added: a name inside the brackets (`'[durations: …]`), since `'durations '[…] :=` already names
 data, and a literal that binds a name would be the one literal doing what `:=` is for.
+
+## 2026-12-13: microtones are `%` after a note, and a fractional number is a note
+
+The notation chosen for pitches between the keys (plan: `doc/md/why/microtones.md`): `c%25`, a percent
+of a semitone (so the 25 is the cents, and 60.25 the MIDI number), and a fractional number as a note,
+`60.25/4`, for what the algorithms give. Decided against: `c+25` / `d-14` (a `-` after a note is an
+articulation, and a digit after the pitch would run into the duration) and quarter-tone accidental signs
+(`#` and `&` are taken; cents say every tuning). A bare *whole* number is not a note in a seq
+(`[1 2 3]` keeps its "numbers in a list are data" refusal, and `[3/2 ( … )]` its tuplet check), so the
+decimal point is what makes a number a note. A `%n` offset belongs to its note: the relative chain goes on
+from the letter. Played, the notes of one bend share a channel, each other bend takes one (a pitch bend is
+per channel), and the bend range is sent (RPN 0, ±2) before the first bend on a channel, live and in files.
+
+## 2026-12-13: degrees are numbers in `S[ … ]`, given a pitch by the scale in force
+
+A degree is a step of a scale, not a pitch: `S[1 3 5]` takes its pitches from the key in force where it
+plays. The note keeps its degrees and the key it was read under, and `rekey` moves it to the playing key,
+as it does a letter's implied accidental. Decided against: `$1` among note names (a second spelling, and
+`$` already means the segno, a local and a pitch-class set); `$[ … ]` (taken by pitch-class sets); a wall
+function for the scale (a voice has one wall slot, which live voices use); counting from 0; and an
+`S[ ]` beside notes in one `[ ]` (a seq is one or the other). A `[ ]` of `S[ ]` seqs is read: words
+that gather, repeat or wrap music write one, and refusing `S[ ]` inside any `[ ]` broke them.
+
+## 2026-12-13: a tuning is a table of twelve keys, applied to the MIDI number as it plays
+
+`!tuning:` gives the twelve keys their pitches; notes, words and printing stay in 12-note numbers,
+and everything that sounds goes through one lookup. The table starts on the key's tonic (realistic
+instruments fix it; `!tuning:just.C` does too). Decided against: a chain tuning <- scale <- key in
+the domain, with each note keeping its spelling so that `c#` and `d&` could differ (every word and
+importer would carry it); a tuned key stored in the context (a tuning and a key are set in different
+places and inherit apart). The cost: `c#` is `d&`. A scale of fewer than twelve pitches is laid on
+the keys (a key left out plays the one below, rather than falling silent or failing); of more than
+twelve, only a choice of twelve, as more keys to the octave would leave note names meaningless.
+
+## 2026-12-13: `!a4:` sets the frequency of A over the tuning's own
+
+440 unless a tuning fixes another (a `.kbm`), and a written `!a4:` over both. For a `.kbm` tuning
+its A then sounds at exactly that; for the others the equal grid moves, as their tonic stands on it
+(making their A exact would move the tonic with the key). Decided against: `!a4:` as a ratio to a
+`.kbm`'s own frequency (`!a4:432` would not give 432).
