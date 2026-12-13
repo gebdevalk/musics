@@ -4189,5 +4189,6 @@ and everything that sounds goes through one lookup. The table starts on the key'
 instruments fix it; `!tuning:just.C` does too). Decided against: a chain tuning <- scale <- key in
 the domain, with each note keeping its spelling so that `c#` and `d&` could differ (every word and
 importer would carry it); a tuned key stored in the context (a tuning and a key are set in different
-places and inherit apart). The cost: `c#` is `d&`, and a tuning of another size needs a mapping
-onto the twelve keys, not built.
+places and inherit apart). The cost: `c#` is `d&`. A scale of fewer than twelve pitches is laid on
+the keys (a key left out plays the one below, rather than falling silent or failing); of more than
+twelve, only a choice of twelve, as more keys to the octave would leave note names meaningless.

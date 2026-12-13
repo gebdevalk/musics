@@ -2,7 +2,9 @@
   "Tunings: what each of the twelve keys of an octave sounds. A tuning is a plain map, {:name
    :cents :root}: :cents holds twelve values, the cents of each key above the table's start
    (nil for 12edo, where there is nothing to look up), and :root the pitch class the table
-   starts on, nil to start on the tonic of the key in force."
+   starts on, nil to start on the tonic of the key in force -- unless a .kbm file fixed the
+   start (:start). A scale of fewer than twelve pitches is mapped onto the keys as the table is
+   made, so tune knows nothing of it."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]))
 
@@ -47,25 +49,111 @@
       :else (throw (ex-info (str "not a pitch: " token) {:line line})))))
 
 (defn parse-scl
-  "The twelve keys' cents of the .scl text: its description, the number of pitches, then a
-   pitch a line, the last the period. ! starts a comment line. Only a scale of twelve pitches
-   repeating at the octave fits the keys."
+  "The pitches of the .scl text, in cents above its 1/1, which leads them; the period, the
+   octave, is left out. The text is a description, the number of pitches, then a pitch a line,
+   the last the period; ! starts a comment line. A scale of 1 to 12 pitches an octave fits the
+   keys."
   [text]
   (let [[_description n & pitches] (remove #(str/starts-with? % "!") (str/split-lines text))
         n (some-> n str/trim (str/split #"\s+") first parse-long)]
-    (when-not (= 12 n)
-      (throw (ex-info (str "a tuning needs 12 pitches, this scale has " n) {:pitches n})))
-    (let [cents  (mapv scl-pitch (take 12 pitches))
-          period (peek cents)]
-      (when-not (and (= 12 (count cents)) (< (abs (- period 1200.0)) 0.001))
-        (throw (ex-info "a tuning needs 12 pitches, the last the octave (2/1)" {:cents cents})))
+    (when-not (and n (<= 1 n 12))
+      (throw (ex-info (str "a tuning has 1 to 12 pitches an octave, this scale has " n) {:pitches n})))
+    (let [cents (mapv scl-pitch (take n pitches))]
+      (when-not (and (= n (count cents)) (< (abs (- (peek cents) 1200.0)) 0.001))
+        (throw (ex-info (str "a tuning needs its " n " pitches, the last the octave (2/1)")
+                        {:cents cents})))
       (into [0.0] (pop cents)))))
 
-(defn- scl-file
-  "name.scl, in the working directory or in tunings/ under it."
-  [name]
+;; ── the keys ──────────────────────────────────────────────
+
+(defn- default-map
+  "Which of the twelve keys (from the table's start) plays each of n steps: five on C D E G A,
+   seven on the white keys, any other number spread evenly."
+  [n]
+  (let [keys (case n
+               5 [0 2 4 7 9]
+               7 [0 2 4 5 7 9 11]
+               (mapv #(Math/round (/ (* 12.0 %) n)) (range n)))]
+    (mapv (zipmap keys (range n)) (range 12))))
+
+(defn table
+  "The twelve keys' cents for a scale's steps (cents, the 1/1 first) laid out by degrees, one
+   for each key from the table's start: the step it plays, counting on into higher octaves, or
+   nil. A key with none sounds as the nearest mapped key below it does."
+  [steps degrees]
+  (let [n     (count steps)
+        cents (fn [d] (+ (nth steps (Math/floorMod (long d) (long n))) (* 1200.0 (Math/floorDiv (long d) (long n)))))
+        own   (mapv #(some-> % cents) degrees)]
+    (when-not (some some? own)
+      (throw (ex-info "the mapping leaves every key out" {})))
+    (let [last-own (- (peek (vec (remove nil? own))) 1200.0)]
+      (vec (rest (reductions (fn [below c] (or c below)) last-own own))))))
+
+(defn parse-kbm
+  "The .kbm text as {:middle :note :frequency :degrees}: the key that plays the 1/1, a key and
+   the frequency it sounds, and the scale degree of each of the twelve keys from the middle one
+   (nil for x, or a line left off). The lines, ! starting a comment: the map's size, the first
+   and last keys retuned (not used: all are), the middle key, the reference key, its
+   frequency, the degree of the octave, then the degrees. Only a map of twelve keys to the
+   octave of an n-step scale fits."
+  [text n]
+  (let [[size _first _last middle note frequency octave & degrees]
+        (for [line (str/split-lines text)
+              :let [t (str/trim line)]
+              :when (not (or (str/blank? t) (str/starts-with? t "!")))]
+          (first (str/split t #"\s+")))
+        [size middle note octave] (map #(some-> % parse-long) [size middle note octave])
+        frequency (some-> frequency parse-double)]
+    (when-not (and size middle note frequency octave)
+      (throw (ex-info "a mapping needs its seven header lines" {})))
+    (when-not (= 12 size)
+      (throw (ex-info (str "a mapping of 12 keys is needed, this one has " size) {:size size})))
+    (when-not (= n octave)
+      (throw (ex-info (str "the octave is degree " n " of this scale, the mapping says " octave)
+                      {:octave octave})))
+    {:middle middle :note note :frequency frequency
+     :degrees (mapv (fn [i] (let [d (nth degrees i "x")]
+                              (when-not (= "x" (str/lower-case d))
+                                (or (parse-long d) (throw (ex-info (str "not a degree: " d) {}))))))
+                    (range 12))}))
+
+(defn mapped
+  "The table and the start {:cents :start} of a scale's steps under a parsed .kbm: the middle
+   key starts the table, and every entry is moved so that the reference key sounds at its
+   frequency."
+  [steps {:keys [middle note frequency degrees]}]
+  (let [cents (table steps degrees)
+        i     (Math/floorMod (long (- note middle)) 12)
+        ;; the reference frequency as a MIDI number, A4 (69) being 440 Hz
+        wanted (+ 69 (/ (* 12 (Math/log (/ frequency 440.0))) (Math/log 2.0)))
+        shift  (* 100.0 (- wanted (+ (- note i) (/ (nth cents i) 100.0))))]
+    {:cents (mapv #(+ % shift) cents) :start (mod middle 12)}))
+
+(defn- tuning-file
+  "name.ext, in the working directory or in tunings/ under it."
+  [name ext]
   (first (filter #(.isFile ^java.io.File %)
-                 [(io/file (str name ".scl")) (io/file "tunings" (str name ".scl"))])))
+                 [(io/file (str name ext)) (io/file "tunings" (str name ext))])))
+
+(defn- read-file
+  "(f (slurp file)), its failure naming the file."
+  [file f]
+  (try (f (slurp file))
+       (catch Exception e
+         (throw (ex-info (str file ": " (ex-message e)) {:file (str file)} e)))))
+
+(defn- from-files
+  "The table of name.scl, laid on the keys by name.kbm when there is one beside it."
+  [name]
+  (if-let [scl (tuning-file name ".scl")]
+    (let [steps (read-file scl parse-scl)
+          kbm   (io/file (.getParentFile ^java.io.File scl) (str name ".kbm"))]
+      (if (.isFile kbm)
+        (read-file kbm #(mapped steps (parse-kbm % (count steps))))
+        {:cents (table steps (default-map (count steps)))}))
+    (throw (ex-info (str "no tuning " name ": " (str/join ", " (sort (keys built-ins)))
+                         ", or a file " name ".scl")
+                    {:tuning name}))))
 
 ;; ── spec ──────────────────────────────────────────────────
 
@@ -80,24 +168,17 @@
    .F# after it to start the table there whatever the key."
   [spec]
   (let [[_ name root] (re-matches #"(.*?)(?:\.([A-Ga-g][#&]?))?" spec)
-        cents (if (contains? built-ins name)
-                (built-ins name)
-                (if-let [f (scl-file name)]
-                  (try (parse-scl (slurp f))
-                       (catch Exception e
-                         (throw (ex-info (str f ": " (ex-message e)) {:file (str f)} e))))
-                  (throw (ex-info (str "no tuning " name ": " (str/join ", " (sort (keys built-ins)))
-                                       ", or a file " name ".scl")
-                                  {:tuning name}))))]
-    {:name name :cents cents :root (some-> root root-pc)}))
+        found (if (contains? built-ins name) {:cents (built-ins name)} (from-files name))]
+    (assoc found :name name :root (some-> root root-pc))))
 
 (defn tune
   "The pitch (a MIDI number, perhaps fractional) as tuning t sounds it: its key's place in the
-   table, which starts on t's root or else on tonic (a pitch class), the start itself staying
-   where it was. A pitch between two keys takes the nearer one's, halfway the lower's."
-  [{:keys [cents root]} tonic pitch]
+   table, which starts on t's root, else where its .kbm says, else on tonic (a pitch class).
+   Without a .kbm the start itself stays where it was. A pitch between two keys takes the
+   nearer one's, halfway the lower's."
+  [{:keys [cents root start]} tonic pitch]
   (if cents
     (let [k (long (Math/ceil (- (double pitch) 0.5)))
-          i (Math/floorMod (long (- k (or root tonic))) 12)]
+          i (Math/floorMod (long (- k (or root start tonic))) 12)]
       (+ pitch (- (/ (nth cents i) 100.0) i)))
     pitch))

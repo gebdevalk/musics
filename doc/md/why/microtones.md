@@ -90,13 +90,18 @@ degree (via the key)  ─┘
 - **The table starts on the tonic** of the key in force, which keeps its equal-tempered pitch; a
   transpose around the notes moves the start with them. `!tuning:just.D` fixes it.
 - **Sources**: `12edo`, `just` (5-limit), `pythagorean`, `meantone` (quarter-comma), and Scala
-  `.scl` files of twelve pitches repeating at the octave.
+  `.scl` files of 1 to 12 pitches repeating at the octave.
+- **Fewer than twelve** are laid on the keys when the table is made: five on C D E G A, seven on the
+  white keys, else evenly; a key left out plays the mapped one below. `S[ ]` reaches the steps in
+  turn through a key of that shape (`C.pentatonic-major`).
+- **`.kbm`** beside the `.scl` gives the mapping instead, its start and reference frequency.
 - A pitch between two keys takes the place of the nearer one, halfway the lower's.
 
 `c#` and `d&` are one number and so one pitch, as on a keyboard.
 
-**Not built**: other sizes (31edo, slendro). They need a mapping of the twelve keys to their steps,
-a selection from the tuning or a `.kbm` file.
+**Not built, and not wanted for now**: every step of a scale of more than twelve (all of 31edo). An
+octave would no longer be twelve keys, so note names would lose their meaning. Twelve steps chosen
+from it are an ordinary `.scl`.
 
 ### 4. Sounding it
 
@@ -216,7 +221,6 @@ the output takes it. Both Gervill and Fluidsynth are measured above, and behave 
 
 ## Still open
 
-- How the steps of a tuning of another size (31edo, slendro) are mapped onto the keys, and `.kbm`.
 - Sending a twelve-key tuning as the MTS octave message instead of a bend per note: a retuned
   timbre now takes a channel for each distinct offset.
 - Whether a word should make `S[ ]` notes from plain numbers (`'[1 3 5]`), for the algorithms.

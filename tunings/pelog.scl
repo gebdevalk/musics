@@ -1,0 +1,13 @@
+! pelog.scl
+! an approximation from 9 equal steps, where every gamelan has its own
+!
+Pelog, seven steps
+ 7
+!
+133.333
+266.667
+533.333
+666.667
+800.000
+933.333
+2/1

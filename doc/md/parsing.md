@@ -134,10 +134,20 @@ as long as they are at their own pitches; after a word has changed a pitch (`+`,
 print as pitches. A degree that sounds off the MIDI keys is an error.
 
 **Tunings.** `!tuning:` says what the twelve keys of an octave sound: `12edo` (equal temperament,
-the default), `just`, `pythagorean`, `meantone` (quarter-comma), or a Scala file of twelve pitches,
+the default), `just`, `pythagorean`, `meantone` (quarter-comma), or a Scala file of 1 to 12 pitches an octave,
 `!tuning:werckmeister` reading `werckmeister.scl` here or in `tunings/`, which holds `werckmeister`,
 `kirnberger`, `vallotti`, `young` (temperaments made for one start: `!tuning:vallotti.C`), `septimal`,
-`harmonics`, `rast` and `19edo`. It is a context setting,
+`harmonics`, `rast`, `19edo`, `slendro`, `pelog` and `divine9` (with its `.kbm`: fixed on C, A at 427.15 Hz).
+
+**Fewer than twelve pitches** are laid on the keys: five on C D E G A and seven on the white keys
+(counted from the table's start), any other number spread evenly. A key left out plays the pitch of
+the mapped key below it. `S[ ]` plays the steps in turn under a key of the same shape:
+`S[!K:C.pentatonic-major !tuning:slendro 1 2 3 4 5]`.
+
+**A `.kbm` file** of the same name, Scala's keyboard mapping, says instead which key plays which
+step: a map of twelve keys whose octave is the scale's (`x` leaves a key out). Its middle key then
+starts the table, whatever the key of the music, and its reference key sounds at its reference
+frequency; the range of keys it names is not used. It is a context setting,
 so it is inherited, can change along a line and be set in `^{ }`. Every pitched note is tuned as it
 plays, however it was written; drums are not, and the note itself (what words and printing see)
 does not change. The table starts on the tonic of the key in force, which keeps its equal-tempered

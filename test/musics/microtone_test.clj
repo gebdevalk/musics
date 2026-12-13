@@ -159,7 +159,8 @@
     (is (= 12 (count cents)))
     (is (= 0.0 (first cents)))
     (is (< 203.9 (nth cents 2) 203.92))
-    (is (thrown-with-msg? Exception #"needs 12 pitches, this scale has 5" (tn/parse-scl "five\n5\n1\n2\n3\n4\n2/1\n")))
+    (is (thrown-with-msg? Exception #"1 to 12 pitches an octave, this scale has 19" (tn/parse-scl "n\n19\n2/1\n")))
+    (is (thrown-with-msg? Exception #"the last the octave" (tn/parse-scl "five\n5\n100.\n200.\n2/1\n")))
     (let [f (java.io.File. "tunings/mu-test.scl")
           made (not (.isDirectory (.getParentFile f)))]
       (.mkdirs (.getParentFile f))
@@ -168,8 +169,47 @@
            (finally (.delete f) (when made (.delete (.getParentFile f))))))))
 
 (deftest the-tunings-that-come-with-mu-read
-  (let [names (for [f (.listFiles (java.io.File. "tunings"))] (str/replace (.getName f) ".scl" ""))]
-    (is (= ["19edo" "harmonics" "kirnberger" "rast" "septimal" "vallotti" "werckmeister" "young"] (sort names)))
+  (let [names (for [f (.listFiles (java.io.File. "tunings")) :when (str/ends-with? (.getName f) ".scl")]
+                (str/replace (.getName f) ".scl" ""))]
+    (is (= ["19edo" "divine9" "harmonics" "kirnberger" "pelog" "rast" "septimal" "slendro" "vallotti" "werckmeister" "young"]
+           (sort names)))
     (doseq [n names
             :let [cents (:cents (tn/tuning n))]]
-      (is (and (= 12 (count cents)) (apply < cents) (< (last cents) 1200)) n))))
+      (is (and (= 12 (count cents)) (apply <= cents) (< (- (last cents) (first cents)) 1200)) n))))
+
+(deftest divine-9-sounds-its-own-frequencies
+  (let [hz (fn [note] (* 440.0 (Math/pow 2.0 (/ (- (ffirst (sounded (str "[!tuning:divine9 " note "]"))) 69) 12.0))))]
+    (is (< (abs (- (hz "60.0") 253.125)) 0.001))
+    (is (< (abs (- (hz "69.0") 427.1484375)) 0.001))
+    (is (< (abs (- (hz "64.0") 321.865081787)) 0.001))))
+
+(defn- with-files
+  "Run f with the files of m (name -> text) in tunings/, removed after."
+  [m f]
+  (let [files (for [[n text] m] (let [file (java.io.File. "tunings" ^String n)] (spit file text) file))]
+    (try (dorun files) (f) (finally (run! #(.delete ^java.io.File %) files)))))
+
+(deftest fewer-than-twelve-steps-are-laid-on-the-keys
+  (is (= [[60.0] [62.4] [64.8] [67.2] [69.6] [72.0]]
+         (heard "S[!K:C.pentatonic-major !tuning:slendro 1 2 3 4 5 6]")) "five steps on C D E G A")
+  (is (= [[62.4] [62.4] [64.8]] (heard "[!tuning:slendro d e& e]")) "a key left out plays the one below")
+  (is (= [[62.0] [64.4]] (heard "[!K:D.pentatonic-major !tuning:slendro d e]")) "from the tonic")
+  (is (= [[60.0] [61.33] [62.67] [65.33] [66.67]] (heard "[!tuning:pelog c d e f g]")) "seven on the white keys"))
+
+(defn- kbm
+  "A .kbm of twelve keys: middle C, the reference key and its frequency, the octave's degree."
+  [note frequency octave degrees]
+  (str/join "\n" (concat ["! a mapping" "12" "0" "127" "60" (str note) (str frequency) (str octave)] degrees)))
+
+(deftest a-kbm-says-which-key-plays-which-step
+  (let [scl "two\n2\n600.\n2/1\n"]
+    (with-files {"mu-map.scl" scl
+                 "mu-map.kbm" (kbm 60 261.6255653 2 ["0" "x" "x" "x" "x" "1"])}
+      (fn []
+        (is (= [[60.0] [60.0] [66.0] [66.0] [72.0]] (heard "[!tuning:mu-map c e f b c]")))
+        (is (= [[60.0] [66.0]] (heard "[!K:D.major !tuning:mu-map c f]")) "its start, not the tonic")
+        (is (= "[!tuning:mu-map C4/4]" (run "[!tuning:mu-map c]")))))
+    (with-files {"mu-ref.scl" scl "mu-ref.kbm" (kbm 69 415.3047 2 (map str (concat [0] (repeat 8 0) [1 1 1])))}
+      (fn [] (is (= [[68.0]] (heard "[!tuning:mu-ref 69.0]")) "the reference key at its frequency")))
+    (with-files {"mu-bad.scl" scl "mu-bad.kbm" "5\n0\n127\n60\n60\n440.0\n2\n"}
+      (fn [] (is (thrown-with-msg? Exception #"mu-bad.kbm: a mapping of 12 keys" (tn/tuning "mu-bad")))))))
