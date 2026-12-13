@@ -49,8 +49,9 @@
             (let [g (c/getter [live/tctx] 0)]
               (is (= 1 (g :density)) "the first pass sounds one note"))
             (let [dens (fn [pass] ((c/getter [live/tctx] (/ pass 1)) :density))]
-              (is (= [1 2 3 16 15 2] (mapv dens [0 1 2 15 16 29])) "the density grows a note a pass up to the steps, then back down"))
+              (is (= [1 1 1 1] (mapv dens [0 1 2 3])) "a density holds for :reps passes")
+              (is (= [1 2 3 16 15 2] (mapv dens [0 4 8 60 64 116])) "then grows a note up to the steps, and back down"))
             (run "8 :steps T!")
             (let [dens (fn [pass] ((c/getter [live/tctx] pass) :density))]
-              (is (= [1 2 8 7 2] (mapv dens [0 1 7 8 13])) "and with 8 steps a pass is still a whole note"))
+              (is (= [1 2 8 7 2] (mapv dens [0 4 28 32 52])) "and with 8 steps a pass is still a whole note"))
             (run ":A stop :B stop")))))))
