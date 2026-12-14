@@ -345,13 +345,18 @@
            :dur-secs   dur-secs
            :dur-played dur-played)))
 
+(defn- table-tonic
+  "The pitch class a tuning's table starts on where it has none of its own: the tonic of key,
+   moved as the notes are by a transpose (shift) around them."
+  [key shift]
+  (+ (:tonic-pc (:signature key) 0) shift))
+
 (defn- tuned
   "pitches as they sound: by tuning, whose table starts on the tonic of the key in force, moved
    as the notes are by a transpose around them, then by the frequency of A when one is set."
   [pitches tuning key shift a4]
   (let [pitches (if (:cents tuning)
-                  (let [tonic (+ (:tonic-pc (:signature key) 0) shift)]
-                    (mapv #(tn/tune tuning tonic %) pitches))
+                  (mapv #(tn/tune tuning (table-tonic key shift) %) pitches)
                   pitches)]
     (if a4
       (let [d (tn/reference-shift tuning a4)]
@@ -373,7 +378,9 @@
         final-vel  (ck/volume->midi (+ volume (or (:dynamic part) 0)))
         program    (if (vector? instrument) (mapv int instrument) (int instrument))
         transpose  (int (+ transposition (* 12 octave)))
-        panning-cc (panning->cc panning)]
+        panning-cc (panning->cc panning)
+        shift      (+ transpose (:key-shift part 0))
+        offsets    (tn/octave-offsets (:tuning sampled) (table-tonic (:Key sampled) shift) (:a4 sampled))]
     {:onset      onset
      :channel    channel
      ;; zero? fast path: transposition defaults to 0 and stays there
@@ -382,14 +389,15 @@
      ;; would still allocate a whole new, element-wise-identical
      ;; vector, on every single note, for nothing.
      :pitches    (tuned (if (zero? transpose) (:pitches part) (mapv #(+ % transpose) (:pitches part)))
-                        (:tuning sampled) (:Key sampled) (+ transpose (:key-shift part 0))
+                        (:tuning sampled) (:Key sampled) shift
                         (:a4 sampled))
      :velocity   final-vel
      :dur-secs   dur-secs
      :dur-played dur-played
      :program    program
      :tied       (boolean (:tied part))
-     :cc         (with-reverb {cc-panning panning-cc} Reverb)
+     :cc         (cond-> (with-reverb {cc-panning panning-cc} Reverb)
+                   offsets (assoc :tune offsets))
      :meter      meter
      :partial    partial
      :micro         micro

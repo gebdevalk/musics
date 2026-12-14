@@ -195,3 +195,18 @@
   [{:keys [start] :as tuning} a4]
   (- (/ (* 12 (Math/log (/ a4 440.0))) (Math/log 2.0))
      (if start (- (tune tuning start 69) 69) 0)))
+
+(defn octave-offsets
+  "The cents by which each key of the octave from C sounds off equal temperament under tuning
+   with its table on tonic, and A at a4 Hz when one is written: what a channel is retuned by.
+   nil when nothing moves, or a key moves further than the 100 cents the message holds."
+  [{:keys [cents] :as tuning} tonic a4]
+  (when (or cents a4)
+    (let [shift   (if a4 (reference-shift tuning a4) 0)
+          offsets (mapv (fn [k]
+                          (let [p (+ 60 k)]
+                            (/ (Math/round (* 10000.0 (- (+ (tune tuning tonic p) shift) p))) 100.0)))
+                        (range 12))]
+      (when (and (some (complement zero?) offsets)
+                 (every? #(<= (abs %) 100.0) offsets))
+        offsets))))

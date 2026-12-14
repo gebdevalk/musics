@@ -4,6 +4,8 @@
             [musics.repo :as repo]
             [musics.conductor :as conductor]
             [musics.engine :as engine]
+            [musics.midi.live :as live]
+            [musics.midi.channels :as channels]
             [musics.events :as ev]
             [musics.compose :as compose]
             [musics.wall :as wall]
@@ -289,6 +291,23 @@
        (is (= [9216 7619 nil] (map #(nth % 2) chord)) "the bend each channel is set to, none for the key itself")
        (is (= [(ffirst chord) [60] nil] [(ffirst later) (second (first later)) (nth (first later) 2)])
            "the next note finds a channel already bent that far, and sends no bend")))))
+
+(deftest a-tuned-part-retunes-its-channel-as-it-plays
+  (with-fresh-session
+   (with-out-str (store/read! "[j: !tempo:240 !tuning:just <c e g>8 c]"))
+   (let [sent (atom [])]
+     (with-redefs [live/retune  (fn [_ ch offsets] (swap! sent conj [:tune ch (nth offsets 4)]))
+                   live/note-on (fn [_ ch p _] (swap! sent conj [:on ch p]))
+                   live/note-off (fn [& _])
+                   live/program-change (fn [& _])
+                   live/control-change (fn [& _])
+                   live/bend-to (fn [_ ch v _] (swap! sent conj [:bend ch v]))]
+       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
+         (engine/play :j)
+         (Thread/sleep 400)
+         (engine/stop!)))
+     (is (= [[:tune 1 -13.69] [:on 1 60] [:on 1 64] [:on 1 67] [:on 1 60]] @sent)
+         "one message before the chord, whole keys, nothing bent, nothing sent again"))))
 
 ;; ============================================================
 ;; display -- greedy, synchronous realization (no core.async, no engine)
@@ -1319,3 +1338,49 @@
         (engine/stop!)))
     (is (= [[:on 60] [:off 60] [:on 62] [:off 62]] @sent)
         "struck once, held through two tied rests, released by the next rest; a plain rest is silence"))))
+
+(defn- live-notes
+  "[[:on channel pitch ms] ...] as text plays live for ms: what reaches the synth."
+  [text ids for-ms]
+  (with-out-str (store/read! text))
+  (let [sent (atom [])
+        t0   (System/nanoTime)
+        note (fn [kind ch p] (swap! sent conj [kind ch p (quot (- (System/nanoTime) t0) 1000000)]))]
+    (with-redefs [live/note-on  (fn [_ ch p _] (note :on ch p))
+                  live/note-off (fn [_ ch p] (note :off ch p))
+                  live/program-change (fn [& _])
+                  live/control-change (fn [& _])]
+      (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
+        (engine/play ids)
+        (Thread/sleep for-ms)
+        (engine/stop!)))
+    @sent))
+
+(deftest a-unison-on-a-shared-channel-is-released-by-its-last-note
+  (with-redefs [channels/empty-pool (assoc channels/empty-pool :free [1])]
+   (with-fresh-session
+   (let [sent (live-notes "[short: !tempo:240 c4] [long: !tempo:240 c1]" #{:short :long} 1300)]
+     (is (= [:on :on :off] (map first sent)) "one note-off for the two")
+     (is (< 700 (nth (last sent) 3)) "when the long note ends")))))
+
+(deftest stopping-one-of-a-unison-leaves-the-other-sounding
+  (with-redefs [channels/empty-pool (assoc channels/empty-pool :free [1])]
+   (with-fresh-session
+   (with-out-str (store/read! "[a: !tempo:60 c1] [b: !tempo:60 c1]"))
+   (let [offs (atom 0)]
+     (with-redefs [live/note-on (fn [& _]) live/note-off (fn [& _] (swap! offs inc))
+                   live/program-change (fn [& _]) live/control-change (fn [& _])]
+       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
+         (let [a (engine/play :a)]
+           (engine/play-add :b)
+           (Thread/sleep 300)
+           (engine/play-change a)
+           (is (zero? @offs) "b still holds the key")
+           (engine/stop!)
+           (is (= 1 @offs)))))))))
+
+(deftest a-tied-note-is-released-where-its-tie-ends
+  (with-fresh-session
+   (let [sent (live-notes "[t: !tempo:240 c4~ c~ c r4]" :t 1100)]
+     (is (= [:on :off] (map first sent)) "one note through the chain")
+     (is (< 600 (nth (last sent) 3) 900) "after the third note"))))

@@ -14,6 +14,7 @@ mkdir -p "$out"
 # what a run writes is rebuilt whole: a page whose source is gone goes too
 find "$out" -maxdepth 1 -name '*.html' -delete
 cp scripts/docs/docs.css "$out/"
+cp doc/md/why/*.svg "$out/"   # the diagrams the pages show
 
 # source .md -> page name
 declare -A pages=(
@@ -58,6 +59,7 @@ declare -A pages=(
   [doc/md/why/other-libs.md]=other-libs
   [doc/md/why/scoped-tctx.md]=scoped-tctx
   [doc/md/why/postfix-notation.md]=postfix-notation
+  [doc/md/why/channel-assignment.md]=channel-assignment
   [doc/md/why/audits/docs-audit.md]=docs-audit
   [CLAUDE.md]=CLAUDE
 )

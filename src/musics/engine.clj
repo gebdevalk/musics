@@ -69,7 +69,7 @@
     :streams        (atom {})           ; top path -> {:events :origin}
     :queue          (PriorityQueue. 64 ^Comparator action-order)
     :n              (atom 0)
-    :sounding       (atom {})           ; top path -> {[channel pitch] count}
+    :sounding       (atom {})           ; top path -> {[channel pitch] count}, see release-pitches!
     :open           (atom {})           ; voice path -> box of the note a tie holds open
     :voices         (atom {})           ; path -> {:path :root-path :algo :t :onset}
     :active-voices  (atom {})           ; top path -> {id count}
@@ -104,26 +104,29 @@
   (when (and fs channel)
     (when-let [p (:program sends)] (live/program-change fs channel p))
     (doseq [[n v] (:cc sends)]
-      (if (= n :bend)
-        (live/bend-to fs channel v channels/bend-range)
+      (case n
+        :bend (live/bend-to fs channel v channels/bend-range)
+        :tune (live/retune fs channel v)
         (live/control-change fs channel n v)))
     (doseq [p pitches] (live/note-on fs channel p velocity))))
 
-(defn- send-midi-off! [fs {:keys [channel pitches tied]}]
-  (when (and fs channel (not tied))
+(defn- send-midi-off! [fs {:keys [channel pitches]}]
+  (when (and fs channel)
     (doseq [p pitches] (live/note-off fs channel p))))
 
 (defn- channel-for!
   "[channel sends] for the voice layer at path ([voice-path layer]: each
    instrument of a !i: list has a channel of its own) playing [program
-   cc] (musics.midi.channels/take-channel). A full pool drops the note
-   (channel nil) rather than take another voice's."
+   cc] (musics.midi.channels/take-channel). With no channel free and none
+   of its instrument the note is dropped (channel nil)."
   [eng path program cc]
   (let [r (volatile! nil)]
-    (swap! (:channels eng) (fn [pool] (let [[pool ch sends] (channels/take-channel pool path [program cc])]
-                                        (vreset! r [ch sends]) pool)))
+    (swap! (:channels eng) (fn [pool] (let [[pool ch sends lent] (channels/take-channel pool path [program cc])]
+                                        (vreset! r [ch sends lent]) pool)))
+    (when (nth @r 2)
+      (println "musics.engine: no channel free -- a part plays with the settings of another of its instrument"))
     (when-not (first @r)
-      (println "musics.engine: MIDI channel pool exhausted (15 timbres at once) -- dropping a note"))
+      (println "musics.engine: no channel free, none with this instrument -- dropping a note"))
     @r))
 
 (defn- release-voice-channel!
@@ -217,15 +220,12 @@
   [eng top {:keys [e box]}]
   (let [progs (:program e)
         ;; notes between the keys sound on a channel of their own per bend (channels/micro-groups)
-        groups (when (not= :drum (:kind e)) (channels/micro-groups (:pitches e)))
-        micro? (and groups (not (and (= 1 (count groups)) (nil? (ffirst groups)))))
-        layer  (fn [i p] (if micro?
-                           (map-indexed (fn [j [bend ks]]
-                                          (let [e' (assoc e :program p :pitches ks)]
-                                            [e' (channel-for! eng [(:path e) (if (zero? j) i [i j])] p
-                                                              (cond-> (:cc e) bend (assoc :bend bend)))]))
-                                        groups)
-                           [[(assoc e :program p) (channel-for! eng [(:path e) i] p (:cc e))]]))
+        groups (when (not= :drum (:kind e)) (channels/micro-groups (:pitches e) (:tune (:cc e))))
+        layer  (fn [i p] (map-indexed (fn [j [bend ks]]
+                                        (let [e' (assoc e :program p :pitches ks)]
+                                          [e' (channel-for! eng [(:path e) (if (zero? j) i [i j])] p
+                                                            (cond-> (:cc e) bend (assoc :bend bend)))]))
+                                      groups))
         layers (if (= :drum (:kind e))
                  (let [kit (:program e)
                        reverb (get (:cc e) channels/reverb-cc (channels/control-defaults channels/reverb-cc))
@@ -250,14 +250,25 @@
     (when (contains? @(:voices eng) (:path e))
       (swap! (:voices eng) update (:path e) assoc :t (:t e) :onset (:onset e)))))
 
+(defn- release-pitches!
+  "top lets go of pitches on channel, once for each time they are listed. A note-off releases
+   every note of a key on its channel, so it is sent only for a pitch nothing holds any more,
+   neither top nor a voice sharing the channel."
+  [eng top channel pitches]
+  (let [left (swap! (:sounding eng)
+                    (fn [s]
+                      (reduce (fn [s p]
+                                (let [n (dec (get-in s [top [channel p]] 0))]
+                                  (if (pos? n) (assoc-in s [top [channel p]] n) (update s top dissoc [channel p]))))
+                              s pitches)))
+        free (into [] (comp (distinct) (remove (fn [p] (some #(% [channel p]) (vals left))))) pitches)]
+    (when (seq free)
+      (send-midi-off! (:fs eng) {:channel channel :pitches free}))))
+
 (defn- note-off! [eng top {:keys [box]}]
-  (doseq [{:keys [channel pitches] :as midi} @box]
-    (send-midi-off! (:fs eng) midi)
-    (when channel
-      (doseq [p pitches]
-        (swap! (:sounding eng)
-               (fn [s] (let [n (dec (get-in s [top [channel p]] 0))]
-                         (if (pos? n) (assoc-in s [top [channel p]] n) (update s top dissoc [channel p])))))))))
+  (doseq [{:keys [channel pitches]} @box
+          :when channel]
+    (release-pitches! eng top channel pitches)))
 
 (defn- fire!
   "Perform one due action. A signal carries :at, the moment it is due
@@ -298,8 +309,8 @@
         keep (remove #(= top (:top %)) (vec q))]
     (.clear q)
     (.addAll q keep))
-  (doseq [[[ch p] _] (get @(:sounding eng) top)]
-    (send-midi-off! (:fs eng) {:channel ch :pitches [p]}))
+  (doseq [[[ch p] n] (get @(:sounding eng) top)]
+    (release-pitches! eng top ch (repeat n p)))
   (swap! (:sounding eng) dissoc top)
   (swap! (:open eng) (fn [m] (into {} (remove (fn [[path _]] (= top (vec (take (count top) path)))) m))))
   (doseq [[path v] @(:voices eng) :when (= top (:root-path v))]
@@ -775,6 +786,9 @@
        (reset! synth s)
        (reset! receiver (.getReceiver ^javax.sound.midi.Synthesizer s)))
      (reset! receiver (live/open-receiver)))
+   ;; a synth mu did not just open may still hold the tunings of last time
+   (dotimes [ch 16]
+     (live/retune @receiver ch (:tune channels/control-defaults)))
    (let [eng (engine @receiver (core-repo/registry) :ROOT)]
      (set-engine! eng)
      (warm-up! eng))

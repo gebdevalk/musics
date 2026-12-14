@@ -9,7 +9,7 @@
             [musics.registries :as reg]
             [musics.repo :as repo])
   (:import [javax.sound.midi MidiSystem Sequence Track
-            ShortMessage MetaMessage MidiEvent]
+            ShortMessage SysexMessage MetaMessage MidiEvent]
            [java.io File]))
 
 ;; ============================================================
@@ -99,13 +99,34 @@
 
 (defn- short-msg [cmd channel a b] (ShortMessage. (int cmd) (int channel) (int a) (int b)))
 
+(defn- settle-note-offs!
+  "A note-off releases every note of a key on its channel, whichever track it is on, so of the
+   notes [on off note-off track] of one [channel pitch] that overlap, only the note-off of the
+   one ending last is kept. One falling on the tick the next note starts, on another track, is
+   moved a tick earlier: tracks are not ordered among themselves."
+  [notes]
+  (doseq [of-key (vals notes)]
+    (loop [[[_ end ^MidiEvent off ^Track tr :as held] & more] (sort-by first of-key)]
+      (when held
+        (if-let [[on' end' ^MidiEvent off' ^Track tr'] (first more)]
+          (cond
+            (< on' end)
+            (if (> end' end)
+              (do (.remove tr off) (recur more))
+              (do (.remove tr' off') (recur (cons held (rest more)))))
+
+            (and (= on' end) (not (identical? tr tr')))
+            (do (.setTick off (dec end)) (recur more))
+
+            :else (recur more))
+          nil)))))
+
 (defn events->sequence
   "A Sequence from timed events (musics.events/events), one track per
    voice (:path), at 1000 ticks a second. A :note's channel comes from
-   musics.midi.channels' pool, as the live engine's does: a voice keeps
-   its channel while it is alone there, its program and CC sent only as
-   they change, and gives it back when it ends; with all 15 carrying
-   other timbres a note is left out. A :drum keeps channel 9. A :program
+   musics.midi.channels' pool, as the live engine's does: each part has a
+   channel of its own while one is free, its program and CC sent only as
+   they change, and gives it back when it ends. A :drum keeps channel 9. A :program
    vector (!i:40,73) plays the note once per program, each on its channel.
    A note starts at :t + :micro -- early is fine here -- moved and its
    velocity varied by :humanization (musics.domain.resolve/humanize,
@@ -117,14 +138,20 @@
         tracks (atom {})
         pool   (atom channels/empty-pool)
         dropped (atom 0)
+        lent    (atom 0)   ; parts that had to play with another's settings
         kit    (atom nil)
         ;; the drum channel's reverb send, as the synth starts
         wet    (atom (channels/control-defaults channels/reverb-cc))
-        open   (atom {})   ; voice path -> [[track channel pitch]] a tie holds open
+        open   (atom {})   ; voice path -> [[track channel pitch on]] a tie holds open
+        notes  (atom {})   ; [channel pitch] -> [[on off note-off track]], for settle-note-offs!
         tick   #(long (Math/round (* (double %) ticks-per-sec)))
+        note-off! (fn [^Track tr ch p on off]
+                    (let [ev (MidiEvent. (short-msg ShortMessage/NOTE_OFF ch p 0) off)]
+                      (.add tr ev)
+                      (swap! notes update [ch p] (fnil conj []) [on off ev tr])))
         release! (fn [path at]
-                   (doseq [[^Track tr ch p] (@open path)]
-                     (.add tr (MidiEvent. (short-msg ShortMessage/NOTE_OFF ch p 0) at)))
+                   (doseq [[tr ch p on] (@open path)]
+                     (note-off! tr ch p on at))
                    (swap! open dissoc path))]
     (.add (.createTrack s) (MidiEvent. tempo 0))
     (doseq [{:keys [kind phase path pitches program cc channel t dur-played tied] :as e} events]
@@ -142,16 +169,19 @@
               [offset velocity] (resolve/humanize e #(.nextDouble rng))
               onset    (max 0.0 (+ t offset))
               on       (tick onset)
-              groups   (when (= kind :note) (channels/micro-groups pitches))
-              micro?   (and groups (not (and (= 1 (count groups)) (nil? (ffirst groups)))))
+              groups   (when (= kind :note) (channels/micro-groups pitches (:tune cc)))
               channel-of (fn [layer program bend]
-                           (let [[p ch sends] (channels/take-channel @pool [path layer] [program (cond-> cc bend (assoc :bend bend))])]
+                           (let [[p ch sends lends] (channels/take-channel @pool [path layer] [program (cond-> cc bend (assoc :bend bend))])]
                              (reset! pool p)
+                             (when lends (swap! lent inc))
                              (if ch
                                (do (when-let [prg (:program sends)]
                                      (.add tr (MidiEvent. (short-msg ShortMessage/PROGRAM_CHANGE ch prg 0) on)))
                                    (doseq [[n v] (:cc sends)]
-                                     (if (= n :bend)
+                                     (case n
+                                       :tune (let [b (channels/tuning-message ch v)]
+                                               (.add tr (MidiEvent. (SysexMessage. b (alength b)) on)))
+                                       :bend
                                        (do (doseq [[c x] [[101 0] [100 0] [6 channels/bend-range] [38 0] [101 127] [100 127]]]
                                              (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch c x) on)))
                                            (.add tr (MidiEvent. (short-msg ShortMessage/PITCH_BEND ch (bit-and v 0x7F) (bit-shift-right v 7)) on)))
@@ -160,16 +190,11 @@
                              ch))
               played   (cond
                          (= kind :drum)    (for [ch [channel] p pitches] [ch p])
-                         micro?            (for [[j [bend ks]] (map-indexed vector groups)
+                         :else             (for [[j [bend ks]] (map-indexed vector groups)
                                                  ch (if (vector? program)
                                                       (keep-indexed (fn [i pr] (channel-of (if (zero? j) i [i j]) pr bend)) program)
                                                       (keep identity [(channel-of (if (zero? j) 0 [0 j]) program bend)]))
                                                  p ks]
-                                             [ch p])
-                         :else             (for [ch (if (vector? program)
-                                                      (keep-indexed (fn [i pr] (channel-of i pr nil)) program)
-                                                      (keep identity [(channel-of 0 program nil)]))
-                                                 p pitches]
                                              [ch p]))]
           (when (= kind :drum)
             (let [reverb (get cc channels/reverb-cc (channels/control-defaults channels/reverb-cc))]
@@ -182,10 +207,13 @@
           (doseq [[ch p] played]
             (.add tr (MidiEvent. (short-msg ShortMessage/NOTE_ON ch p velocity) on))
             (if (and tied (not= kind :drum))
-              (swap! open update path (fnil conj []) [tr ch p])
-              (.add tr (MidiEvent. (short-msg ShortMessage/NOTE_OFF ch p 0) (tick (+ onset dur-played)))))))))
+              (swap! open update path (fnil conj []) [tr ch p on])
+              (note-off! tr ch p on (tick (+ onset dur-played))))))))
+    (settle-note-offs! @notes)
+    (when (pos? @lent)
+      (println "musics.midi.file:" @lent "parts play with another's settings -- no channel free"))
     (when (pos? @dropped)
-      (println "musics.midi.file:" @dropped "notes left out -- 15 timbres sounded at once"))
+      (println "musics.midi.file:" @dropped "notes left out -- every channel taken, none with their instrument"))
     s))
 
 ;; ============================================================

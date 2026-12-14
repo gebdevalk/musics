@@ -4207,3 +4207,27 @@ The default of `Reverb` is 40/127, what Gervill applies unasked (measured), and 
 that value, so music that says nothing sounds as before and MIDI files gain no messages. A channel
 remembers what it was given away from its default (reverb, bend) and gets the default back when it
 next carries a timbre without it: a freed channel kept its bend before this.
+
+## 2026-12-14: a tuning retunes its channel (MTS octave tuning), bend only for the rest
+
+A bend is one per channel, so every distinct offset of a tuning took a channel, and four
+instruments in just intonation ran out. The octave tuning message holds the twelve offsets of a
+channel, up to 100 cents each; pitch bend stays for cents on a note and for what does not fit. The
+non-real-time form (7E), measured: it leaves sounding notes alone, the real-time one retunes them.
+Every channel is set back to equal temperament on connect, for a synth that stays running.
+Decided against, for now: a switch to send tunings as bend for synths without the message.
+
+## 2026-12-14: a shared key is released by its last holder
+
+Voices of one timbre share a channel, and a note-off there releases every note of its key, so a
+unison was cut off by the shorter part. The engine counts held notes and sends the note-off when
+none is left; render drops the earlier note-offs of overlapping notes. The shorter note therefore
+sounds as long as the longer one. Decided against: a channel for the second note of a unison.
+The same change releases a tied note live, which was skipped for being marked tied.
+
+## 2026-12-14: one channel per part
+
+A part has a MIDI channel of its own while one is free and keeps it until its voice ends; parts
+share only when none is. Sharing equal timbres made every new per-channel setting one more way to
+split them, and a swell or a pedal would have needed rules of their own. Channel 0 is the
+keyboard's. Decided against: see `channel-assignment.md`.

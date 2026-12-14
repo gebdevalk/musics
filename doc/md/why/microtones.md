@@ -96,6 +96,8 @@ degree (via the key)  ─┘
   turn through a key of that shape (`C.pentatonic-major`).
 - **`.kbm`** beside the `.scl` gives the mapping instead, its start and reference frequency.
 - A pitch between two keys takes the place of the nearer one, halfway the lower's.
+- **Sent as** the octave tuning message (two-byte, non-real-time: notes already sounding keep
+  their pitch) when no key moves more than 100 cents, else as bend.
 - **`!a4:`** moves everything by one amount after the tuning. Precedence: 440, then a `.kbm`'s
   reference frequency, then a written `!a4:`.
 
@@ -223,6 +225,5 @@ the output takes it. Both Gervill and Fluidsynth are measured above, and behave 
 
 ## Still open
 
-- Sending a twelve-key tuning as the MTS octave message instead of a bend per note: a retuned
-  timbre now takes a channel for each distinct offset.
+- A synth without the MTS octave message plays tunings untuned: no switch to bend them there yet.
 - Whether a word should make `S[ ]` notes from plain numbers (`'[1 3 5]`), for the algorithms.
