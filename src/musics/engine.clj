@@ -69,7 +69,7 @@
     :streams        (atom {})           ; top path -> {:events :origin}
     :queue          (PriorityQueue. 64 ^Comparator action-order)
     :n              (atom 0)
-    :sounding       (atom {})           ; top path -> {[channel pitch] count}
+    :sounding       (atom {})           ; top path -> {[channel pitch] count}, see release-pitches!
     :open           (atom {})           ; voice path -> box of the note a tie holds open
     :voices         (atom {})           ; path -> {:path :root-path :algo :t :onset}
     :active-voices  (atom {})           ; top path -> {id count}
@@ -110,8 +110,8 @@
         (live/control-change fs channel n v)))
     (doseq [p pitches] (live/note-on fs channel p velocity))))
 
-(defn- send-midi-off! [fs {:keys [channel pitches tied]}]
-  (when (and fs channel (not tied))
+(defn- send-midi-off! [fs {:keys [channel pitches]}]
+  (when (and fs channel)
     (doseq [p pitches] (live/note-off fs channel p))))
 
 (defn- channel-for!
@@ -248,14 +248,25 @@
     (when (contains? @(:voices eng) (:path e))
       (swap! (:voices eng) update (:path e) assoc :t (:t e) :onset (:onset e)))))
 
+(defn- release-pitches!
+  "top lets go of pitches on channel, once for each time they are listed. A note-off releases
+   every note of a key on its channel, so it is sent only for a pitch nothing holds any more,
+   neither top nor a voice sharing the channel."
+  [eng top channel pitches]
+  (let [left (swap! (:sounding eng)
+                    (fn [s]
+                      (reduce (fn [s p]
+                                (let [n (dec (get-in s [top [channel p]] 0))]
+                                  (if (pos? n) (assoc-in s [top [channel p]] n) (update s top dissoc [channel p]))))
+                              s pitches)))
+        free (into [] (comp (distinct) (remove (fn [p] (some #(% [channel p]) (vals left))))) pitches)]
+    (when (seq free)
+      (send-midi-off! (:fs eng) {:channel channel :pitches free}))))
+
 (defn- note-off! [eng top {:keys [box]}]
-  (doseq [{:keys [channel pitches] :as midi} @box]
-    (send-midi-off! (:fs eng) midi)
-    (when channel
-      (doseq [p pitches]
-        (swap! (:sounding eng)
-               (fn [s] (let [n (dec (get-in s [top [channel p]] 0))]
-                         (if (pos? n) (assoc-in s [top [channel p]] n) (update s top dissoc [channel p])))))))))
+  (doseq [{:keys [channel pitches]} @box
+          :when channel]
+    (release-pitches! eng top channel pitches)))
 
 (defn- fire!
   "Perform one due action. A signal carries :at, the moment it is due
@@ -296,8 +307,8 @@
         keep (remove #(= top (:top %)) (vec q))]
     (.clear q)
     (.addAll q keep))
-  (doseq [[[ch p] _] (get @(:sounding eng) top)]
-    (send-midi-off! (:fs eng) {:channel ch :pitches [p]}))
+  (doseq [[[ch p] n] (get @(:sounding eng) top)]
+    (release-pitches! eng top ch (repeat n p)))
   (swap! (:sounding eng) dissoc top)
   (swap! (:open eng) (fn [m] (into {} (remove (fn [[path _]] (= top (vec (take (count top) path)))) m))))
   (doseq [[path v] @(:voices eng) :when (= top (:root-path v))]

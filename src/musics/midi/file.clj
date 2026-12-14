@@ -99,6 +99,28 @@
 
 (defn- short-msg [cmd channel a b] (ShortMessage. (int cmd) (int channel) (int a) (int b)))
 
+(defn- settle-note-offs!
+  "A note-off releases every note of a key on its channel, whichever track it is on, so of the
+   notes [on off note-off track] of one [channel pitch] that overlap, only the note-off of the
+   one ending last is kept. One falling on the tick the next note starts, on another track, is
+   moved a tick earlier: tracks are not ordered among themselves."
+  [notes]
+  (doseq [of-key (vals notes)]
+    (loop [[[_ end ^MidiEvent off ^Track tr :as held] & more] (sort-by first of-key)]
+      (when held
+        (if-let [[on' end' ^MidiEvent off' ^Track tr'] (first more)]
+          (cond
+            (< on' end)
+            (if (> end' end)
+              (do (.remove tr off) (recur more))
+              (do (.remove tr' off') (recur (cons held (rest more)))))
+
+            (and (= on' end) (not (identical? tr tr')))
+            (do (.setTick off (dec end)) (recur more))
+
+            :else (recur more))
+          nil)))))
+
 (defn events->sequence
   "A Sequence from timed events (musics.events/events), one track per
    voice (:path), at 1000 ticks a second. A :note's channel comes from
@@ -120,11 +142,16 @@
         kit    (atom nil)
         ;; the drum channel's reverb send, as the synth starts
         wet    (atom (channels/control-defaults channels/reverb-cc))
-        open   (atom {})   ; voice path -> [[track channel pitch]] a tie holds open
+        open   (atom {})   ; voice path -> [[track channel pitch on]] a tie holds open
+        notes  (atom {})   ; [channel pitch] -> [[on off note-off track]], for settle-note-offs!
         tick   #(long (Math/round (* (double %) ticks-per-sec)))
+        note-off! (fn [^Track tr ch p on off]
+                    (let [ev (MidiEvent. (short-msg ShortMessage/NOTE_OFF ch p 0) off)]
+                      (.add tr ev)
+                      (swap! notes update [ch p] (fnil conj []) [on off ev tr])))
         release! (fn [path at]
-                   (doseq [[^Track tr ch p] (@open path)]
-                     (.add tr (MidiEvent. (short-msg ShortMessage/NOTE_OFF ch p 0) at)))
+                   (doseq [[tr ch p on] (@open path)]
+                     (note-off! tr ch p on at))
                    (swap! open dissoc path))]
     (.add (.createTrack s) (MidiEvent. tempo 0))
     (doseq [{:keys [kind phase path pitches program cc channel t dur-played tied] :as e} events]
@@ -179,8 +206,9 @@
           (doseq [[ch p] played]
             (.add tr (MidiEvent. (short-msg ShortMessage/NOTE_ON ch p velocity) on))
             (if (and tied (not= kind :drum))
-              (swap! open update path (fnil conj []) [tr ch p])
-              (.add tr (MidiEvent. (short-msg ShortMessage/NOTE_OFF ch p 0) (tick (+ onset dur-played)))))))))
+              (swap! open update path (fnil conj []) [tr ch p on])
+              (note-off! tr ch p on (tick (+ onset dur-played))))))))
+    (settle-note-offs! @notes)
     (when (pos? @dropped)
       (println "musics.midi.file:" @dropped "notes left out -- 15 timbres sounded at once"))
     s))

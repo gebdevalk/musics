@@ -1337,3 +1337,47 @@
         (engine/stop!)))
     (is (= [[:on 60] [:off 60] [:on 62] [:off 62]] @sent)
         "struck once, held through two tied rests, released by the next rest; a plain rest is silence"))))
+
+(defn- live-notes
+  "[[:on channel pitch ms] ...] as text plays live for ms: what reaches the synth."
+  [text ids for-ms]
+  (with-out-str (store/read! text))
+  (let [sent (atom [])
+        t0   (System/nanoTime)
+        note (fn [kind ch p] (swap! sent conj [kind ch p (quot (- (System/nanoTime) t0) 1000000)]))]
+    (with-redefs [live/note-on  (fn [_ ch p _] (note :on ch p))
+                  live/note-off (fn [_ ch p] (note :off ch p))
+                  live/program-change (fn [& _])
+                  live/control-change (fn [& _])]
+      (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
+        (engine/play ids)
+        (Thread/sleep for-ms)
+        (engine/stop!)))
+    @sent))
+
+(deftest a-unison-on-a-shared-channel-is-released-by-its-last-note
+  (with-fresh-session
+   (let [sent (live-notes "[short: !tempo:240 c4] [long: !tempo:240 c1]" #{:short :long} 1300)]
+     (is (= [:on :on :off] (map first sent)) "one note-off for the two")
+     (is (< 700 (nth (last sent) 3)) "when the long note ends"))))
+
+(deftest stopping-one-of-a-unison-leaves-the-other-sounding
+  (with-fresh-session
+   (with-out-str (store/read! "[a: !tempo:60 c1] [b: !tempo:60 c1]"))
+   (let [offs (atom 0)]
+     (with-redefs [live/note-on (fn [& _]) live/note-off (fn [& _] (swap! offs inc))
+                   live/program-change (fn [& _]) live/control-change (fn [& _])]
+       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
+         (let [a (engine/play :a)]
+           (engine/play-add :b)
+           (Thread/sleep 300)
+           (engine/play-change a)
+           (is (zero? @offs) "b still holds the key")
+           (engine/stop!)
+           (is (= 1 @offs))))))))
+
+(deftest a-tied-note-is-released-where-its-tie-ends
+  (with-fresh-session
+   (let [sent (live-notes "[t: !tempo:240 c4~ c~ c r4]" :t 1100)]
+     (is (= [:on :off] (map first sent)) "one note through the chain")
+     (is (< 600 (nth (last sent) 3) 900) "after the third note"))))

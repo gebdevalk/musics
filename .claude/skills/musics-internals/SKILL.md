@@ -571,6 +571,9 @@ note-on, so a repeated pitch is released before it sounds again.
   channel carrying the new timbre, else a free one. 15 timbres at once,
   a 16th drops its notes rather than take a channel (`channel-for!`).
   A drum sounds on channel 9 and takes no pan.
+  A note-off releases every note of a key on its channel, so held notes are counted
+  (`:sounding`) and the note-off is sent when the last voice holding that channel and key lets
+  go (`release-pitches!`); `musics.midi.file` keeps only the last one's (`settle-note-offs!`).
   Under `!i:40,73,0` (or a note's own `\i:40,73`) its `:program` is a vector: the note sounds
   once per program at the same moment, each a layer of the voice with
   its own channel (`[path layer]`); `musics.midi.file` renders it the

@@ -4216,3 +4216,11 @@ channel, up to 100 cents each; pitch bend stays for cents on a note and for what
 non-real-time form (7E), measured: it leaves sounding notes alone, the real-time one retunes them.
 Every channel is set back to equal temperament on connect, for a synth that stays running.
 Decided against, for now: a switch to send tunings as bend for synths without the message.
+
+## 2026-12-14: a shared key is released by its last holder
+
+Voices of one timbre share a channel, and a note-off there releases every note of its key, so a
+unison was cut off by the shorter part. The engine counts held notes and sends the note-off when
+none is left; render drops the earlier note-offs of overlapping notes. The shorter note therefore
+sounds as long as the longer one. Decided against: a channel for the second note of a unison.
+The same change releases a tied note live, which was skipped for being marked tied.

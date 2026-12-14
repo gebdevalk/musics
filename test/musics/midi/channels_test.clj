@@ -93,3 +93,28 @@
       (is (>= 2 (count (distinct (map #(nth % 2) ramp)))) "on one channel, or two -- sharing the held note's at its pan")
       (is (= [[0 (nth held 2) 64]] (filter #(= (nth held 2) (second %)) ccs))
           "the held note's channel set once, its pan untouched while it sounds"))))
+
+(defn- key-events
+  "[tick :on|:off channel pitch] of x's file, in the order of a player that takes the tracks in turn."
+  [x]
+  (let [s (midi-file/events->sequence (mt/events (peek (e/run-text [] x))))]
+    (sort-by first
+             (for [tr (.getTracks s) i (range (.size tr))
+                   :let [ev (.get tr i) m (.getMessage ev)]
+                   :when (and (instance? ShortMessage m)
+                              (#{ShortMessage/NOTE_ON ShortMessage/NOTE_OFF} (.getCommand ^ShortMessage m)))]
+               [(.getTick ev) (if (= ShortMessage/NOTE_ON (.getCommand ^ShortMessage m)) :on :off)
+                (.getChannel ^ShortMessage m) (.getData1 ^ShortMessage m)]))))
+
+(deftest render-releases-a-shared-key-once-its-last-note-ends
+  (with-fresh-session
+    (testing "a unison of a short and a long note"
+      (let [evs (key-events "{[!tempo:60 c4] [!tempo:60 c1]}")]
+        (is (= [:on :on :off] (map second evs)))
+        (is (< 3000 (first (last evs))))))
+    (testing "a note ending as another voice starts its key"
+      (let [evs (key-events "{[!tempo:60 !articulation:1 c4 r4] [!tempo:60 r4 c4]}")]
+        (is (= [:on :off :on :off] (map second evs)))
+        (is (= [0 999 1000] (map first (take 3 evs))) "off a tick before the next on")))
+    (testing "a tie"
+      (is (= [:on :off] (map second (key-events "[c4~ c~ c]")))))))
