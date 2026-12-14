@@ -5,6 +5,7 @@
             [musics.conductor :as conductor]
             [musics.engine :as engine]
             [musics.midi.live :as live]
+            [musics.midi.channels :as channels]
             [musics.events :as ev]
             [musics.compose :as compose]
             [musics.wall :as wall]
@@ -305,7 +306,7 @@
          (engine/play :j)
          (Thread/sleep 400)
          (engine/stop!)))
-     (is (= [[:tune 0 -13.69] [:on 0 60] [:on 0 64] [:on 0 67] [:on 0 60]] @sent)
+     (is (= [[:tune 1 -13.69] [:on 1 60] [:on 1 64] [:on 1 67] [:on 1 60]] @sent)
          "one message before the chord, whole keys, nothing bent, nothing sent again"))))
 
 ;; ============================================================
@@ -1356,13 +1357,15 @@
     @sent))
 
 (deftest a-unison-on-a-shared-channel-is-released-by-its-last-note
-  (with-fresh-session
+  (with-redefs [channels/empty-pool (assoc channels/empty-pool :free [1])]
+   (with-fresh-session
    (let [sent (live-notes "[short: !tempo:240 c4] [long: !tempo:240 c1]" #{:short :long} 1300)]
      (is (= [:on :on :off] (map first sent)) "one note-off for the two")
-     (is (< 700 (nth (last sent) 3)) "when the long note ends"))))
+     (is (< 700 (nth (last sent) 3)) "when the long note ends")))))
 
 (deftest stopping-one-of-a-unison-leaves-the-other-sounding
-  (with-fresh-session
+  (with-redefs [channels/empty-pool (assoc channels/empty-pool :free [1])]
+   (with-fresh-session
    (with-out-str (store/read! "[a: !tempo:60 c1] [b: !tempo:60 c1]"))
    (let [offs (atom 0)]
      (with-redefs [live/note-on (fn [& _]) live/note-off (fn [& _] (swap! offs inc))
@@ -1374,7 +1377,7 @@
            (engine/play-change a)
            (is (zero? @offs) "b still holds the key")
            (engine/stop!)
-           (is (= 1 @offs))))))))
+           (is (= 1 @offs)))))))))
 
 (deftest a-tied-note-is-released-where-its-tie-ends
   (with-fresh-session

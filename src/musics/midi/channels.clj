@@ -6,29 +6,40 @@
    A tuning of twelve keys retunes a channel (:tune among the cc, the octave tuning message) and
    costs no channel of its own; pitch bend is left for what that cannot say.
 
-   A channel carries one timbre, [program cc] (cc {10 pan}), and voices
-   playing exactly that share it. A voice whose timbre changes stays on
-   its channel when it is alone there, sending only what changed -- a
-   program change, a CC -- before its next note; one sharing its channel
-   moves to a channel already carrying the new timbre, else to a free
-   one. 15 channels (9 is percussion); with all of them carrying other
-   timbres a note gets none, rather than take another voice's.")
+   A part (voice layer) takes a free channel at its first note and keeps it until its voice
+   ends; alone there, it sends only what differs -- a program change, a CC -- before a note. The
+   channel taken is the one free longest, so that a note still fading keeps its settings. Parts
+   share only when none is free: a channel carrying the same [program cc] (cc {10 pan}), else
+   one with the same instrument, played with its settings; else the note gets none. A shared
+   channel is never changed. 14 channels: 9 is percussion, 0 the keyboard passed through from
+   MIDI in (musics.input.midi/thru-channel).")
 
-(def channels (vec (remove #{9} (range 16))))
+(def channels
+  "The channels parts play on."
+  (vec (remove #{0 9} (range 16))))
 
 (def empty-pool
   "{:claims {channel {:key [program cc] :refcount n}} :voices {[path layer] [channel key]}
-    :left {channel #{control}}}, :left the controls a channel was last given away from their
-    default, kept when the channel is freed: the synth keeps them."
-  {:claims {} :voices {} :left {}})
+    :free [channel], the one free longest first
+    :left {channel #{control}}, the controls a channel was last given away from their default,
+    kept when the channel is freed: the synth keeps them.
+    :lent #{[path layer]}, the parts told they play with another's settings}"
+  {:claims {} :voices {} :free channels :left {} :lent #{}})
 
 (defn- carrying [claims key]
   (some (fn [[ch {k :key}]] (when (= k key) ch)) claims))
 
+(defn- same-instrument
+  "A channel with program, own when that is one."
+  [claims program own]
+  (if (= program (first (get-in claims [own :key])))
+    own
+    (some (fn [[ch {[p] :key}]] (when (= p program) ch)) claims)))
+
 (defn- release [pool ch]
   (if-let [{:keys [refcount]} (get-in pool [:claims ch])]
     (if (<= refcount 1)
-      (update pool :claims dissoc ch)
+      (-> pool (update :claims dissoc ch) (update :free conj ch))
       (update-in pool [:claims ch :refcount] dec))
     pool))
 
@@ -108,40 +119,54 @@
     [(assoc-in pool [:left ch] (set (filter #(contains? cc %) (keys control-defaults))))
      (not-empty sends)]))
 
+(defn- join
+  "pool with the part at path moved to channel ch, which others hold, and recorded with what
+   the channel carries: a part that wanted something else tries again at its next note."
+  [pool path ch]
+  (let [[old] (get-in pool [:voices path])
+        pool  (release pool old)]
+    (-> pool
+        (update-in [:claims ch :refcount] inc)
+        (assoc-in [:voices path] [ch (get-in pool [:claims ch :key])]))))
+
 (defn take-channel
-  "[pool' channel sends] for the voice layer path playing key, [program
-   cc]: sends what the channel still needs before the note ({:program
-   :cc}, all of it on a fresh channel), nil when nothing; channel nil
-   when every channel carries another timbre."
+  "[pool' channel sends lent] for the part path playing key, [program cc]: sends what the
+   channel still needs before the note ({:program :cc}, all of it on a fresh channel), nil
+   when nothing; channel nil when no channel is free and none has the instrument; lent true the
+   first time the part plays with another's settings."
   [pool path [program cc :as key]]
   (let [[ch k] (get-in pool [:voices path])
-        shared (carrying (:claims pool) key)]
+        alone? (and ch (= 1 (get-in pool [:claims ch :refcount])))]
     (cond
-      (and ch (= k key))
+      (and alone? (= k key))
       [pool ch nil]
 
-      shared
-      [(-> pool (release ch) (update-in [:claims shared :refcount] inc) (assoc-in [:voices path] [shared key]))
-       shared nil]
-
-      ;; alone on its channel: it stays, the channel carrying the new timbre
-      (and ch (= 1 (get-in pool [:claims ch :refcount])))
+      alone?
       (let [[pool sends] (settle (-> pool (assoc-in [:claims ch :key] key) (assoc-in [:voices path] [ch key]))
                                  ch cc (changes k key))]
         [pool ch sends])
 
+      (and ch (= k key))
+      [pool ch nil]
+
+      (seq (:free pool))
+      (let [free (first (:free pool))
+            pool (-> (release pool ch) (update :free (comp vec rest)))
+            [pool sends] (settle (-> pool (assoc-in [:claims free] {:key key :refcount 1})
+                                     (assoc-in [:voices path] [free key]))
+                                 free cc {:program program :cc cc})]
+        [pool free sends])
+
       :else
-      (let [pool (-> pool (release ch) (update :voices dissoc path))]
-        (if-let [free (some #(when-not (contains? (:claims pool) %) %) channels)]
-          (let [[pool sends] (settle (-> pool (assoc-in [:claims free] {:key key :refcount 1})
-                                         (assoc-in [:voices path] [free key]))
-                                     free cc {:program program :cc cc})]
-            [pool free sends])
-          [pool nil nil])))))
+      (if-let [same (carrying (:claims pool) key)]
+        [(join pool path same) same nil]
+        (if-let [near (same-instrument (:claims pool) program ch)]
+          [(-> (join pool path near) (update :lent conj path)) near nil (not (contains? (:lent pool) path))]
+          [(-> pool (release ch) (update :voices dissoc path)) nil nil])))))
 
 (defn release-voice
   "pool with every channel the voice at path holds (one per layer) released."
   [pool path]
   (reduce (fn [p [[vp :as k] [ch]]]
-            (if (= vp path) (-> p (release ch) (update :voices dissoc k)) p))
+            (if (= vp path) (-> p (release ch) (update :voices dissoc k) (update :lent disj k)) p))
           pool (:voices pool)))

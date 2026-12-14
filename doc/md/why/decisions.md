@@ -4224,3 +4224,10 @@ unison was cut off by the shorter part. The engine counts held notes and sends t
 none is left; render drops the earlier note-offs of overlapping notes. The shorter note therefore
 sounds as long as the longer one. Decided against: a channel for the second note of a unison.
 The same change releases a tied note live, which was skipped for being marked tied.
+
+## 2026-12-14: one channel per part
+
+A part has a MIDI channel of its own while one is free and keeps it until its voice ends; parts
+share only when none is. Sharing equal timbres made every new per-channel setting one more way to
+split them, and a swell or a pedal would have needed rules of their own. Channel 0 is the
+keyboard's. Decided against: see `channel-assignment.md`.

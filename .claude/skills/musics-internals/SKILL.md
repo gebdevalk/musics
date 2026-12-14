@@ -561,15 +561,13 @@ note-on, so a repeated pitch is released before it sounds again.
   the note struck, so the remembered pitches are released; a rest with nothing open is
   silence, and a voice ending closes what it holds. `musics.midi.file` does the same.
 - Channels: `musics.midi.channels`, a pool shared with
-  `musics.midi.file` -- a channel carries one timbre, `[program cc]`
-  (`cc` `{10 pan}`), voices playing exactly that sharing it, taken when a
-  voice's note first needs one and released when the voice ends. A voice
-  whose program or pan changes stays on its channel while it is alone
-  there, sending only what changed (a program change, a CC 10) before
-  the note -- so a pan ramp is one channel and its CCs, and a note still
-  sounding there follows the pan -- and one sharing it moves to a
-  channel carrying the new timbre, else a free one. 15 timbres at once,
-  a 16th drops its notes rather than take a channel (`channel-for!`).
+  `musics.midi.file`. A part (voice layer) takes the channel free longest at its first note and
+  keeps it until its voice ends; alone there it sends only what changed (a program change, a CC)
+  before a note -- so a pan ramp is one channel and its CCs, and a note still sounding follows the
+  pan. With none free it shares: a channel carrying the same `[program cc]`, else one with the same
+  instrument, played with that one's settings (said once), else the note is dropped. A shared
+  channel is never changed. 14 channels: 9 is drums, 0 the keyboard passed through from MIDI in
+  (`doc/md/why/channel-assignment.md`).
   A drum sounds on channel 9 and takes no pan.
   A note-off releases every note of a key on its channel, so held notes are counted
   (`:sounding`) and the note-off is sent when the last voice holding that channel and key lets

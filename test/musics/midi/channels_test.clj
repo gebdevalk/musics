@@ -1,7 +1,7 @@
 (ns ^:engine musics.midi.channels-test
-  "The MIDI channel pool (musics.midi.channels): a voice alone on its
-   channel keeps it through a change of program or pan, sending only what
-   changed; voices of one timbre share a channel; a full pool gives none.
+  "The MIDI channel pool (musics.midi.channels): a part has a channel of
+   its own while one is free, through a change of program or pan, sending
+   only what changed; with none free it shares, else gets none.
    And render, which takes its channels from the same pool."
   (:require [clojure.test :refer [deftest is testing]]
             [musics.midi.channels :as ch]
@@ -21,46 +21,78 @@
 
 (deftest a-fresh-channel-gets-program-and-cc
   (let [[_ [[c sends]]] (takes ch/empty-pool [[[:TA 0] [40 {10 0}]]])]
-    (is (= 0 c))
+    (is (= 1 c) "0 is the keyboard's")
     (is (= {:program 40 :cc {10 0}} sends))))
 
-(deftest alone-on-its-channel-a-voice-keeps-it
-  (testing "a pan change: only the CC"
+(deftest a-part-alone-keeps-its-channel
+  (testing "a pan ramp: one channel, a CC 10 each step"
     (let [[_ out] (takes ch/empty-pool [[[:TA 0] [0 {10 0}]] [[:TA 0] [0 {10 64}]] [[:TA 0] [0 {10 127}]]])]
-      (is (= [0 0 0] (map first out)) "one channel for the whole ramp")
+      (is (= [1 1 1] (map first out)) "one channel for the whole ramp")
       (is (= [{:cc {10 64}} {:cc {10 127}}] (map second (rest out))))))
   (testing "a program change: only the program"
     (let [[_ out] (takes ch/empty-pool [[[:TA 0] [0 {10 64}]] [[:TA 0] [40 {10 64}]]])]
-      (is (= [0 0] (map first out)))
+      (is (= [1 1] (map first out)))
       (is (= {:program 40} (second (second out))))))
   (testing "nothing changed: nothing sent"
     (let [[_ out] (takes ch/empty-pool [[[:TA 0] [0 {10 64}]] [[:TA 0] [0 {10 64}]]])]
       (is (nil? (second (second out)))))))
 
-(deftest voices-of-one-timbre-share-a-channel
-  (let [[pool out] (takes ch/empty-pool [[[:TA 0] [0 {10 64}]] [[:TB 0] [0 {10 64}]]])]
-    (is (= [0 0] (map first out)))
-    (is (nil? (second (second out))) "the second finds it set")
-    (testing "one of them changes: it moves, the other keeps the channel as it is"
-      (let [[pool [[c sends]]] (takes pool [[[:TB 0] [0 {10 127}]]])]
-        (is (= 1 c))
-        (is (= {:program 0 :cc {10 127}} sends))
-        (is (= [0 {10 64}] (get-in pool [:claims 0 :key])))))
-    (testing "a change onto a timbre another channel carries: joining it"
-      (let [[pool _] (takes pool [[[:TC 0] [40 {10 0}]]])
-            [_ [[c sends]]] (takes pool [[[:TA 0] [40 {10 0}]]])]
-        (is (= 1 c))
-        (is (nil? sends))))))
+(deftest parts-of-one-timbre-have-channels-of-their-own
+  (let [[_ out] (takes ch/empty-pool [[[:TA 0] [0 {10 64}]] [[:TB 0] [0 {10 64}]]])]
+    (is (= [1 2] (map first out)))))
 
-(deftest a-full-pool-gives-no-channel-and-takes-none
-  (let [[full _] (takes ch/empty-pool (for [i (range 15)] [[i 0] [i {10 64}]]))
-        [after [[c sends]]] (takes full [[[:TZ 0] [99 {10 64}]]])]
+(deftest the-channel-free-longest-is-taken
+  (let [[pool _] (takes ch/empty-pool [[[:TA 0] [0 {10 64}]] [[:TB 0] [0 {10 64}]]])
+        pool     (ch/release-voice (ch/release-voice pool :TB) :TA)
+        [_ out]  (takes pool (for [i (range 14)] [[i 0] [0 {10 64}]]))]
+    (is (= (concat (range 3 9) (range 10 16) [2 1]) (map first out)) "the unused ones, then as they were freed")))
+
+(defn- full
+  "A pool with every channel taken, part i playing program i."
+  []
+  (first (takes ch/empty-pool (for [i (range 14)] [[i 0] [i {10 64}]]))))
+
+(deftest with-no-channel-free-equal-settings-share
+  (let [pool (full)
+        [pool [[c sends]]] (takes pool [[[:TZ 0] [3 {10 64}]]])]
+    (is (= 4 c))
+    (is (nil? sends))
+    (testing "a shared channel is never changed: the part that changes leaves it"
+      (let [[after [[c' sends']]] (takes pool [[[:TZ 0] [5 {10 64}]]])]
+        (is (= 6 c'))
+        (is (nil? sends'))
+        (is (= [3 {10 64}] (get-in after [:claims 4 :key])))))
+    (testing "one that stays equal stays, though a channel is free"
+      (let [[_ [[c' sends']]] (takes (ch/release-voice pool 7) [[[:TZ 0] [3 {10 64}]]])]
+        (is (= 4 c'))
+        (is (nil? sends'))))
+    (testing "one that changes takes the channel that is free"
+      (let [[_ [[c' sends']]] (takes (ch/release-voice pool 7) [[[:TZ 0] [5 {10 0}]]])]
+        (is (= 8 c'))
+        (is (= {:program 5 :cc {10 0}} sends'))))))
+
+(deftest with-no-channel-free-the-same-instrument-lends-its-settings
+  (let [[pool c sends lent] (ch/take-channel (full) [:TZ 0] [3 {10 0}])
+        [_ _ _ again] (ch/take-channel pool [:TZ 0] [3 {10 0}])]
+    (is (= 4 c))
+    (is (nil? sends))
+    (is (= [3 {10 64}] (get-in pool [:claims 4 :key])) "as it was")
+    (is (true? lent))
+    (is (not again) "said once")
+    (testing "it takes its own as soon as one is free"
+      (let [[_ c sends] (ch/take-channel (ch/release-voice pool 7) [:TZ 0] [3 {10 0}])]
+        (is (= 8 c))
+        (is (= {:program 3 :cc {10 0}} sends))))))
+
+(deftest with-no-channel-of-its-instrument-a-part-gets-none
+  (let [pool (full)
+        [after [[c sends]]] (takes pool [[[:TZ 0] [99 {10 64}]]])]
     (is (nil? c))
     (is (nil? sends))
-    (is (= (:claims full) (:claims after)) "no channel taken from another voice")
+    (is (= (:claims pool) (:claims after)) "no channel taken from another part")
     (testing "once a voice ends, the next note gets its channel"
       (let [[_ [[c _]]] (takes (ch/release-voice after 0) [[[:TZ 0] [99 {10 64}]]])]
-        (is (some? c))))))
+        (is (= 1 c))))))
 
 (defn- rendered
   "[notes ccs] render writes for x (mu text): each note-on as [tick pitch
@@ -106,8 +138,11 @@
                [(.getTick ev) (if (= ShortMessage/NOTE_ON (.getCommand ^ShortMessage m)) :on :off)
                 (.getChannel ^ShortMessage m) (.getData1 ^ShortMessage m)]))))
 
+(def one-channel (assoc ch/empty-pool :free [1]))
+
 (deftest render-releases-a-shared-key-once-its-last-note-ends
-  (with-fresh-session
+  (with-redefs [ch/empty-pool one-channel]
+   (with-fresh-session
     (testing "a unison of a short and a long note"
       (let [evs (key-events "{[!tempo:60 c4] [!tempo:60 c1]}")]
         (is (= [:on :on :off] (map second evs)))
@@ -117,4 +152,4 @@
         (is (= [:on :off :on :off] (map second evs)))
         (is (= [0 999 1000] (map first (take 3 evs))) "off a tick before the next on")))
     (testing "a tie"
-      (is (= [:on :off] (map second (key-events "[c4~ c~ c]")))))))
+      (is (= [:on :off] (map second (key-events "[c4~ c~ c]"))))))))

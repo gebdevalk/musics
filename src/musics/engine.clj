@@ -117,14 +117,16 @@
 (defn- channel-for!
   "[channel sends] for the voice layer at path ([voice-path layer]: each
    instrument of a !i: list has a channel of its own) playing [program
-   cc] (musics.midi.channels/take-channel). A full pool drops the note
-   (channel nil) rather than take another voice's."
+   cc] (musics.midi.channels/take-channel). With no channel free and none
+   of its instrument the note is dropped (channel nil)."
   [eng path program cc]
   (let [r (volatile! nil)]
-    (swap! (:channels eng) (fn [pool] (let [[pool ch sends] (channels/take-channel pool path [program cc])]
-                                        (vreset! r [ch sends]) pool)))
+    (swap! (:channels eng) (fn [pool] (let [[pool ch sends lent] (channels/take-channel pool path [program cc])]
+                                        (vreset! r [ch sends lent]) pool)))
+    (when (nth @r 2)
+      (println "musics.engine: no channel free -- a part plays with the settings of another of its instrument"))
     (when-not (first @r)
-      (println "musics.engine: MIDI channel pool exhausted (15 timbres at once) -- dropping a note"))
+      (println "musics.engine: no channel free, none with this instrument -- dropping a note"))
     @r))
 
 (defn- release-voice-channel!

@@ -124,10 +124,9 @@
 (defn events->sequence
   "A Sequence from timed events (musics.events/events), one track per
    voice (:path), at 1000 ticks a second. A :note's channel comes from
-   musics.midi.channels' pool, as the live engine's does: a voice keeps
-   its channel while it is alone there, its program and CC sent only as
-   they change, and gives it back when it ends; with all 15 carrying
-   other timbres a note is left out. A :drum keeps channel 9. A :program
+   musics.midi.channels' pool, as the live engine's does: each part has a
+   channel of its own while one is free, its program and CC sent only as
+   they change, and gives it back when it ends. A :drum keeps channel 9. A :program
    vector (!i:40,73) plays the note once per program, each on its channel.
    A note starts at :t + :micro -- early is fine here -- moved and its
    velocity varied by :humanization (musics.domain.resolve/humanize,
@@ -139,6 +138,7 @@
         tracks (atom {})
         pool   (atom channels/empty-pool)
         dropped (atom 0)
+        lent    (atom 0)   ; parts that had to play with another's settings
         kit    (atom nil)
         ;; the drum channel's reverb send, as the synth starts
         wet    (atom (channels/control-defaults channels/reverb-cc))
@@ -171,8 +171,9 @@
               on       (tick onset)
               groups   (when (= kind :note) (channels/micro-groups pitches (:tune cc)))
               channel-of (fn [layer program bend]
-                           (let [[p ch sends] (channels/take-channel @pool [path layer] [program (cond-> cc bend (assoc :bend bend))])]
+                           (let [[p ch sends lends] (channels/take-channel @pool [path layer] [program (cond-> cc bend (assoc :bend bend))])]
                              (reset! pool p)
+                             (when lends (swap! lent inc))
                              (if ch
                                (do (when-let [prg (:program sends)]
                                      (.add tr (MidiEvent. (short-msg ShortMessage/PROGRAM_CHANGE ch prg 0) on)))
@@ -209,8 +210,10 @@
               (swap! open update path (fnil conj []) [tr ch p on])
               (note-off! tr ch p on (tick (+ onset dur-played))))))))
     (settle-note-offs! @notes)
+    (when (pos? @lent)
+      (println "musics.midi.file:" @lent "parts play with another's settings -- no channel free"))
     (when (pos? @dropped)
-      (println "musics.midi.file:" @dropped "notes left out -- 15 timbres sounded at once"))
+      (println "musics.midi.file:" @dropped "notes left out -- every channel taken, none with their instrument"))
     s))
 
 ;; ============================================================
