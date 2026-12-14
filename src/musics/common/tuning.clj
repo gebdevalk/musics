@@ -1,10 +1,15 @@
 (ns musics.common.tuning
-  "Tunings: what each of the twelve keys of an octave sounds. A tuning is a plain map, {:name
-   :cents :root}: :cents holds twelve values, the cents of each key above the table's start
-   (nil for 12edo, where there is nothing to look up), and :root the pitch class the table
-   starts on, nil to start on the tonic of the key in force -- unless a .kbm file fixed the
-   start (:start). A scale of fewer than twelve pitches is mapped onto the keys as the table is
-   made, so tune knows nothing of it."
+  "Tunings: what each of the twelve keys of an octave sounds. A tuning is a table or a fifth,
+   a plain map either way. A table is {:name :cents :root}: :cents holds twelve values, the
+   cents of each key above the table's start (nil for 12edo, where there is nothing to look
+   up), and :root the pitch class the table starts on, nil to start on the tonic of the key in
+   force -- unless a .kbm file fixed the start (:start). A scale of fewer than twelve pitches is
+   mapped onto the keys as the table is made, so tune knows nothing of it.
+
+   A tuning made of one fifth (pythagorean, meantone, 19edo) holds its size, :fifth, in cents:
+   a note sounds by how many fifths its spelling stands from the start, so c# and d& differ.
+   For a moment's notes it becomes a table (fifth-table), :root-fifths saying where on the
+   chain a written .D stands."
   (:require [clojure.java.io :as io]
             [clojure.string :as str]))
 
@@ -18,14 +23,52 @@
   (/ (* 1200.0 (Math/log (double r))) (Math/log 2.0)))
 
 (def ^:private built-ins
-  "Name -> the twelve keys' cents, from the table's start."
-  {"12edo"       nil
+  "Name -> what the tuning is made of: the twelve keys' cents from the table's start, or a
+   fifth."
+  {"12edo"       {:cents nil}
    ;; 5-limit just intonation
-   "just"        (mapv ratio->cents [1 16/15 9/8 6/5 5/4 4/3 45/32 3/2 8/5 5/3 9/5 15/8])
-   "pythagorean" (mapv ratio->cents [1 256/243 9/8 32/27 81/64 4/3 729/512 3/2 128/81 27/16 16/9 243/128])
-   ;; quarter-comma meantone: the fifths a quarter of a comma narrow, the thirds pure
-   "meantone"    [0.0 76.049 193.157 310.265 386.314 503.422 579.471 696.578 772.627 889.735
-                  1006.843 1082.892]})
+   "just"        {:cents (mapv ratio->cents [1 16/15 9/8 6/5 5/4 4/3 45/32 3/2 8/5 5/3 9/5 15/8])}
+   ;; pure fifths
+   "pythagorean" {:fifth (ratio->cents 3/2)}
+   ;; quarter-comma meantone: four fifths make a pure third
+   "meantone"    {:fifth (/ (ratio->cents 5) 4)}})
+
+(defn- divisions
+  "{:fifth} for name as Nedo, n equal divisions of the octave: the step nearest a pure fifth;
+   nil when name is not one."
+  [name]
+  (when-let [n (some-> (re-matches #"(\d{1,4})edo" name) second parse-long)]
+    (let [fifth (if (zero? n) 0.0 (/ (* 1200.0 (Math/round (/ (* n (ratio->cents 3/2)) 1200.0))) n))]
+      ;; outside 4/7 to 3/5 of the octave the chain of fifths no longer spells a scale
+      (when-not (<= 685.7 fifth 720.0)
+        (throw (ex-info (str name " has no fifth that note names can follow") {:tuning name})))
+      {:fifth fifth})))
+
+(def ^:private letter-fifths
+  "Where each natural stands on the chain of fifths, C 0."
+  {\f -1 \c 0 \g 1 \d 2 \a 3 \e 4 \b 5})
+
+(defn fifths
+  "Where [letter accidental] stands on the chain of fifths, C 0: D is 2, C# 7, D& -5."
+  [[letter accidental]]
+  (+ (letter-fifths letter) (* 7 accidental)))
+
+(defn offset
+  "The cents a note k fifths from the start sounds off its key, under fifths of size fifth."
+  [fifth k]
+  (* k (- fifth 700.0)))
+
+(def ^:private usual-chain
+  "key from the start -> fifths, for the keys no sounding note says: E& up to G# on C."
+  (into {} (map (fn [k] [(Math/floorMod (* 7 k) 12) k])) (range -3 9)))
+
+(defn fifth-table
+  "The twelve keys' cents from the start under fifths of size fifth, for notes standing ks
+   fifths from it: each note's key as it is spelled (the last wins a key two spell), the others
+   as usual."
+  [fifth ks]
+  (let [by (reduce (fn [m k] (assoc m (Math/floorMod (* 7 (long k)) 12) k)) usual-chain ks)]
+    (mapv (fn [i] (+ (* 100.0 i) (offset fifth (by i)))) (range 12))))
 
 (def ^:private pc-names ["C" "C#" "D" "E&" "E" "F" "F#" "G" "A&" "A" "B&" "B"])
 
@@ -157,7 +200,7 @@
         (read-file kbm #(mapped steps (parse-kbm % (count steps))))
         {:cents (table steps (default-map (count steps)))}))
     (throw (ex-info (str "no tuning " name ": " (str/join ", " (sort (keys built-ins)))
-                         ", or a file " name ".scl")
+                         ", Nedo (19edo), or a file " name ".scl")
                     {:tuning name}))))
 
 ;; ── spec ──────────────────────────────────────────────────
@@ -168,13 +211,21 @@
   (let [[_ letter accidental] (re-matches #"(?i)([a-g])([#&]?)" s)]
     (mod (+ (letter-pcs (str/lower-case letter)) (case accidental "#" 1 "&" -1 0)) 12)))
 
+(defn- root-fifths [s]
+  (let [[_ letter accidental] (re-matches #"(?i)([a-g])([#&]?)" s)]
+    (fifths [(first (str/lower-case letter)) (case accidental "#" 1 "&" -1 0)])))
+
 (defn tuning
-  "The tuning spec names, as !tuning: writes it: a built-in or a .scl file's name, with .D or
-   .F# after it to start the table there whatever the key."
+  "The tuning spec names, as !tuning: writes it: a built-in, Nedo or a .scl file's name, with
+   .D or .F# after it to start the table there whatever the key."
   [spec]
   (let [[_ name root] (re-matches #"(.*?)(?:\.([A-Ga-g][#&]?))?" spec)
-        found (if (contains? built-ins name) {:cents (built-ins name)} (from-files name))]
-    (assoc found :name name :root (some-> root root-pc))))
+        found (or (built-ins name)
+                  (when (tuning-files name) (from-files name)) ; a file of that name wins over Nedo
+                  (divisions name)
+                  (from-files name))]
+    (cond-> (assoc found :name name :root (some-> root root-pc))
+      (and root (:fifth found)) (assoc :root-fifths (root-fifths root)))))
 
 (defn tune
   "The pitch (a MIDI number, perhaps fractional) as tuning t sounds it: its key's place in the

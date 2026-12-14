@@ -2,7 +2,8 @@
 
 Status: built are the `%` and fractional-number notation (printing, transposing, bend live and in
 files), degrees `S[ … ]` in the key's scale, and tunings of twelve keys (`!tuning:`, `!a4:`), sent
-as the octave tuning message. Not built: tunings of other sizes, scales chosen from a tuning
+as the octave tuning message. A tuning may also be one fifth (`pythagorean`, `meantone`, `Nedo`),
+pitching each note by its spelling. Not built: tunings of other sizes, scales chosen from a tuning
 (section 3a) and the single-note tuning change. Decisions and what is still open are at the end.
 
 The goal: write and play pitches that fall between the twelve keys, measured in **cents**
@@ -104,30 +105,27 @@ degree (via the key)  ─┘
 - **`!a4:`** moves everything by one amount after the tuning. Precedence: 440, then a `.kbm`'s
   reference frequency, then a written `!a4:`.
 
-`c#` and `d&` are one number and so one pitch, as on a keyboard.
+Under a table, `c#` and `d&` are one number and so one pitch, as on a keyboard (under one fifth, 3a, they are two).
 
 **Not built, and not wanted for now**: every step of a scale of more than twelve (all of 31edo). An
 octave would no longer be twelve keys, so note names would lose their meaning. Twelve steps chosen
 from it are an ordinary `.scl`.
 
-### 3a. Three layers: tuning, scale, key (agreed, not built)
+### 3a. A tuning of one fifth (built)
 
 ```
-tuning   a period and its steps in cents        12edo, just, 31edo, a .scl file
-  scale  a selection of the tuning's steps      major, pentatonic, 19 of the 31
-    key  a scale and a tonic (a step)           D major; the signature follows from it
+k     = fifths from the tonic to the note as spelled     C 0, G 1, D 2, F -1, C# 7, D& -5
+cents = (k × F) mod 1200                                 F the tuning's fifth
 ```
 
-- A `.scl` file is a **tuning** in these terms, not a scale.
-- A scale names steps of its tuning, so one scale name means something only within a tuning of
-  its size.
-- The signature is derived from the key; it is not a setting of its own.
-- Degrees count the steps of the scale from the tonic, as `S[ … ]` does now over twelve keys.
-- A tuning of more than twelve steps is reached through a scale: what sounds is the selection,
-  and note names keep naming the twelve keys.
+`F` is 701.955 (`pythagorean`), 696.578 (`meantone`) or `1200 × round(n × 0.58496) / n` (`nedo`,
+`n` equal divisions). C# and D& are two pitches, so a note is no longer only its MIDI number: the
+spelling is read from the note's text, else from the key. Sent as above, the channel's twelve keys
+taking the spellings of its notes.
 
-**Open: how a tuning and a scale are written in a context.** `!tuning:` and `!K:D.major` exist;
-`!Scale:` is registered and read by nothing.
+A scale as a selection of a tuning's steps, apart from the key, is not built: it would be needed
+only for a tuning of more than twelve steps that is not one fifth, or does not repeat at the
+octave.
 
 ### 4. Sounding it
 

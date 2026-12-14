@@ -211,7 +211,7 @@
   [ks]
   (boolean (and ks (some #(neg? (el/key-letter-offset ks %)) data/letter-order))))
 
-(declare spell-whole)
+(declare spell-whole note-spelling)
 
 (defn spell-pitch
   "midi as absolute pitch text (\"B&4/\"): as token wrote it, else as
@@ -229,12 +229,18 @@
          (spell-whole n token ks flat?)
          (str (str/replace (spell-whole n token ks flat?) #"/$" "") "%" c "/"))))))
 
+(defn- note-spelling
+  "[letter acc] for midi: as token wrote it, else as ks implies, else a flat or a sharp
+   (spell-pitch)."
+  [midi token ks flat?]
+  (or (written-spelling token midi) (key-spelling ks midi) (when (or flat? (flat-key? ks)) (flat-spelling midi))
+      (let [{:keys [letter accidental]} (midi->spelling midi)]
+        [(Character/toLowerCase (char (first (str letter)))) (if (= "#" (str accidental)) 1 0)])))
+
 (defn- spell-whole
   [midi token ks flat?]
-  (let [[l a] (or (written-spelling token midi) (key-spelling ks midi) (when (or flat? (flat-key? ks)) (flat-spelling midi))
-                   (let [{:keys [letter accidental]} (midi->spelling midi)]
-                     [(Character/toLowerCase (char (first (str letter)))) (if (= "#" (str accidental)) 1 0)]))
-         text  (spelled l a midi)]
+  (let [[l a] (note-spelling midi token ks flat?)
+        text  (spelled l a midi)]
      ;; a natural where ks alters the letter is written n, so it reads
      ;; back natural under ks (Cn4 in D major), not as the key implies
      (if (and ks (zero? a) (not (zero? (el/key-letter-offset ks l))))
@@ -252,6 +258,24 @@
   "Was part written with flats and no sharps?"
   [part]
   (let [t (str (:id part))] (and (str/includes? t "&") (not (str/includes? t "#")))))
+
+(defn- tone-tokens
+  "The text each of part's tones was written as, where it has one: a note's own, a chord's
+   pitches, else the spelling its chord symbol gave."
+  [part]
+  (if (= 1 (count (:pitches part)))
+    [(:id part)]
+    (let [toks (when-let [t (and (string? (:id part)) (re-find #"^<([^>]*)>" (:id part)))]
+                 (str/split (str/trim (second t)) #"\s+"))]
+      (mapv #(or (get toks %) (spelling-token part %)) (range (count (:pitches part)))))))
+
+(defn spellings
+  "[[letter acc] ...] of part's tones, sounding as the whole MIDI numbers midis: each as it was
+   written, where that still names its pitch, else as key ks implies."
+  [part midis ks]
+  (let [tokens (tone-tokens part)
+        flat?  (flat-written? part)]
+    (map-indexed (fn [i midi] (note-spelling midi (get tokens i) ks flat?)) midis)))
 
 (def drum-accents
   "A drum's :dynamic -> its articulation (musics.common.music-data/articulations)."
@@ -345,9 +369,8 @@
                          (if dur (str p dur) (str/replace p #"/$" "")))
                        :else
                        ;; no '/' after a chord pitch's octave: a space or > follows it, never a digit
-                       (let [toks (when-let [t (and (string? (:id part)) (re-find #"^<([^>]*)>" (:id part)))]
-                                    (str/split (str/trim (second t)) #"\s+"))]
-                         (str "<" (str/join " " (map-indexed #(str/replace (spell-pitch %2 (or (get toks %1) (spelling-token part %1)) (:key part) (flat-written? part)) #"/$" "") ps))
+                       (let [toks (tone-tokens part)]
+                         (str "<" (str/join " " (map-indexed #(str/replace (spell-pitch %2 (get toks %1) (:key part) (flat-written? part)) #"/$" "") ps))
                               ">" dur)))
                      (get articulation-spelling [(:articulation part) (or (:dynamic part) 0)])
                      (modifiers->mus (:modifiers part))

@@ -4252,3 +4252,16 @@ shapes the whole of it (a tie is one note to the ear). The walk finds the run am
 children (`events/swell-ties`), since a note resolved by itself cannot know how long it is held;
 so nothing is stored on the material, and a tie across containers or from a live word voice, which
 gives a leaf at a time, is not followed.
+
+## 2026-12-14: a tuning may be one fifth; spelling decides the pitch
+
+`pythagorean`, `meantone` and `Nedo` are a fifth, not a table: a note sounds `k` fifths from the
+tonic, `k` from its spelling. A 12-key table (what these two were) is right for a keyboard of the
+period and wrong for the written music, which was chosen: an A& written sounds as an A&, and the
+keyboard's "wolf" is still there by writing G#. One formula gives every equal division, so no
+notation for scales or step sizes was needed. Weighed and left: scales as named gaps (small,
+large ...) resolved by each tuning; needed only for more than twelve pitches chosen from a table.
+
+The spelling comes from the note's written text, else the key (as printing spells). Each note's
+channel takes the twelve-key table with its own spellings in it; two spellings of a key at once
+differ by bend, on a second channel. `just` and `.scl` stay tables.

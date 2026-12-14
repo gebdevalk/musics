@@ -151,6 +151,22 @@
   (is (= [[60.0] [63.86]] (heard "[c e] ^{ !tuning:just } with")) "a context around")
   (is (= [[76.0]] (heard "[!tuning:12edo e']"))))
 
+(deftest a-tuning-of-one-fifth-follows-the-spelling
+  (is (= [[61.14]] (heard "[!tuning:pythagorean c#]")) "seven pure fifths up, not the D& below")
+  (is (= [[61.14] [60.9]] (heard "[!tuning:pythagorean c# d&]")) "C# above D&")
+  (is (= [[60.76] [61.17]] (heard "[!tuning:meantone c# d&]")) "and below it in meantone")
+  (is (= [[56.14]] (heard "[!tuning:meantone a&]")) "an A& written is an A&")
+  (is (= [[55.73]] (heard "[!tuning:meantone g#]")) "a G# written is a G#")
+  (is (= [[60.0 63.79 66.95]] (heard "[!tuning:19edo <c e g>]")))
+  (is (= [[60.0 63.87 66.97]] (heard "[!tuning:31edo <c e g>]")))
+  (is (= [[62.0] [65.86] [68.97]] (heard "[!K:D.major !tuning:meantone d f a]")) "F# by the key, from D")
+  (is (= [[62.0] [65.86]] (heard "[!t:2 !tuning:meantone c e]")) "a transpose keeps the intervals")
+  (is (= [[61.17] [63.86]] (heard "[!tuning:meantone.C d& 64.0]")) "a number takes the key's spelling")
+  (is (= [[60.76 61.17]] (heard "[!tuning:meantone <c# d&>]")) "both at once")
+  (is (= (sounded "[c e g]") (sounded "[!tuning:12edo c e g]")))
+  (is (= "[!tuning:19edo C4/4]" (run "[!tuning:19edo c]")))
+  (is (thrown-with-msg? Exception #"8edo has no fifth" (e/run-text [] "[!tuning:8edo c]"))))
+
 (deftest the-table-follows-a-transpose
   (is (= [[62.0] [65.86]] (heard "[!t:2 !tuning:just c e]")) "C's third, a tone up, is as pure"))
 
@@ -185,7 +201,7 @@
 (deftest the-tunings-that-come-with-mu-read
   (let [names (for [f (.listFiles (java.io.File. "resources/musics/tunings")) :when (str/ends-with? (.getName f) ".scl")]
                 (str/replace (.getName f) ".scl" ""))]
-    (is (= ["19edo" "divine9" "harmonics" "kirnberger" "pelog" "rast" "septimal" "slendro" "vallotti" "werckmeister" "young"]
+    (is (= ["divine9" "harmonics" "kirnberger" "pelog" "rast" "septimal" "slendro" "vallotti" "werckmeister" "young"]
            (sort names)))
     (doseq [n names
             :let [cents (:cents (tn/tuning n))]]
