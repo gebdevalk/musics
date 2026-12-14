@@ -76,7 +76,7 @@
     :algo-prepared  (atom {})           ; path -> name, read when a voice starts
     :channels       (atom channels/empty-pool) ; musics.midi.channels: who holds which channel
     :drum-kit       (atom nil)          ; the kit last sent on the drum channel
-    :drum-reverb    (atom (channels/control-defaults channels/reverb-cc)) ; and its reverb send
+    :drum-effects   (atom channels/effect-defaults) ; and its reverb and chorus sends
     :hushed         (atom #{})          ; top paths sounding nothing, keeping their place
     :solo           (atom nil)}))       ; nil, or the one top path that sounds
 
@@ -110,6 +110,9 @@
         (live/control-change fs channel n v)))
     (doseq [p pitches] (live/note-on fs channel p velocity))))
 
+(defn- send-midi-cc! [fs channel n v]
+  (when fs (live/control-change fs channel n v)))
+
 (defn- send-midi-off! [fs {:keys [channel pitches]}]
   (when (and fs channel)
     (doseq [p pitches] (live/note-off fs channel p))))
@@ -141,6 +144,16 @@
 (defn- add! [eng action]
   (.add ^PriorityQueue (:queue eng) (assoc action :n (swap! (:n eng) inc))))
 
+(defn- moves!
+  "Queue what moves while e sounds (:moving, {controller [[seconds value] ...]}) on box's
+   channels, on being when e starts. With carried?, e goes on from a tie, and its first value,
+   otherwise set with the note itself, is sent too."
+  [eng top on box {:keys [moving dur-played]} carried?]
+  (doseq [[n ramp] moving
+          [secs v] (if carried? ramp (rest ramp))
+          :when (< secs (max dur-played 1e-9))]
+    (add! eng {:at (+ on (secs->ns secs)) :prio 1 :top top :type :control :box box :cc n :value v})))
+
 (defn- schedule!
   "Queue e, an event of top's stream (origin: when its :t 0 is). A tie holds a
    note open per voice path: the note after a tied one (a note, or a rest the
@@ -156,15 +169,17 @@
     (case (:kind e)
       (:note :rest)
       (cond
-        held (if (:tied e)
-               nil
-               (do (off! end held) (swap! open dissoc (:path e))))
+        held (do (moves! eng top at held e true)
+                 (when-not (:tied e)
+                   (off! end held)
+                   (swap! open dissoc (:path e))))
         (= :rest (:kind e)) nil
         :else (let [[offset vel] (resolve/humanize e rand)
                     e   (assoc e :velocity vel)
                     on  (+ at (secs->ns offset))
                     box (volatile! nil)]
                 (add! eng {:at on :prio 2 :top top :type :on :e e :box box})
+                (moves! eng top on box e false)
                 (if (:tied e)
                   (swap! open assoc (:path e) box)
                   (off! (+ on (secs->ns (:dur-played e))) box))))
@@ -224,22 +239,24 @@
         layer  (fn [i p] (map-indexed (fn [j [bend ks]]
                                         (let [e' (assoc e :program p :pitches ks)]
                                           [e' (channel-for! eng [(:path e) (if (zero? j) i [i j])] p
-                                                            (cond-> (:cc e) bend (assoc :bend bend)))]))
+                                                            (cond-> (:cc e) bend (assoc :bend bend)))
+                                           [(:path e) (if (zero? j) i [i j])]]))
                                       groups))
         layers (if (= :drum (:kind e))
                  (let [kit (:program e)
-                       reverb (get (:cc e) channels/reverb-cc (channels/control-defaults channels/reverb-cc))
+                       effects (merge channels/effect-defaults (select-keys (:cc e) (keys channels/effect-defaults)))
+                       changed (into {} (remove (fn [[n v]] (= v (get @(:drum-effects eng) n)))) effects)
                        sends (cond-> {}
                                (not= kit @(:drum-kit eng)) (assoc :program kit)
-                               (not= reverb @(:drum-reverb eng)) (assoc :cc {channels/reverb-cc reverb}))]
+                               (seq changed) (assoc :cc changed))]
                    (reset! (:drum-kit eng) kit)
-                   (reset! (:drum-reverb eng) reverb)
+                   (reset! (:drum-effects eng) effects)
                    [[e [(:channel e) (not-empty sends)]]])
                  (if (vector? progs)
                    (mapcat (fn [i p] (layer i p)) (range) progs)
                    (layer 0 progs)))
-        midis (vec (for [[m [ch sends]] layers]
-                     (let [midi (assoc m :channel ch)]
+        midis (vec (for [[m [ch sends] layer] layers]
+                     (let [midi (assoc m :channel ch :layer layer)]
                        (when ch
                          (send-midi-on! (:fs eng) midi sends)
                          (when-let [f @echo] (f midi))
@@ -270,6 +287,16 @@
           :when channel]
     (release-pitches! eng top channel pitches)))
 
+(defn- move!
+  "Send controller n's value to the channels of box's notes, where each part is alone."
+  [eng {:keys [box cc value]}]
+  (doseq [{:keys [channel layer]} @box
+          :when channel]
+    (let [r (volatile! false)]
+      (swap! (:channels eng) (fn [pool] (let [[pool send?] (channels/move-control pool layer channel cc value)]
+                                          (vreset! r send?) pool)))
+      (when @r (send-midi-cc! (:fs eng) channel cc value)))))
+
 (defn- fire!
   "Perform one due action. A signal carries :at, the moment it is due
    (System/nanoTime), so an action can start a voice exactly there."
@@ -278,6 +305,7 @@
     (case type
       :on  (note-on! eng top action)
       :off (note-off! eng top action)
+      :control (move! eng action)
       :voice
       (if (= :start (:phase e))
         (swap! (:voices eng) update (:path e) merge

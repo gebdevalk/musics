@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="595pt" height="842pt" viewBox="0 0 595 842">
 <rect width="595" height="842" fill="white"/>
 <text x="297" y="40" font-family="Helvetica" font-size="17" font-weight="bold" text-anchor="middle">One channel per part</text>
-<text x="297" y="58" font-family="Helvetica" font-size="9" font-weight="normal" text-anchor="middle">the rule is built; chorus, swell and a second Gervill are not</text>
+<text x="297" y="58" font-family="Helvetica" font-size="9" font-weight="normal" text-anchor="middle">the rule, chorus and swells are built; a second Gervill is not</text>
 <text x="40" y="86" font-family="Helvetica" font-size="10" font-weight="bold" text-anchor="start">A PART</text>
 <text x="440" y="86" font-family="Helvetica" font-size="10" font-weight="bold" text-anchor="start">ITS CHANNEL</text>
 <text x="40" y="105" font-family="Courier" font-size="10" font-weight="bold" text-anchor="start">voice :A</text>
@@ -123,9 +123,9 @@
 <text x="40" y="642" font-family="Helvetica" font-size="9.5" font-weight="normal" text-anchor="start">14 for parts; 0 is your keyboard, 9 drums. A second Gervill would make 29, added only if a piece runs out.</text>
 <text x="40" y="674" font-family="Helvetica" font-size="11" font-weight="bold" text-anchor="start">STEPS</text>
 <text x="40" y="694" font-family="Helvetica" font-size="10" font-weight="normal" text-anchor="start">1  built: the rule itself, reusing the channel that has been free longest</text>
-<text x="40" y="711" font-family="Helvetica" font-size="10" font-weight="normal" text-anchor="start">2  chorus, the first new setting: one more controller to send</text>
-<text x="40" y="728" font-family="Helvetica" font-size="10" font-weight="normal" text-anchor="start">3  the swell</text>
+<text x="40" y="711" font-family="Helvetica" font-size="10" font-weight="normal" text-anchor="start">2  built: chorus, the first new setting</text>
+<text x="40" y="728" font-family="Helvetica" font-size="10" font-weight="normal" text-anchor="start">3  built: swells, !Expression: and \swell</text>
 <text x="40" y="745" font-family="Helvetica" font-size="10" font-weight="normal" text-anchor="start">4  a second Gervill, if needed</text>
-<text x="40" y="776" font-family="Helvetica" font-size="9" font-weight="normal" text-anchor="start">Open: how a swell is written; sending values during a note.</text>
+<text x="40" y="776" font-family="Helvetica" font-size="9" font-weight="normal" text-anchor="start">A swell needs a channel of the part's own.</text>
 <text x="40" y="826" font-family="Helvetica" font-size="9" font-weight="normal" text-anchor="start">14 December 2026. Details: doc/md/why/channel-assignment.md</text>
 </svg>

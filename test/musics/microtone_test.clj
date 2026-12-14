@@ -299,6 +299,19 @@
                    :else [])]
            r))))
 
+(deftest chorus-is-controller-93
+  (is (= [] (controls "[c d]" 93)) "nothing unless asked")
+  (is (= [[1 64]] (controls "[!Chorus:0.5 c d]" 93)) "sent once")
+  (is (= [[1 127] [1 0]] (controls "[[!chorus:1 c] c]" 93)) "back to none")
+  (is (= [[9 127]] (controls "[!Chorus:1 x4\\kick x]" 93)) "drums too")
+  (is (thrown-with-msg? Exception #"Chorus is" (e/run-text [] "[!Chorus:2 c]"))))
+
+(deftest vibrato-is-the-modulation-wheel
+  (is (= [] (controls "[c d]" 1)) "nothing unless asked")
+  (is (= [[1 64]] (controls "[!Vibrato:0.5 c d]" 1)) "sent once")
+  (is (= [[1 127] [1 0]] (controls "[[!vibrato:1 c] c]" 1)) "back to none")
+  (is (= [] (controls "[!Vibrato:1 x4\\kick x]" 1)) "not the drums"))
+
 (deftest a-tuning-retunes-its-channel-instead-of-bending
   (let [just {1 12, 2 4, 3 16, 4 -14, 5 -2, 6 -10, 7 2, 8 14, 9 -16, 10 18, 11 -12}]
     (is (= [[:tune 1 just] [:on 1 60] [:on 1 64] [:on 1 67]] (sent "[!tuning:just c e g]"))
@@ -323,3 +336,31 @@
         notes (filter (comp #{:on} first) (sent text))]
     (is (= 20 (count notes)) "none left out")
     (is (= 5 (count (distinct (map second notes)))))))
+
+(deftest expression-is-followed-while-a-note-sounds
+  (let [cc (fn [text] (mapv second (controls text 11)))]
+    (is (= [] (cc "[c d]")) "nothing unless asked")
+    (is (= [64] (cc "[!Expression:0.5 c d]")) "a level: once, with the note")
+    (testing "a ramp moves through the note"
+      (let [vs (cc "[!Expression:0.2<1:1 c1]")]
+        (is (< 30 (count vs)))
+        (is (= vs (sort vs)))
+        (is (= 25 (first vs)))
+        (is (< 110 (last vs)))))
+    (testing "\\swell rises from half and falls back"
+      (let [vs (cc "[c1\\swell]")]
+        (is (= [64 127] [(first vs) (apply max vs)]))
+        (is (< (last vs) 70))))
+    (testing "the next note starts from full again"
+      (is (= 127 (last (cc "[c4\\swell c4]")))))
+    (testing "a tie carries the movement on"
+      (let [vs (cc "[c2\\swell~ c2]")]
+        (is (= 127 (last vs)) "the second note unmarked, at full")))
+    (is (thrown-with-msg? Exception #"Expression is" (e/run-text [] "[!Expression:2 c]")))))
+
+(deftest a-swell-mark-reads-back
+  (with-fresh-session
+    (doseq [text ["[c4\\swell]" "[<c e>2\\swell~ <c e>2]"]]
+      (let [shown (p/show (peek (e/run-text [] text)))]
+        (is (str/includes? shown "\\swell") shown)
+        (is (= shown (p/show (peek (e/run-text [] shown)))))))))

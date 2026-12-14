@@ -406,11 +406,13 @@
 (defn- extract-overrides
   "A note's own values for context keys, over the context's: its
    \\name:value Modifiers (c4\\vol:90\\i:40 -> {:volume 90 :instrument 40},
-   aliases canonicalized as !name: does) and a glued dynamic mark, which
-   is the note's volume (c4\\f -> {:volume 70}). nil when there are none."
+   aliases canonicalized as !name: does), a glued dynamic mark, which
+   is the note's volume (c4\\f -> {:volume 70}), and \\swell ({:swell true}).
+   nil when there are none."
   [children]
   (not-empty
    (merge
+    (when (find-child children :Swell) {:swell true})
     (into {} (for [[_ [_ mark]] (find-all-children children :Dynamic)]
                [:volume (leaf/resolve-dynamic mark)]))
     (into {} (for [[_ [_ name] val-node] (find-all-children children :Modifier)

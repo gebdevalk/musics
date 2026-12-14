@@ -152,6 +152,22 @@ keeps its own (0.31 on Gervill; FluidSynth adds next to none until told). It cha
 any setting does, `!Reverb:0.1<2:0.9`, read as each note starts. A voice's reverb is its channel's,
 so a change also reaches the tail of the note before it.
 
+**Chorus.** `!Chorus:0.5` (also `!chorus:`), 0 to 1, thickens a part with the synth's chorus; 0,
+the default, is none. It is set and changes as reverb does. Gervill's effect is about three times as
+strong as FluidSynth's.
+
+**Vibrato.** `!Vibrato:0.5` (also `!vibrato:`), 0 to 1, how deep a part's notes waver; 0, the
+default, is none. It is set and changes as reverb does, a whole note at a time, and drums take none.
+
+**Expression and swells.** `!Expression:` (also `!expression:`), 0 to 1, is loudness that is
+followed **while a note sounds**, where a dynamic is set once as the note starts: a ramp,
+`!Expression:0.2<2:1`, grows through a held note and on across the notes after it. 1, the default, is
+full, so it can only make a part quieter than its dynamic. `\swell` on a note or chord (`c1\swell`)
+grows from half to full and back over that note, on top of the `!Expression:` in force. Under a tie
+each written note swells as it is marked (`c2\swell~ c2`: the second is level); for one shape over
+tied notes use a ramp. Drums take neither. It needs a channel of the part's own: a part sharing one
+(more parts than channels) plays level.
+
 **How a tuning is sent.** A channel is retuned with the MIDI Tuning Standard's octave tuning, one
 message, so a tuned part needs no channel of its own for each offset. A tuning that moves a key
 more than 100 cents (`slendro`, `pelog`, a distant `!a4:`) is sent as pitch bend instead, as cents

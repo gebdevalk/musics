@@ -140,15 +140,26 @@
         dropped (atom 0)
         lent    (atom 0)   ; parts that had to play with another's settings
         kit    (atom nil)
-        ;; the drum channel's reverb send, as the synth starts
-        wet    (atom (channels/control-defaults channels/reverb-cc))
+        ;; the drum channel's reverb and chorus sends, as the synth starts
+        wet    (atom channels/effect-defaults)
         open   (atom {})   ; voice path -> [[track channel pitch on]] a tie holds open
+        held   (atom {})   ; voice path -> [[track channel layer]] of the note a tie holds
         notes  (atom {})   ; [channel pitch] -> [[on off note-off track]], for settle-note-offs!
         tick   #(long (Math/round (* (double %) ticks-per-sec)))
         note-off! (fn [^Track tr ch p on off]
                     (let [ev (MidiEvent. (short-msg ShortMessage/NOTE_OFF ch p 0) off)]
                       (.add tr ev)
                       (swap! notes update [ch p] (fnil conj []) [on off ev tr])))
+        ;; what moves while a note sounds, where the part has the channel to itself
+        moves!   (fn [targets start {:keys [moving dur-played]} carried?]
+                   (doseq [[n ramp] moving
+                           [secs v] (if carried? ramp (rest ramp))
+                           :when (< secs (max dur-played 1e-9))
+                           [^Track tr ch layer] targets]
+                     (let [[p send?] (channels/move-control @pool layer ch n v)]
+                       (when send?
+                         (reset! pool p)
+                         (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch n v) (tick (+ start secs))))))))
         release! (fn [path at]
                    (doseq [[tr ch p on] (@open path)]
                      (note-off! tr ch p on at))
@@ -162,7 +173,8 @@
 
         ;; the note after a tied one goes on (its pitch is not used); the one that is not tied ends it
         (and (#{:note :rest} kind) (@open path))
-        (when-not tied (release! path (tick (max 0.0 (+ t dur-played)))))
+        (do (moves! (@held path) (max 0.0 t) e true)
+            (when-not tied (release! path (tick (max 0.0 (+ t dur-played))))))
 
         (and (#{:note :drum} kind) (seq pitches))
         (let [^Track tr (or (@tracks path) ((swap! tracks assoc path (.createTrack s)) path))
@@ -170,10 +182,12 @@
               onset    (max 0.0 (+ t offset))
               on       (tick onset)
               groups   (when (= kind :note) (channels/micro-groups pitches (:tune cc)))
+              taken    (volatile! [])
               channel-of (fn [layer program bend]
                            (let [[p ch sends lends] (channels/take-channel @pool [path layer] [program (cond-> cc bend (assoc :bend bend))])]
                              (reset! pool p)
                              (when lends (swap! lent inc))
+                             (when ch (vswap! taken conj [tr ch [path layer]]))
                              (if ch
                                (do (when-let [prg (:program sends)]
                                      (.add tr (MidiEvent. (short-msg ShortMessage/PROGRAM_CHANGE ch prg 0) on)))
@@ -197,13 +211,17 @@
                                                  p ks]
                                              [ch p]))]
           (when (= kind :drum)
-            (let [reverb (get cc channels/reverb-cc (channels/control-defaults channels/reverb-cc))]
-              (when (not= reverb @wet)
-                (reset! wet reverb)
-                (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE channel channels/reverb-cc reverb) on)))))
+            (let [effects (merge channels/effect-defaults (select-keys cc (keys channels/effect-defaults)))]
+              (doseq [[n v] effects :when (not= v (get @wet n))]
+                (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE channel n v) on)))
+              (reset! wet effects)))
           (when (and (= kind :drum) (not= program @kit))
             (reset! kit program)
             (.add tr (MidiEvent. (short-msg ShortMessage/PROGRAM_CHANGE channel program 0) on)))
+          (let [targets (do (dorun played) @taken)]
+            (when (and tied (not= kind :drum))
+              (swap! held assoc path targets))
+            (moves! targets onset e false))
           (doseq [[ch p] played]
             (.add tr (MidiEvent. (short-msg ShortMessage/NOTE_ON ch p velocity) on))
             (if (and tied (not= kind :drum))

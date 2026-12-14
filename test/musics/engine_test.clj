@@ -1384,3 +1384,20 @@
    (let [sent (live-notes "[t: !tempo:240 c4~ c~ c r4]" :t 1100)]
      (is (= [:on :off] (map first sent)) "one note through the chain")
      (is (< 600 (nth (last sent) 3) 900) "after the third note"))))
+
+(deftest a-swell-is-sent-while-the-note-sounds
+  (with-fresh-session
+   (with-out-str (store/read! "[w: !tempo:240 c2\\swell]"))
+   (let [sent (atom [])]
+     (with-redefs [live/note-on  (fn [& _] (swap! sent conj [:on]))
+                   live/note-off (fn [& _] (swap! sent conj [:off]))
+                   live/program-change (fn [& _])
+                   live/control-change (fn [_ _ n v] (when (= n 11) (swap! sent conj [:x v])))]
+       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
+         (engine/play :w)
+         (Thread/sleep 700)
+         (engine/stop!)))
+     (is (= [:x 64] (first @sent)) "set before the note")
+     (is (= [:on] (second @sent)))
+     (is (= 127 (apply max (keep second @sent))))
+     (is (= [:off] (last @sent)) "all of it before the note ends"))))

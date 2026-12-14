@@ -46,6 +46,8 @@
       :default' "" :aliases [:C] :category :world)
 (reg! :Delay :float "Delay amount in seconds"
       :quantity :delay :aliases [:D] :category :world)
+(reg! :Expression :float "Expression 0.0-1.0, followed while notes sound"
+      :quantity :expression :aliases [:expression] :category :world)
 (reg! :Form :str "Form/section markers"
       :default' "" :aliases [:F] :category :world)
 (reg! :Key :any "Key: tonic and scale (!K:D.major)"
@@ -58,6 +60,8 @@
       :default' "grid" :aliases [:Q] :category :world)
 (reg! :Reverb :float "Reverb amount 0.0-1.0"
       :quantity :reverb :aliases [:R :reverb] :category :world)
+(reg! :Chorus :float "Chorus amount 0.0-1.0"
+      :quantity :chorus :aliases [:chorus] :category :world)
 (reg! :Scale :str "Scale/mode name"
       :default' "major" :aliases [:S] :category :world)
 (reg! :Tempo :int "Beats per minute"
@@ -66,6 +70,8 @@
       :limits [300 600] :category :world)
 (reg! :tuning :any "Tuning: what the twelve keys sound (!tuning:just, !tuning:just.D)"
       :default' tuning/equal :category :world)
+(reg! :Vibrato :float "Vibrato depth 0.0-1.0"
+      :quantity :vibrato :aliases [:vibrato] :category :world)
 (reg! :Voice :str "Voice name or selection"
       :default' "" :aliases [:V] :category :world)
 (reg! :Width :float "Stereo width 0.0-1.0"

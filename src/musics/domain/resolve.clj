@@ -260,7 +260,8 @@
   "What resolve-leaf samples on top of common-keys+defaults."
   {:instrument (dflt :instrument) :transposition (dflt :semitones)
    :octave (dflt :octave) :panning (dflt :panning)
-   :tuning nil :a4 nil :Key nil :Reverb (dflt :reverb)})
+   :tuning nil :a4 nil :Key nil :Reverb (dflt :reverb) :Chorus (dflt :chorus) :Vibrato (dflt :vibrato)
+   :Expression (dflt :expression)})
 
 (defn- as-strings
   "m with its keyword keys as the strings a context stores them under."
@@ -274,7 +275,7 @@
 
 (def ^:private common-strs (as-strings common-keys+defaults))
 (def ^:private leaf-strs   (as-strings leaf-keys+defaults))
-(def ^:private kit-strs    {"kit" (dflt :kit) "Reverb" (dflt :reverb)})
+(def ^:private kit-strs    {"kit" (dflt :kit) "Reverb" (dflt :reverb) "Chorus" (dflt :chorus)})
 
 (def played-keys
   "Every context key playback reads -- the one answer to 'does setting
@@ -363,16 +364,45 @@
         (mapv #(+ % d) pitches))
       pitches)))
 
-(defn- with-reverb
-  "cc with the reverb send of amount (0 to 1), left out when it is the synth's own."
-  [cc amount]
-  (let [v (int (max 0 (min 127 (Math/round (* 127.0 (double amount))))))]
-    (cond-> cc (not= v (ch/control-defaults ch/reverb-cc)) (assoc ch/reverb-cc v))))
+(defn- with-controls
+  "cc with each [controller amount] of settings (0 to 1 as 0 to 127), left out when it is the
+   synth's own."
+  [cc settings]
+  (reduce (fn [cc [n amount]]
+            (let [v (int (max 0 (min 127 (Math/round (* 127.0 (double amount))))))]
+              (cond-> cc (not= v (ch/control-defaults n)) (assoc n v))))
+          cc settings))
+
+(def ^:private ramp-step "Seconds between the values sent while a note sounds." 0.03)
+
+(defn- expression-ramp
+  "[[seconds value] ...] of controller 11 through a note: the !Expression: in force at each
+   moment, under \\swell times a rise from half to full and back. The first is at 0, then each
+   where the value changes."
+  [{:keys [part chain-links]} structural-time {:keys [Expression swell dur-secs dur-played]}]
+  (let [steps (max 1 (long (Math/ceil (/ (double dur-played) ramp-step))))
+        span  (* (double (:duration part)) (/ (double dur-played) (max 1e-9 (double dur-secs))))
+        fixed (get (:overrides part) :Expression)
+        level (fn [x]
+                (let [e (double (or fixed
+                                    (if (zero? x)
+                                      Expression
+                                      (get (c/sample-many chain-links {"Expression" (dflt :expression)}
+                                                          (+ (double structural-time) (* x span)))
+                                           "Expression"))))
+                      e (if swell (* e (+ 0.5 (* 0.5 (Math/sin (* Math/PI x))))) e)]
+                  (int (max 0 (min 127 (Math/round (* 127.0 e)))))))]
+    (reduce (fn [ramp i]
+              (let [x (/ (double i) steps)
+                    v (level x)]
+                (if (= v (peek (peek ramp))) ramp (conj ramp [(* x (double dur-played)) v]))))
+            [[0.0 (level 0.0)]]
+            (range 1 (inc steps)))))
 
 (defn- resolve-leaf
-  [{:keys [part chain-links]} channel onset structural-time]
+  [{:keys [part chain-links] :as resolved} channel onset structural-time]
   (let [{:keys [volume dur-secs dur-played meter partial instrument transposition octave panning
-                micro humanization swing swingUnit groove accent accentDepth Reverb]
+                micro humanization swing swingUnit groove accent accentDepth Reverb Chorus Vibrato]
          :as sampled}
         (resolve-common part chain-links structural-time leaf-strs)
         final-vel  (ck/volume->midi (+ volume (or (:dynamic part) 0)))
@@ -380,7 +410,9 @@
         transpose  (int (+ transposition (* 12 octave)))
         panning-cc (panning->cc panning)
         shift      (+ transpose (:key-shift part 0))
-        offsets    (tn/octave-offsets (:tuning sampled) (table-tonic (:Key sampled) shift) (:a4 sampled))]
+        offsets    (tn/octave-offsets (:tuning sampled) (table-tonic (:Key sampled) shift) (:a4 sampled))
+        ramp       (expression-ramp resolved structural-time sampled)
+        start      (second (first ramp))]
     {:onset      onset
      :channel    channel
      ;; zero? fast path: transposition defaults to 0 and stays there
@@ -396,8 +428,11 @@
      :dur-played dur-played
      :program    program
      :tied       (boolean (:tied part))
-     :cc         (cond-> (with-reverb {cc-panning panning-cc} Reverb)
-                   offsets (assoc :tune offsets))
+     :cc         (cond-> (with-controls {cc-panning panning-cc} [[ch/reverb-cc Reverb] [ch/chorus-cc Chorus] [ch/vibrato-cc Vibrato]])
+                   offsets (assoc :tune offsets)
+                   (not= start (ch/control-defaults ch/expression-cc)) (assoc ch/expression-cc start))
+     ;; what moves while the note sounds; its first value is for a note a tie carries on
+     :moving     {ch/expression-cc ramp}
      :meter      meter
      :partial    partial
      :micro         micro
@@ -428,7 +463,7 @@
 
 (defn- resolve-drum
   [{:keys [part chain-links]} onset structural-time]
-  (let [{:keys [volume dur-secs dur-played meter partial micro humanization swing swingUnit groove kit accent accentDepth Reverb]}
+  (let [{:keys [volume dur-secs dur-played meter partial micro humanization swing swingUnit groove kit accent accentDepth Reverb Chorus]}
         (resolve-common part chain-links structural-time kit-strs)]
     {:onset      onset
      :channel    drum-channel
@@ -438,7 +473,7 @@
      :dur-played dur-played
      :program    (int kit)
      :tied       false
-     :cc         (with-reverb {} Reverb)
+     :cc         (with-controls {} [[ch/reverb-cc Reverb] [ch/chorus-cc Chorus]])
      :meter      meter
      :partial    partial
      :micro         micro

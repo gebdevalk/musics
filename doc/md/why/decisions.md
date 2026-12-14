@@ -4231,3 +4231,21 @@ A part has a MIDI channel of its own while one is free and keeps it until its vo
 share only when none is. Sharing equal timbres made every new per-channel setting one more way to
 split them, and a swell or a pedal would have needed rules of their own. Channel 0 is the
 keyboard's. Decided against: see `channel-assignment.md`.
+
+## 2026-12-14: chorus, as reverb is
+
+`!Chorus:` 0 to 1, controller 93, per note like `!Reverb:`, the drum channel included. Default 0:
+measured, unsent and 0 render the same on Gervill and FluidSynth, so nothing is sent unless asked.
+
+## 2026-12-14: vibrato yes, brightness and envelope controllers no
+
+`!Vibrato:` is controller 1, which both synths answer to. Controllers 71 to 75 (resonance,
+release, attack, brightness, decay) and 77 change the sound on Gervill and not at all on
+FluidSynth with the same soundfont, measured from rendered files: not added.
+
+## 2026-12-14: swells: `!Expression:` and `\swell`
+
+`cresc` and `!vol<` set each note's velocity, so a held note could not grow. Both of: a ramp on
+`!Expression:` (controller 11) followed while notes sound, and a `\swell` mark that shapes one note
+(half to full and back) on top of it. The mark does not stretch over a tie: a mark belongs to the
+note it is written on, and a ramp covers the rest. Needs the part's own channel.

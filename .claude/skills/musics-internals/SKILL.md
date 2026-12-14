@@ -568,6 +568,9 @@ note-on, so a repeated pitch is released before it sounds again.
   instrument, played with that one's settings (said once), else the note is dropped. A shared
   channel is never changed. 14 channels: 9 is drums, 0 the keyboard passed through from MIDI in
   (`doc/md/why/channel-assignment.md`).
+  What moves while a note sounds (`!Expression:`, `\swell`: `:moving` on the resolved note) is
+  queued as `:control` actions on the note's channels and sent through `channels/move-control`,
+  only where the part is alone; a tie's later notes move the held note's channels.
   A drum sounds on channel 9 and takes no pan.
   A note-off releases every note of a key on its channel, so held notes are counted
   (`:sounding`) and the note-off is sent when the last voice holding that channel and key lets
