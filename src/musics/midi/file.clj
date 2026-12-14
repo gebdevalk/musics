@@ -140,8 +140,8 @@
         dropped (atom 0)
         lent    (atom 0)   ; parts that had to play with another's settings
         kit    (atom nil)
-        ;; the drum channel's reverb send, as the synth starts
-        wet    (atom (channels/control-defaults channels/reverb-cc))
+        ;; the drum channel's reverb and chorus sends, as the synth starts
+        wet    (atom channels/effect-defaults)
         open   (atom {})   ; voice path -> [[track channel pitch on]] a tie holds open
         notes  (atom {})   ; [channel pitch] -> [[on off note-off track]], for settle-note-offs!
         tick   #(long (Math/round (* (double %) ticks-per-sec)))
@@ -197,10 +197,10 @@
                                                  p ks]
                                              [ch p]))]
           (when (= kind :drum)
-            (let [reverb (get cc channels/reverb-cc (channels/control-defaults channels/reverb-cc))]
-              (when (not= reverb @wet)
-                (reset! wet reverb)
-                (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE channel channels/reverb-cc reverb) on)))))
+            (let [effects (merge channels/effect-defaults (select-keys cc (keys channels/effect-defaults)))]
+              (doseq [[n v] effects :when (not= v (get @wet n))]
+                (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE channel n v) on)))
+              (reset! wet effects)))
           (when (and (= kind :drum) (not= program @kit))
             (reset! kit program)
             (.add tr (MidiEvent. (short-msg ShortMessage/PROGRAM_CHANGE channel program 0) on)))

@@ -58,6 +58,8 @@
       :default' "grid" :aliases [:Q] :category :world)
 (reg! :Reverb :float "Reverb amount 0.0-1.0"
       :quantity :reverb :aliases [:R :reverb] :category :world)
+(reg! :Chorus :float "Chorus amount 0.0-1.0"
+      :quantity :chorus :aliases [:chorus] :category :world)
 (reg! :Scale :str "Scale/mode name"
       :default' "major" :aliases [:S] :category :world)
 (reg! :Tempo :int "Beats per minute"

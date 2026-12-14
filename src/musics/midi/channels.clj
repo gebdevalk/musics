@@ -52,10 +52,16 @@
 
 (def reverb-cc 91)
 
+(def chorus-cc 93)
+
 (def control-defaults
   "What a channel given something else goes back to for a timbre that says nothing of it: the
-   bend's centre, and General MIDI's reverb send."
-  {:bend bend-centre, reverb-cc 40, :tune (vec (repeat 12 0.0))})
+   bend's centre, General MIDI's reverb send, and no chorus."
+  {:bend bend-centre, reverb-cc 40, chorus-cc 0, :tune (vec (repeat 12 0.0))})
+
+(def effect-defaults
+  "The effect sends, which the drum channel takes too, as the synth starts them."
+  (select-keys control-defaults [reverb-cc chorus-cc]))
 
 (defn tuning-message
   "The bytes of the MIDI Tuning Standard's two-byte octave tuning for channel: offsets, the

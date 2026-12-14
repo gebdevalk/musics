@@ -299,6 +299,13 @@
                    :else [])]
            r))))
 
+(deftest chorus-is-controller-93
+  (is (= [] (controls "[c d]" 93)) "nothing unless asked")
+  (is (= [[1 64]] (controls "[!Chorus:0.5 c d]" 93)) "sent once")
+  (is (= [[1 127] [1 0]] (controls "[[!chorus:1 c] c]" 93)) "back to none")
+  (is (= [[9 127]] (controls "[!Chorus:1 x4\\kick x]" 93)) "drums too")
+  (is (thrown-with-msg? Exception #"Chorus is" (e/run-text [] "[!Chorus:2 c]"))))
+
 (deftest a-tuning-retunes-its-channel-instead-of-bending
   (let [just {1 12, 2 4, 3 16, 4 -14, 5 -2, 6 -10, 7 2, 8 14, 9 -16, 10 18, 11 -12}]
     (is (= [[:tune 1 just] [:on 1 60] [:on 1 64] [:on 1 67]] (sent "[!tuning:just c e g]"))

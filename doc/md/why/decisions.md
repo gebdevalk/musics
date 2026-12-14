@@ -4231,3 +4231,8 @@ A part has a MIDI channel of its own while one is free and keeps it until its vo
 share only when none is. Sharing equal timbres made every new per-channel setting one more way to
 split them, and a swell or a pedal would have needed rules of their own. Channel 0 is the
 keyboard's. Decided against: see `channel-assignment.md`.
+
+## 2026-12-14: chorus, as reverb is
+
+`!Chorus:` 0 to 1, controller 93, per note like `!Reverb:`, the drum channel included. Default 0:
+measured, unsent and 0 render the same on Gervill and FluidSynth, so nothing is sent unless asked.

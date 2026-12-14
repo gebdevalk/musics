@@ -76,7 +76,7 @@
     :algo-prepared  (atom {})           ; path -> name, read when a voice starts
     :channels       (atom channels/empty-pool) ; musics.midi.channels: who holds which channel
     :drum-kit       (atom nil)          ; the kit last sent on the drum channel
-    :drum-reverb    (atom (channels/control-defaults channels/reverb-cc)) ; and its reverb send
+    :drum-effects   (atom channels/effect-defaults) ; and its reverb and chorus sends
     :hushed         (atom #{})          ; top paths sounding nothing, keeping their place
     :solo           (atom nil)}))       ; nil, or the one top path that sounds
 
@@ -228,12 +228,13 @@
                                       groups))
         layers (if (= :drum (:kind e))
                  (let [kit (:program e)
-                       reverb (get (:cc e) channels/reverb-cc (channels/control-defaults channels/reverb-cc))
+                       effects (merge channels/effect-defaults (select-keys (:cc e) (keys channels/effect-defaults)))
+                       changed (into {} (remove (fn [[n v]] (= v (get @(:drum-effects eng) n)))) effects)
                        sends (cond-> {}
                                (not= kit @(:drum-kit eng)) (assoc :program kit)
-                               (not= reverb @(:drum-reverb eng)) (assoc :cc {channels/reverb-cc reverb}))]
+                               (seq changed) (assoc :cc changed))]
                    (reset! (:drum-kit eng) kit)
-                   (reset! (:drum-reverb eng) reverb)
+                   (reset! (:drum-effects eng) effects)
                    [[e [(:channel e) (not-empty sends)]]])
                  (if (vector? progs)
                    (mapcat (fn [i p] (layer i p)) (range) progs)

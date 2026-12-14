@@ -152,6 +152,10 @@ keeps its own (0.31 on Gervill; FluidSynth adds next to none until told). It cha
 any setting does, `!Reverb:0.1<2:0.9`, read as each note starts. A voice's reverb is its channel's,
 so a change also reaches the tail of the note before it.
 
+**Chorus.** `!Chorus:0.5` (also `!chorus:`), 0 to 1, thickens a part with the synth's chorus; 0,
+the default, is none. It is set and changes as reverb does. Gervill's effect is about three times as
+strong as FluidSynth's.
+
 **How a tuning is sent.** A channel is retuned with the MIDI Tuning Standard's octave tuning, one
 message, so a tuned part needs no channel of its own for each offset. A tuning that moves a key
 more than 100 cents (`slendro`, `pelog`, a distant `!a4:`) is sent as pitch bend instead, as cents

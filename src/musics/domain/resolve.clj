@@ -260,7 +260,7 @@
   "What resolve-leaf samples on top of common-keys+defaults."
   {:instrument (dflt :instrument) :transposition (dflt :semitones)
    :octave (dflt :octave) :panning (dflt :panning)
-   :tuning nil :a4 nil :Key nil :Reverb (dflt :reverb)})
+   :tuning nil :a4 nil :Key nil :Reverb (dflt :reverb) :Chorus (dflt :chorus)})
 
 (defn- as-strings
   "m with its keyword keys as the strings a context stores them under."
@@ -274,7 +274,7 @@
 
 (def ^:private common-strs (as-strings common-keys+defaults))
 (def ^:private leaf-strs   (as-strings leaf-keys+defaults))
-(def ^:private kit-strs    {"kit" (dflt :kit) "Reverb" (dflt :reverb)})
+(def ^:private kit-strs    {"kit" (dflt :kit) "Reverb" (dflt :reverb) "Chorus" (dflt :chorus)})
 
 (def played-keys
   "Every context key playback reads -- the one answer to 'does setting
@@ -363,16 +363,19 @@
         (mapv #(+ % d) pitches))
       pitches)))
 
-(defn- with-reverb
-  "cc with the reverb send of amount (0 to 1), left out when it is the synth's own."
-  [cc amount]
-  (let [v (int (max 0 (min 127 (Math/round (* 127.0 (double amount))))))]
-    (cond-> cc (not= v (ch/control-defaults ch/reverb-cc)) (assoc ch/reverb-cc v))))
+(defn- with-effects
+  "cc with the reverb and chorus sends of their amounts (0 to 1), each left out when it is the
+   synth's own."
+  [cc reverb chorus]
+  (reduce (fn [cc [n amount]]
+            (let [v (int (max 0 (min 127 (Math/round (* 127.0 (double amount))))))]
+              (cond-> cc (not= v (ch/effect-defaults n)) (assoc n v))))
+          cc [[ch/reverb-cc reverb] [ch/chorus-cc chorus]]))
 
 (defn- resolve-leaf
   [{:keys [part chain-links]} channel onset structural-time]
   (let [{:keys [volume dur-secs dur-played meter partial instrument transposition octave panning
-                micro humanization swing swingUnit groove accent accentDepth Reverb]
+                micro humanization swing swingUnit groove accent accentDepth Reverb Chorus]
          :as sampled}
         (resolve-common part chain-links structural-time leaf-strs)
         final-vel  (ck/volume->midi (+ volume (or (:dynamic part) 0)))
@@ -396,7 +399,7 @@
      :dur-played dur-played
      :program    program
      :tied       (boolean (:tied part))
-     :cc         (cond-> (with-reverb {cc-panning panning-cc} Reverb)
+     :cc         (cond-> (with-effects {cc-panning panning-cc} Reverb Chorus)
                    offsets (assoc :tune offsets))
      :meter      meter
      :partial    partial
@@ -428,7 +431,7 @@
 
 (defn- resolve-drum
   [{:keys [part chain-links]} onset structural-time]
-  (let [{:keys [volume dur-secs dur-played meter partial micro humanization swing swingUnit groove kit accent accentDepth Reverb]}
+  (let [{:keys [volume dur-secs dur-played meter partial micro humanization swing swingUnit groove kit accent accentDepth Reverb Chorus]}
         (resolve-common part chain-links structural-time kit-strs)]
     {:onset      onset
      :channel    drum-channel
@@ -438,7 +441,7 @@
      :dur-played dur-played
      :program    (int kit)
      :tied       false
-     :cc         (with-reverb {} Reverb)
+     :cc         (with-effects {} Reverb Chorus)
      :meter      meter
      :partial    partial
      :micro         micro
