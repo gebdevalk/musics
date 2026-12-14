@@ -22,9 +22,10 @@
      (Thread/sleep 500)
      (live/note-off rcv 0 60)"
   (:require [clojure.java.shell :as shell]
+            [musics.midi.channels :as channels]
             [overtone.midi :as omidi])
   (:import [javax.sound.midi MidiSystem MidiDevice Receiver
-            ShortMessage]))
+            ShortMessage SysexMessage]))
 
 ;; ============================================================
 ;; Device discovery
@@ -178,6 +179,13 @@
   (doseq [[c v] [[101 0] [100 0] [6 range-semitones] [38 0] [101 127] [100 127]]]
     (control-change rcv channel c v))
   (pitch-bend rcv channel value))
+
+(defn retune
+  "Retune channel by offsets, the cents for each key of the octave from C
+   (musics.midi.channels/tuning-message)."
+  [^Receiver rcv channel offsets]
+  (let [b (channels/tuning-message channel offsets)]
+    (.send rcv (SysexMessage. b (alength b)) -1)))
 
 (defn all-notes-off
   "Send all-notes-off (CC 123) on the given channel."

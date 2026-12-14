@@ -152,6 +152,12 @@ keeps its own (0.31 on Gervill; FluidSynth adds next to none until told). It cha
 any setting does, `!Reverb:0.1<2:0.9`, read as each note starts. A voice's reverb is its channel's,
 so a change also reaches the tail of the note before it.
 
+**How a tuning is sent.** A channel is retuned with the MIDI Tuning Standard's octave tuning, one
+message, so a tuned part needs no channel of its own for each offset. A tuning that moves a key
+more than 100 cents (`slendro`, `pelog`, a distant `!a4:`) is sent as pitch bend instead, as cents
+on a note (`e%25`) always are. A synth that does not know the message plays those tunings untuned;
+Gervill and FluidSynth know it.
+
 **Fewer than twelve pitches** are laid on the keys: five on C D E G A and seven on the white keys
 (counted from the table's start), any other number spread evenly. A key left out plays the pitch of
 the mapped key below it. `S[ ]` plays the steps in turn under a key of the same shape:

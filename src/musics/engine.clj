@@ -104,8 +104,9 @@
   (when (and fs channel)
     (when-let [p (:program sends)] (live/program-change fs channel p))
     (doseq [[n v] (:cc sends)]
-      (if (= n :bend)
-        (live/bend-to fs channel v channels/bend-range)
+      (case n
+        :bend (live/bend-to fs channel v channels/bend-range)
+        :tune (live/retune fs channel v)
         (live/control-change fs channel n v)))
     (doseq [p pitches] (live/note-on fs channel p velocity))))
 
@@ -217,15 +218,12 @@
   [eng top {:keys [e box]}]
   (let [progs (:program e)
         ;; notes between the keys sound on a channel of their own per bend (channels/micro-groups)
-        groups (when (not= :drum (:kind e)) (channels/micro-groups (:pitches e)))
-        micro? (and groups (not (and (= 1 (count groups)) (nil? (ffirst groups)))))
-        layer  (fn [i p] (if micro?
-                           (map-indexed (fn [j [bend ks]]
-                                          (let [e' (assoc e :program p :pitches ks)]
-                                            [e' (channel-for! eng [(:path e) (if (zero? j) i [i j])] p
-                                                              (cond-> (:cc e) bend (assoc :bend bend)))]))
-                                        groups)
-                           [[(assoc e :program p) (channel-for! eng [(:path e) i] p (:cc e))]]))
+        groups (when (not= :drum (:kind e)) (channels/micro-groups (:pitches e) (:tune (:cc e))))
+        layer  (fn [i p] (map-indexed (fn [j [bend ks]]
+                                        (let [e' (assoc e :program p :pitches ks)]
+                                          [e' (channel-for! eng [(:path e) (if (zero? j) i [i j])] p
+                                                            (cond-> (:cc e) bend (assoc :bend bend)))]))
+                                      groups))
         layers (if (= :drum (:kind e))
                  (let [kit (:program e)
                        reverb (get (:cc e) channels/reverb-cc (channels/control-defaults channels/reverb-cc))
@@ -775,6 +773,9 @@
        (reset! synth s)
        (reset! receiver (.getReceiver ^javax.sound.midi.Synthesizer s)))
      (reset! receiver (live/open-receiver)))
+   ;; a synth mu did not just open may still hold the tunings of last time
+   (dotimes [ch 16]
+     (live/retune @receiver ch (:tune channels/control-defaults)))
    (let [eng (engine @receiver (core-repo/registry) :ROOT)]
      (set-engine! eng)
      (warm-up! eng))

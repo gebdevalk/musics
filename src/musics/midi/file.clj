@@ -9,7 +9,7 @@
             [musics.registries :as reg]
             [musics.repo :as repo])
   (:import [javax.sound.midi MidiSystem Sequence Track
-            ShortMessage MetaMessage MidiEvent]
+            ShortMessage SysexMessage MetaMessage MidiEvent]
            [java.io File]))
 
 ;; ============================================================
@@ -142,8 +142,7 @@
               [offset velocity] (resolve/humanize e #(.nextDouble rng))
               onset    (max 0.0 (+ t offset))
               on       (tick onset)
-              groups   (when (= kind :note) (channels/micro-groups pitches))
-              micro?   (and groups (not (and (= 1 (count groups)) (nil? (ffirst groups)))))
+              groups   (when (= kind :note) (channels/micro-groups pitches (:tune cc)))
               channel-of (fn [layer program bend]
                            (let [[p ch sends] (channels/take-channel @pool [path layer] [program (cond-> cc bend (assoc :bend bend))])]
                              (reset! pool p)
@@ -151,7 +150,10 @@
                                (do (when-let [prg (:program sends)]
                                      (.add tr (MidiEvent. (short-msg ShortMessage/PROGRAM_CHANGE ch prg 0) on)))
                                    (doseq [[n v] (:cc sends)]
-                                     (if (= n :bend)
+                                     (case n
+                                       :tune (let [b (channels/tuning-message ch v)]
+                                               (.add tr (MidiEvent. (SysexMessage. b (alength b)) on)))
+                                       :bend
                                        (do (doseq [[c x] [[101 0] [100 0] [6 channels/bend-range] [38 0] [101 127] [100 127]]]
                                              (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch c x) on)))
                                            (.add tr (MidiEvent. (short-msg ShortMessage/PITCH_BEND ch (bit-and v 0x7F) (bit-shift-right v 7)) on)))
@@ -160,16 +162,11 @@
                              ch))
               played   (cond
                          (= kind :drum)    (for [ch [channel] p pitches] [ch p])
-                         micro?            (for [[j [bend ks]] (map-indexed vector groups)
+                         :else             (for [[j [bend ks]] (map-indexed vector groups)
                                                  ch (if (vector? program)
                                                       (keep-indexed (fn [i pr] (channel-of (if (zero? j) i [i j]) pr bend)) program)
                                                       (keep identity [(channel-of (if (zero? j) 0 [0 j]) program bend)]))
                                                  p ks]
-                                             [ch p])
-                         :else             (for [ch (if (vector? program)
-                                                      (keep-indexed (fn [i pr] (channel-of i pr nil)) program)
-                                                      (keep identity [(channel-of 0 program nil)]))
-                                                 p pitches]
                                              [ch p]))]
           (when (= kind :drum)
             (let [reverb (get cc channels/reverb-cc (channels/control-defaults channels/reverb-cc))]

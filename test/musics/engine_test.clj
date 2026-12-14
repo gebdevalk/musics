@@ -4,6 +4,7 @@
             [musics.repo :as repo]
             [musics.conductor :as conductor]
             [musics.engine :as engine]
+            [musics.midi.live :as live]
             [musics.events :as ev]
             [musics.compose :as compose]
             [musics.wall :as wall]
@@ -289,6 +290,23 @@
        (is (= [9216 7619 nil] (map #(nth % 2) chord)) "the bend each channel is set to, none for the key itself")
        (is (= [(ffirst chord) [60] nil] [(ffirst later) (second (first later)) (nth (first later) 2)])
            "the next note finds a channel already bent that far, and sends no bend")))))
+
+(deftest a-tuned-part-retunes-its-channel-as-it-plays
+  (with-fresh-session
+   (with-out-str (store/read! "[j: !tempo:240 !tuning:just <c e g>8 c]"))
+   (let [sent (atom [])]
+     (with-redefs [live/retune  (fn [_ ch offsets] (swap! sent conj [:tune ch (nth offsets 4)]))
+                   live/note-on (fn [_ ch p _] (swap! sent conj [:on ch p]))
+                   live/note-off (fn [& _])
+                   live/program-change (fn [& _])
+                   live/control-change (fn [& _])
+                   live/bend-to (fn [_ ch v _] (swap! sent conj [:bend ch v]))]
+       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
+         (engine/play :j)
+         (Thread/sleep 400)
+         (engine/stop!)))
+     (is (= [[:tune 0 -13.69] [:on 0 60] [:on 0 64] [:on 0 67] [:on 0 60]] @sent)
+         "one message before the chord, whole keys, nothing bent, nothing sent again"))))
 
 ;; ============================================================
 ;; display -- greedy, synchronous realization (no core.async, no engine)

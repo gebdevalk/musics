@@ -276,3 +276,50 @@
   (is (= [[0 127] [0 40]] (controls "[[!Reverb:1 c] c]" 91)) "one part after another, on one channel")
   (is (= [[9 127]] (controls "[!Reverb:1 x4\\kick x]" 91)) "drums too")
   (is (thrown-with-msg? Exception #"Reverb is" (e/run-text [] "[!Reverb:2 c]"))))
+
+(defn- sent
+  "[kind channel value] for the note-ons, bends and tunings of the file x renders to, in order:
+   a tuning's value is the cents of the keys it moves, by key of the octave."
+  [text]
+  (let [sq (midi-file/events->sequence (mt/events (mu text)) 0)]
+    (vec (for [track (.getTracks sq)
+               i (range (.size track))
+               :let [m (.getMessage (.get track i))]
+               r (cond
+                   (instance? javax.sound.midi.SysexMessage m)
+                   (let [b     (vec (map #(bit-and % 0xFF) (.getMessage ^javax.sound.midi.SysexMessage m)))
+                         mask  (+ (bit-shift-left (nth b 5) 14) (bit-shift-left (nth b 6) 7) (nth b 7))
+                         cents (map (fn [[h l]] (Math/round (/ (- (+ (* 128 h) l) 8192) 81.92))) (partition 2 (subvec b 8 32)))]
+                     [[:tune (Integer/numberOfTrailingZeros mask)
+                       (into {} (for [[k c] (map-indexed vector cents) :when (not (zero? c))] [k c]))]])
+                   (and (instance? ShortMessage m) (= ShortMessage/NOTE_ON (.getCommand m)) (pos? (.getData2 m)))
+                   [[:on (.getChannel m) (.getData1 m)]]
+                   (and (instance? ShortMessage m) (= ShortMessage/PITCH_BEND (.getCommand m)))
+                   [[:bend (.getChannel m) (+ (.getData1 m) (* 128 (.getData2 m)))]]
+                   :else [])]
+           r))))
+
+(deftest a-tuning-retunes-its-channel-instead-of-bending
+  (let [just {1 12, 2 4, 3 16, 4 -14, 5 -2, 6 -10, 7 2, 8 14, 9 -16, 10 18, 11 -12}]
+    (is (= [[:tune 0 just] [:on 0 60] [:on 0 64] [:on 0 67]] (sent "[!tuning:just c e g]"))
+        "one message, whole keys, no bend")
+    (is (= [[:tune 0 just] [:on 0 60] [:on 0 64] [:on 0 67]] (sent "[!tuning:just <c e g>]"))
+        "a chord on one channel")
+    (is (= [[:tune 0 just] [:on 0 64]] (filterv (comp #{:tune :on} first) (sent "[!tuning:just e%25]")))
+        "cents still bend, on top")
+    (is (= [[:bend 0 (+ 8192 1024)]] (filterv (comp #{:bend} first) (sent "[!tuning:just e%25]"))))
+    (is (empty? (filter (comp #{:tune} first) (sent "[c%25 e]"))) "no tuning, no message")
+    (is (= [[:tune 0 (zipmap (range 12) (repeat -32))] [:on 0 60]] (sent "[!a4:432 c]")) "the A too")
+    (is (= [[:tune 0 just] [:on 0 64] [:tune 0 {}] [:on 0 64]] (sent "[[!tuning:just e] e]"))
+        "set back when the channel goes on without")))
+
+(deftest a-tuning-beyond-the-message-still-bends
+  (is (empty? (filter (comp #{:tune} first) (sent "[!tuning:slendro f]"))) "a key 120 cents away")
+  (is (seq (filter (comp #{:bend} first) (sent "[!tuning:slendro f]"))))
+  (is (empty? (filter (comp #{:tune} first) (sent "[!a4:415 c]"))) "-101 cents"))
+
+(deftest instruments-in-one-tuning-keep-their-channels
+  (let [text (str "{" (str/join " " (for [i [0 40 73 56 68]] (str "[!i:" i " !tuning:just <c e g b>]"))) "}")
+        notes (filter (comp #{:on} first) (sent text))]
+    (is (= 20 (count notes)) "none left out")
+    (is (= 5 (count (distinct (map second notes)))))))
