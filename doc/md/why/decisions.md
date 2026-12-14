@@ -4236,3 +4236,9 @@ keyboard's. Decided against: see `channel-assignment.md`.
 
 `!Chorus:` 0 to 1, controller 93, per note like `!Reverb:`, the drum channel included. Default 0:
 measured, unsent and 0 render the same on Gervill and FluidSynth, so nothing is sent unless asked.
+
+## 2026-12-14: vibrato yes, brightness and envelope controllers no
+
+`!Vibrato:` is controller 1, which both synths answer to. Controllers 71 to 75 (resonance,
+release, attack, brightness, decay) and 77 change the sound on Gervill and not at all on
+FluidSynth with the same soundfont, measured from rendered files: not added.

@@ -68,6 +68,8 @@
       :limits [300 600] :category :world)
 (reg! :tuning :any "Tuning: what the twelve keys sound (!tuning:just, !tuning:just.D)"
       :default' tuning/equal :category :world)
+(reg! :Vibrato :float "Vibrato depth 0.0-1.0"
+      :quantity :vibrato :aliases [:vibrato] :category :world)
 (reg! :Voice :str "Voice name or selection"
       :default' "" :aliases [:V] :category :world)
 (reg! :Width :float "Stereo width 0.0-1.0"

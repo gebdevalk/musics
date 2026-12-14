@@ -260,7 +260,7 @@
   "What resolve-leaf samples on top of common-keys+defaults."
   {:instrument (dflt :instrument) :transposition (dflt :semitones)
    :octave (dflt :octave) :panning (dflt :panning)
-   :tuning nil :a4 nil :Key nil :Reverb (dflt :reverb) :Chorus (dflt :chorus)})
+   :tuning nil :a4 nil :Key nil :Reverb (dflt :reverb) :Chorus (dflt :chorus) :Vibrato (dflt :vibrato)})
 
 (defn- as-strings
   "m with its keyword keys as the strings a context stores them under."
@@ -363,19 +363,19 @@
         (mapv #(+ % d) pitches))
       pitches)))
 
-(defn- with-effects
-  "cc with the reverb and chorus sends of their amounts (0 to 1), each left out when it is the
+(defn- with-controls
+  "cc with each [controller amount] of settings (0 to 1 as 0 to 127), left out when it is the
    synth's own."
-  [cc reverb chorus]
+  [cc settings]
   (reduce (fn [cc [n amount]]
             (let [v (int (max 0 (min 127 (Math/round (* 127.0 (double amount))))))]
-              (cond-> cc (not= v (ch/effect-defaults n)) (assoc n v))))
-          cc [[ch/reverb-cc reverb] [ch/chorus-cc chorus]]))
+              (cond-> cc (not= v (ch/control-defaults n)) (assoc n v))))
+          cc settings))
 
 (defn- resolve-leaf
   [{:keys [part chain-links]} channel onset structural-time]
   (let [{:keys [volume dur-secs dur-played meter partial instrument transposition octave panning
-                micro humanization swing swingUnit groove accent accentDepth Reverb Chorus]
+                micro humanization swing swingUnit groove accent accentDepth Reverb Chorus Vibrato]
          :as sampled}
         (resolve-common part chain-links structural-time leaf-strs)
         final-vel  (ck/volume->midi (+ volume (or (:dynamic part) 0)))
@@ -399,7 +399,7 @@
      :dur-played dur-played
      :program    program
      :tied       (boolean (:tied part))
-     :cc         (cond-> (with-effects {cc-panning panning-cc} Reverb Chorus)
+     :cc         (cond-> (with-controls {cc-panning panning-cc} [[ch/reverb-cc Reverb] [ch/chorus-cc Chorus] [ch/vibrato-cc Vibrato]])
                    offsets (assoc :tune offsets))
      :meter      meter
      :partial    partial
@@ -441,7 +441,7 @@
      :dur-played dur-played
      :program    (int kit)
      :tied       false
-     :cc         (with-effects {} Reverb Chorus)
+     :cc         (with-controls {} [[ch/reverb-cc Reverb] [ch/chorus-cc Chorus]])
      :meter      meter
      :partial    partial
      :micro         micro

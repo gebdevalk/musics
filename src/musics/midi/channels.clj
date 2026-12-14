@@ -54,10 +54,13 @@
 
 (def chorus-cc 93)
 
+(def vibrato-cc "The modulation wheel: vibrato depth." 1)
+
 (def control-defaults
   "What a channel given something else goes back to for a timbre that says nothing of it: the
-   bend's centre, General MIDI's reverb send, and no chorus."
-  {:bend bend-centre, reverb-cc 40, chorus-cc 0, :tune (vec (repeat 12 0.0))})
+   bend's centre, General MIDI's reverb send, and no chorus
+   or vibrato."
+  {:bend bend-centre, reverb-cc 40, chorus-cc 0, vibrato-cc 0, :tune (vec (repeat 12 0.0))})
 
 (def effect-defaults
   "The effect sends, which the drum channel takes too, as the synth starts them."

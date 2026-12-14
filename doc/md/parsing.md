@@ -156,6 +156,9 @@ so a change also reaches the tail of the note before it.
 the default, is none. It is set and changes as reverb does. Gervill's effect is about three times as
 strong as FluidSynth's.
 
+**Vibrato.** `!Vibrato:0.5` (also `!vibrato:`), 0 to 1, how deep a part's notes waver; 0, the
+default, is none. It is set and changes as reverb does, a whole note at a time, and drums take none.
+
 **How a tuning is sent.** A channel is retuned with the MIDI Tuning Standard's octave tuning, one
 message, so a tuned part needs no channel of its own for each offset. A tuning that moves a key
 more than 100 cents (`slendro`, `pelog`, a distant `!a4:`) is sent as pitch bend instead, as cents

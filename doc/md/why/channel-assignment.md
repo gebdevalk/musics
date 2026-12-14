@@ -44,7 +44,9 @@ settings. Held keys are counted per channel (`release-pitches!`), so sharing sta
 1. **Built.** The rule in `musics.midi.channels`, longest-free reuse included, and channel 0 left
    to the keyboard passed through from MIDI in: 14 channels for parts.
 2. **Built.** Chorus (`!Chorus:`, controller 93), the first new setting; both synths answer to it.
-   Attack, release, brightness and vibrato are to be measured before adding them.
+   Vibrato
+   (`!Vibrato:`, controller 1) likewise. Brightness, attack, release, decay and resonance
+   (71 to 75) change the sound on Gervill and not at all on FluidSynth: not added.
 3. The swell.
 4. A second Gervill, only if a piece runs out: 29 channels for parts, about 98 MB more with a shared
    soundfont, 1 to 2 % of a core, no drift between the two clocks over 100 s. Not measured:
