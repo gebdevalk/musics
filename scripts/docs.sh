@@ -60,6 +60,7 @@ declare -A pages=(
   [doc/md/why/scoped-tctx.md]=scoped-tctx
   [doc/md/why/postfix-notation.md]=postfix-notation
   [doc/md/why/channel-assignment.md]=channel-assignment
+  [doc/md/why/microtones.md]=microtones
   [doc/md/why/audits/docs-audit.md]=docs-audit
   [CLAUDE.md]=CLAUDE
 )

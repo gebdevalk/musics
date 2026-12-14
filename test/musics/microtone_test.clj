@@ -260,6 +260,18 @@
     (is (= {:program 0 :cc {10 64}} (last (ch/take-channel (ch/release-voice p2 :b) [:c 0] [0 {10 64}])))
         "once is enough")))
 
+(deftest a-borrowed-channel-is-one-at-the-same-pitch
+  (let [tune (assoc (vec (repeat 12 0.0)) 4 -14.0)
+        pool (assoc ch/empty-pool :free [1 2 3])
+        [pool] (ch/take-channel pool [:a 0] [40 {10 64}])
+        [pool] (ch/take-channel pool [:b 0] [40 {10 64 :tune tune}])
+        [pool] (ch/take-channel pool [:c 0] [40 {10 64 :bend 9216}])
+        borrowed (fn [cc] (second (ch/take-channel pool [:d 0] [40 cc])))]
+    (is (= 1 (borrowed {10 0})))
+    (is (= 2 (borrowed {10 0 :tune tune})))
+    (is (= 3 (borrowed {10 0 :bend 9216})))
+    (is (= 1 (borrowed {10 0 :tune (vec (repeat 12 0.0))})) "equal temperament, said or not")))
+
 (defn- controls
   "The values controller n is set to in the file x renders to, per channel, in order."
   [text n]

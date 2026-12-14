@@ -1,6 +1,9 @@
 # Microtones: a plan
 
-Status: step 1 built on branch `microtones` (the `%` and fractional-number notation, printing, transposing, bend output live and in files) and so are degrees, `S[ … ]`, in the key's scale, and tunings of twelve keys, `!tuning:`; other sizes and the single-note/octave messages are not. Decisions and what is still open are at the end.
+Status: built are the `%` and fractional-number notation (printing, transposing, bend live and in
+files), degrees `S[ … ]` in the key's scale, and tunings of twelve keys (`!tuning:`, `!a4:`), sent
+as the octave tuning message. Not built: tunings of other sizes, scales chosen from a tuning
+(section 3a) and the single-note tuning change. Decisions and what is still open are at the end.
 
 The goal: write and play pitches that fall between the twelve keys, measured in **cents**
 (1200 to the octave, 100 to an equal-tempered semitone), and tune whole scales the way the
@@ -107,7 +110,29 @@ degree (via the key)  ─┘
 octave would no longer be twelve keys, so note names would lose their meaning. Twelve steps chosen
 from it are an ordinary `.scl`.
 
+### 3a. Three layers: tuning, scale, key (agreed, not built)
+
+```
+tuning   a period and its steps in cents        12edo, just, 31edo, a .scl file
+  scale  a selection of the tuning's steps      major, pentatonic, 19 of the 31
+    key  a scale and a tonic (a step)           D major; the signature follows from it
+```
+
+- A `.scl` file is a **tuning** in these terms, not a scale.
+- A scale names steps of its tuning, so one scale name means something only within a tuning of
+  its size.
+- The signature is derived from the key; it is not a setting of its own.
+- Degrees count the steps of the scale from the tonic, as `S[ … ]` does now over twelve keys.
+- A tuning of more than twelve steps is reached through a scale: what sounds is the selection,
+  and note names keep naming the twelve keys.
+
+**Open: how a tuning and a scale are written in a context.** `!tuning:` and `!K:D.major` exist;
+`!Scale:` is registered and read by nothing.
+
 ### 4. Sounding it
+
+Built: the octave tuning message for a tuning of twelve keys, on the part's own channel, and bend
+for a note between the keys. The single-note change and the `:microtones` choice below are not.
 
 One resolved note carries `:pitch` (an integer key) and `:cents` (the remainder). The engine
 chooses how to send it:

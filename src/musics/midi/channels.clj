@@ -10,8 +10,8 @@
    ends; alone there, it sends only what differs -- a program change, a CC -- before a note. The
    channel taken is the one free longest, so that a note still fading keeps its settings. Parts
    share only when none is free: a channel carrying the same [program cc] (cc {10 pan}), else
-   one with the same instrument, played with its settings; else the note gets none. A shared
-   channel is never changed. 14 channels: 9 is percussion, 0 the keyboard passed through from
+   one with the same instrument, played with its settings, one tuned and bent alike if there is
+   one; else the note gets none. A shared channel is never changed. 14 channels: 9 is percussion, 0 the keyboard passed through from
    MIDI in (musics.input.midi/thru-channel).")
 
 (def channels
@@ -28,13 +28,6 @@
 
 (defn- carrying [claims key]
   (some (fn [[ch {k :key}]] (when (= k key) ch)) claims))
-
-(defn- same-instrument
-  "A channel with program, own when that is one."
-  [claims program own]
-  (if (= program (first (get-in claims [own :key])))
-    own
-    (some (fn [[ch {[p] :key}]] (when (= p program) ch)) claims)))
 
 (defn- release [pool ch]
   (if-let [{:keys [refcount]} (get-in pool [:claims ch])]
@@ -63,6 +56,22 @@
    bend's centre, General MIDI's reverb send, and no chorus
    or vibrato, full expression."
   {:bend bend-centre, reverb-cc 40, chorus-cc 0, vibrato-cc 0, expression-cc 127, :tune (vec (repeat 12 0.0))})
+
+(defn- pitched-as
+  "What of cc says at which pitch a key sounds."
+  [cc]
+  [(get cc :tune (:tune control-defaults)) (get cc :bend bend-centre)])
+
+(defn- same-instrument
+  "A channel with program, for a part wanting cc: one tuned and bent as cc is before any other,
+   and own before the others among either."
+  [claims program cc own]
+  (let [with (->> claims
+                  (filter (fn [[_ {[p] :key}]] (= p program)))
+                  (sort-by (fn [[ch]] (if (= ch own) 0 1))))
+        want (pitched-as cc)]
+    (first (or (first (filter (fn [[_ {[_ c] :key}]] (= want (pitched-as c))) with))
+               (first with)))))
 
 (def effect-defaults
   "The effect sends, which the drum channel takes too, as the synth starts them."
@@ -171,7 +180,7 @@
       :else
       (if-let [same (carrying (:claims pool) key)]
         [(join pool path same) same nil]
-        (if-let [near (same-instrument (:claims pool) program ch)]
+        (if-let [near (same-instrument (:claims pool) program cc ch)]
           [(-> (join pool path near) (update :lent conj path)) near nil (not (contains? (:lent pool) path))]
           [(-> pool (release ch) (update :voices dissoc path)) nil nil])))))
 
