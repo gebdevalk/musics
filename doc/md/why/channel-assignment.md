@@ -1,4 +1,4 @@
-# One channel per part (steps 1 and 2 built)
+# One channel per part (steps 1 to 3 built)
 
 ![One channel per part: what a part does before each note](channel-plan.svg)
 
@@ -47,15 +47,13 @@ settings. Held keys are counted per channel (`release-pitches!`), so sharing sta
    Vibrato
    (`!Vibrato:`, controller 1) likewise. Brightness, attack, release, decay and resonance
    (71 to 75) change the sound on Gervill and not at all on FluidSynth: not added.
-3. The swell.
+3. **Built.** The swell, two ways: `!Expression:` (controller 11), a setting followed while notes
+   sound, and `\swell` on a note. `resolve` gives each note its values (`:moving`, one every 30 ms
+   where they change); the engine queues them, render writes them; `move-control` sends them only on
+   a channel the part has to itself.
 4. A second Gervill, only if a piece runs out: 29 channels for parts, about 98 MB more with a shared
    soundfont, 1 to 2 % of a core, no drift between the two clocks over 100 s. Not measured:
    whether a note sent to both sounds at the same moment.
-
-## Open
-
-- How a swell is written. `cresc` sets a velocity per note, so it cannot mean this.
-- Sending values during a note: neither the engine nor render has an action for it.
 
 ## Decided against
 

@@ -56,11 +56,13 @@
 
 (def vibrato-cc "The modulation wheel: vibrato depth." 1)
 
+(def expression-cc "Expression: loudness that may change while a note sounds." 11)
+
 (def control-defaults
   "What a channel given something else goes back to for a timbre that says nothing of it: the
    bend's centre, General MIDI's reverb send, and no chorus
-   or vibrato."
-  {:bend bend-centre, reverb-cc 40, chorus-cc 0, vibrato-cc 0, :tune (vec (repeat 12 0.0))})
+   or vibrato, full expression."
+  {:bend bend-centre, reverb-cc 40, chorus-cc 0, vibrato-cc 0, expression-cc 127, :tune (vec (repeat 12 0.0))})
 
 (def effect-defaults
   "The effect sends, which the drum channel takes too, as the synth starts them."
@@ -172,6 +174,24 @@
         (if-let [near (same-instrument (:claims pool) program ch)]
           [(-> (join pool path near) (update :lent conj path)) near nil (not (contains? (:lent pool) path))]
           [(-> pool (release ch) (update :voices dissoc path)) nil nil])))))
+
+(defn move-control
+  "[pool' send?] for controller n of channel ch going to v while a note sounds, asked for by the
+   part path: only where the part has the channel to itself and the channel is not there already.
+   The channel's key follows, so the next note sends what differs from where the movement ended."
+  [pool path ch n v]
+  (if (and (= ch (first (get-in pool [:voices path])))
+           (= 1 (get-in pool [:claims ch :refcount]))
+           (not= v (get (second (get-in pool [:claims ch :key])) n (control-defaults n))))
+    (let [[program cc] (get-in pool [:claims ch :key])
+          default? (= v (control-defaults n))
+          key      [program (if default? (dissoc cc n) (assoc cc n v))]]
+      [(-> pool
+           (assoc-in [:claims ch :key] key)
+           (assoc-in [:voices path] [ch key])
+           (update-in [:left ch] (fnil (if default? disj conj) #{}) n))
+       true])
+    [pool false]))
 
 (defn release-voice
   "pool with every channel the voice at path holds (one per layer) released."

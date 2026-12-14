@@ -336,3 +336,31 @@
         notes (filter (comp #{:on} first) (sent text))]
     (is (= 20 (count notes)) "none left out")
     (is (= 5 (count (distinct (map second notes)))))))
+
+(deftest expression-is-followed-while-a-note-sounds
+  (let [cc (fn [text] (mapv second (controls text 11)))]
+    (is (= [] (cc "[c d]")) "nothing unless asked")
+    (is (= [64] (cc "[!Expression:0.5 c d]")) "a level: once, with the note")
+    (testing "a ramp moves through the note"
+      (let [vs (cc "[!Expression:0.2<1:1 c1]")]
+        (is (< 30 (count vs)))
+        (is (= vs (sort vs)))
+        (is (= 25 (first vs)))
+        (is (< 110 (last vs)))))
+    (testing "\\swell rises from half and falls back"
+      (let [vs (cc "[c1\\swell]")]
+        (is (= [64 127] [(first vs) (apply max vs)]))
+        (is (< (last vs) 70))))
+    (testing "the next note starts from full again"
+      (is (= 127 (last (cc "[c4\\swell c4]")))))
+    (testing "a tie carries the movement on"
+      (let [vs (cc "[c2\\swell~ c2]")]
+        (is (= 127 (last vs)) "the second note unmarked, at full")))
+    (is (thrown-with-msg? Exception #"Expression is" (e/run-text [] "[!Expression:2 c]")))))
+
+(deftest a-swell-mark-reads-back
+  (with-fresh-session
+    (doseq [text ["[c4\\swell]" "[<c e>2\\swell~ <c e>2]"]]
+      (let [shown (p/show (peek (e/run-text [] text)))]
+        (is (str/includes? shown "\\swell") shown)
+        (is (= shown (p/show (peek (e/run-text [] shown)))))))))

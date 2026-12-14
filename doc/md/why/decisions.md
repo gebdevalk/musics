@@ -4242,3 +4242,10 @@ measured, unsent and 0 render the same on Gervill and FluidSynth, so nothing is 
 `!Vibrato:` is controller 1, which both synths answer to. Controllers 71 to 75 (resonance,
 release, attack, brightness, decay) and 77 change the sound on Gervill and not at all on
 FluidSynth with the same soundfont, measured from rendered files: not added.
+
+## 2026-12-14: swells: `!Expression:` and `\swell`
+
+`cresc` and `!vol<` set each note's velocity, so a held note could not grow. Both of: a ramp on
+`!Expression:` (controller 11) followed while notes sound, and a `\swell` mark that shapes one note
+(half to full and back) on top of it. The mark does not stretch over a tie: a mark belongs to the
+note it is written on, and a ramp covers the rest. Needs the part's own channel.

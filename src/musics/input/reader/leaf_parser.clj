@@ -278,9 +278,10 @@
         :else        (str v)))
 
 (defn- overrides->mus
-  "A note's :overrides as \\name:value Modifiers (c4\\volume:90)."
+  "A note's :overrides as \\name:value Modifiers (c4\\volume:90), and \\swell."
   [overrides]
-  (apply str (for [[k v] (sort-by key overrides)] (str "\\" (name k) ":" (value->mus v)))))
+  (apply str (for [[k v] (sort-by key overrides)]
+               (if (= k :swell) "\\swell" (str "\\" (name k) ":" (value->mus v))))))
 
 (defn- modifiers->mus
   "A note's ornament and tremolo as written after it: \\trill, :16."

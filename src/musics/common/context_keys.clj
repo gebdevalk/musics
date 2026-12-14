@@ -46,6 +46,8 @@
       :default' "" :aliases [:C] :category :world)
 (reg! :Delay :float "Delay amount in seconds"
       :quantity :delay :aliases [:D] :category :world)
+(reg! :Expression :float "Expression 0.0-1.0, followed while notes sound"
+      :quantity :expression :aliases [:expression] :category :world)
 (reg! :Form :str "Form/section markers"
       :default' "" :aliases [:F] :category :world)
 (reg! :Key :any "Key: tonic and scale (!K:D.major)"

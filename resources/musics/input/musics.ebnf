@@ -240,7 +240,7 @@ TupletCount = #'[0-9]+:[0-9]+'
 (* What a chord symbol carries after its quality and bass note: every
    NoteSuffix but Tremolo, a tremolo on a chord symbol being nothing
    anyone writes. Tie, as on every leaf, comes last (see NoteSuffix). *)
-<ChordSuffix> = Modifier | Ornament | Dynamic | SlurMark
+<ChordSuffix> = Modifier | Ornament | Dynamic | SlurMark | Swell
 
 (* Quality: LilyPond's own common-chord + extended-chord modifier
    words, not invented (see musics.common.music-data/chord-qualities for the
@@ -643,6 +643,10 @@ Dynamic  = <#'\\'> DynamicMark
    (c4\i:40,73). *)
 <ModValue>   = Ratio | SignedFloat | SignedInt | IntList | StringLit | Name
 
+(* A swell (c1\swell): the note grows and fades while it sounds, its !Expression: rising from
+   half to full and back. A per-note mark, kept in the leaf's :overrides. *)
+Swell = <#'\\'> 'swell'
+
 (* Tremolo is a note/chord suffix: c4:32, <c e g>4:32
    Measured tremolo (repeat tremolo N [...]) is a Command.
 
@@ -652,7 +656,7 @@ Dynamic  = <#'\\'> DynamicMark
    \prallmordent, ... all equally valid), but Tie is pulled out to its
    own dedicated Note/Chord suffix, Tie?, always the very last thing
    after every other tag -- see Note/Chord below. *)
-<NoteSuffix> = Articulation | Modifier | Ornament | Dynamic | Tremolo | SlurMark
+<NoteSuffix> = Articulation | Modifier | Ornament | Dynamic | Tremolo | SlurMark | Swell
 
 (* Slur, LilyPond-style: attaches directly to the note it starts/ends on
    (c4( d4 e4)), not a separate bracketed instruction -- ( ) means ONLY
