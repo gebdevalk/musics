@@ -570,7 +570,7 @@ note-on, so a repeated pitch is released before it sounds again.
   (`doc/md/why/channel-assignment.md`).
   What moves while a note sounds (`!Expression:`, `\swell`: `:moving` on the resolved note) is
   queued as `:control` actions on the note's channels and sent through `channels/move-control`,
-  only where the part is alone; a tie's later notes move the held note's channels.
+  only where the part is alone; a tie's later notes move the held note's channels. One `\swell` over a tie: `events/swell-ties` gives each note of the run its `:swell-span`.
   A drum sounds on channel 9 and takes no pan.
   A note-off releases every note of a key on its channel, so held notes are counted
   (`:sounding`) and the note-off is sent when the last voice holding that channel and key lets

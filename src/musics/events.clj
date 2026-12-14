@@ -262,6 +262,37 @@
                              st #(step (inc t) % kk))))))]
       (step 0 st k))))
 
+(defn- swell-ties
+  "nodes with one \\swell over each tie: where a note of a tied run has the mark, every
+   note of the run takes it, with :swell-span, its [from to] share of the run's written
+   length. Instructions and bar lines lie within a run; anything else that takes time ends it."
+  [nodes]
+  (if-not (some :tied nodes)
+    nodes
+    (let [nodes (vec nodes)
+          mark  (fn [out run]
+                  (if (and (next run) (some #(:swell (:overrides (nodes %))) run))
+                    (let [ends  (vec (reductions + 0 (map #(:duration (nodes %)) run)))
+                          total (peek ends)]
+                      (reduce (fn [out [j i]]
+                                (-> out
+                                    (assoc-in [i :overrides :swell] true)
+                                    (assoc-in [i :swell-span] [(/ (ends j) total) (/ (ends (inc j)) total)])))
+                              out (map-indexed vector run)))
+                    out))]
+      (loop [out nodes, i 0, run []]
+        (if (= i (count nodes))
+          (mark out run)
+          (let [n (nodes i)]
+            (cond
+              (d/pitched? n) (if (:tied n)
+                               (recur out (inc i) (conj run i))
+                               (recur (mark out (conj run i)) (inc i) []))
+              (or (d/rest? n) (d/drum? n) (d/skeleton? n) (d/iterator? n)
+                  (d/pattern? n) (d/track? n) (d/container? n))
+              (recur (mark out run) (inc i) [])
+              :else (recur out (inc i) run))))))))
+
 (defn- walk-children
   "nodes in turn; an override marker (a context written in the sequence)
    goes in front of the chain for everything after it."
@@ -368,7 +399,7 @@
                     children (apply-wall st chain (compose/play-order part (d/children (:repo st) part) n (compose/voice-seed (:path st))))]
                 (if (= :PAR (:type part))
                   (walk-par children chain st k')
-                  (walk-seq part children outer chain st k'))))))
+                  (walk-seq part (swell-ties children) outer chain st k'))))))
 
     :else (k st)))
 

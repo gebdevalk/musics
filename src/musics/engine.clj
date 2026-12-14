@@ -148,10 +148,10 @@
   "Queue what moves while e sounds (:moving, {controller [[seconds value] ...]}) on box's
    channels, on being when e starts. With carried?, e goes on from a tie, and its first value,
    otherwise set with the note itself, is sent too."
-  [eng top on box {:keys [moving dur-played]} carried?]
+  [eng top on box {:keys [moving dur-played dur-secs tied]} carried?]
   (doseq [[n ramp] moving
           [secs v] (if carried? ramp (rest ramp))
-          :when (< secs (max dur-played 1e-9))]
+          :when (< secs (max (if tied dur-secs dur-played) 1e-9))]
     (add! eng {:at (+ on (secs->ns secs)) :prio 1 :top top :type :control :box box :cc n :value v})))
 
 (defn- schedule!

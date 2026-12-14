@@ -164,8 +164,9 @@ followed **while a note sounds**, where a dynamic is set once as the note starts
 `!Expression:0.2<2:1`, grows through a held note and on across the notes after it. 1, the default, is
 full, so it can only make a part quieter than its dynamic. `\swell` on a note or chord (`c1\swell`)
 grows from half to full and back over that note, on top of the `!Expression:` in force. Under a tie
-each written note swells as it is marked (`c2\swell~ c2`: the second is level); for one shape over
-tied notes use a ramp. Drums take neither. It needs a channel of the part's own: a part sharing one
+tied notes make one swell, whichever of them is marked (`c2\swell~ c2`: up through the first, down
+through the second). A tie out of one `[ ]` into another is not followed: each side swells by
+itself. Drums take neither. It needs a channel of the part's own: a part sharing one
 (more parts than channels) plays level.
 
 **How a tuning is sent.** A channel is retuned with the MIDI Tuning Standard's octave tuning, one

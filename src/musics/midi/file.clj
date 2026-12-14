@@ -151,10 +151,10 @@
                       (.add tr ev)
                       (swap! notes update [ch p] (fnil conj []) [on off ev tr])))
         ;; what moves while a note sounds, where the part has the channel to itself
-        moves!   (fn [targets start {:keys [moving dur-played]} carried?]
+        moves!   (fn [targets start {:keys [moving dur-played dur-secs tied]} carried?]
                    (doseq [[n ramp] moving
                            [secs v] (if carried? ramp (rest ramp))
-                           :when (< secs (max dur-played 1e-9))
+                           :when (< secs (max (if tied dur-secs dur-played) 1e-9))
                            [^Track tr ch layer] targets]
                      (let [[p send?] (channels/move-control @pool layer ch n v)]
                        (when send?

@@ -353,9 +353,15 @@
         (is (< (last vs) 70))))
     (testing "the next note starts from full again"
       (is (= 127 (last (cc "[c4\\swell c4]")))))
-    (testing "a tie carries the movement on"
-      (let [vs (cc "[c2\\swell~ c2]")]
-        (is (= 127 (last vs)) "the second note unmarked, at full")))
+    (testing "one swell over tied notes, wherever it is marked"
+      (doseq [text ["[c2\\swell~ c2]" "[c2~ c2\\swell]" "[c4\\swell~ c4~ c2]" "[c2\\swell~ | !mf c2]"]]
+        (let [vs (cc text)
+              [up down] (split-at (inc (.indexOf ^java.util.List vs (apply max vs))) vs)]
+          (is (= [64 127] [(first vs) (apply max vs)]) text)
+          (is (and (apply <= up) (apply >= (last up) down)) (str "up once, down once: " text))
+          (is (< (last vs) 70) text))))
+    (testing "the tie ends it"
+      (is (= 127 (last (cc "[c4\\swell~ c4 c4]")))))
     (is (thrown-with-msg? Exception #"Expression is" (e/run-text [] "[!Expression:2 c]")))))
 
 (deftest a-swell-mark-reads-back

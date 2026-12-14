@@ -377,11 +377,14 @@
 
 (defn- expression-ramp
   "[[seconds value] ...] of controller 11 through a note: the !Expression: in force at each
-   moment, under \\swell times a rise from half to full and back. The first is at 0, then each
-   where the value changes."
+   moment, under \\swell times a rise from half to full and back. A swell over a tie has one
+   shape, this note taking its :swell-span of it. The first is at 0, then each where the value
+   changes."
   [{:keys [part chain-links]} structural-time {:keys [Expression swell dur-secs dur-played]}]
-  (let [steps (max 1 (long (Math/ceil (/ (double dur-played) ramp-step))))
-        span  (* (double (:duration part)) (/ (double dur-played) (max 1e-9 (double dur-secs))))
+  (let [length (double (if (:tied part) dur-secs dur-played))
+        [from to] (map double (:swell-span part [0 1]))
+        steps (max 1 (long (Math/ceil (/ length ramp-step))))
+        span  (* (double (:duration part)) (/ length (max 1e-9 (double dur-secs))))
         fixed (get (:overrides part) :Expression)
         level (fn [x]
                 (let [e (double (or fixed
@@ -390,12 +393,12 @@
                                       (get (c/sample-many chain-links {"Expression" (dflt :expression)}
                                                           (+ (double structural-time) (* x span)))
                                            "Expression"))))
-                      e (if swell (* e (+ 0.5 (* 0.5 (Math/sin (* Math/PI x))))) e)]
+                      e (if swell (* e (+ 0.5 (* 0.5 (Math/sin (* Math/PI (+ from (* x (- to from)))))))) e)]
                   (int (max 0 (min 127 (Math/round (* 127.0 e)))))))]
     (reduce (fn [ramp i]
               (let [x (/ (double i) steps)
                     v (level x)]
-                (if (= v (peek (peek ramp))) ramp (conj ramp [(* x (double dur-played)) v]))))
+                (if (= v (peek (peek ramp))) ramp (conj ramp [(* x length) v]))))
             [[0.0 (level 0.0)]]
             (range 1 (inc steps)))))
 

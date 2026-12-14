@@ -4247,5 +4247,8 @@ FluidSynth with the same soundfont, measured from rendered files: not added.
 
 `cresc` and `!vol<` set each note's velocity, so a held note could not grow. Both of: a ramp on
 `!Expression:` (controller 11) followed while notes sound, and a `\swell` mark that shapes one note
-(half to full and back) on top of it. The mark does not stretch over a tie: a mark belongs to the
-note it is written on, and a ramp covers the rest. Needs the part's own channel.
+(half to full and back) on top of it. Needs the part's own channel. A mark anywhere on a tie
+shapes the whole of it (a tie is one note to the ear). The walk finds the run among a sequence's
+children (`events/swell-ties`), since a note resolved by itself cannot know how long it is held;
+so nothing is stored on the material, and a tie across containers or from a live word voice, which
+gives a leaf at a time, is not followed.
