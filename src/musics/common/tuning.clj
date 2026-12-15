@@ -34,7 +34,12 @@
    ;; pure fifths
    "pythagorean" {:fifth (ratio->cents 3/2)}
    ;; quarter-comma meantone: four fifths make a pure third
-   "meantone"    {:fifth (/ (ratio->cents 5) 4)}})
+   "meantone"    {:fifth (/ (ratio->cents 5) 4)}
+   ;; other meantones, the fifth narrowed by a part of the syntonic comma (81/80): Salinas's
+   ;; third-comma (pure minor thirds), Zarlino's 2/7 and Silbermann's sixth
+   "salinas"     {:fifth (- (ratio->cents 3/2) (/ (ratio->cents 81/80) 3))}
+   "zarlino"     {:fifth (- (ratio->cents 3/2) (* 2/7 (ratio->cents 81/80)))}
+   "silbermann"  {:fifth (- (ratio->cents 3/2) (/ (ratio->cents 81/80) 6))}})
 
 (defn- divisions
   "{:fifth :divisions} for name as Nedo, n equal divisions of the octave: the step nearest a pure fifth;
@@ -97,18 +102,19 @@
 (defn parse-scl
   "The pitches of the .scl text, in cents above its 1/1, which leads them; the period, the
    octave, is left out. The text is a description, the number of pitches, then a pitch a line,
-   the last the period; ! starts a comment line. A scale of 1 to 12 pitches an octave fits the
-   keys."
-  [text]
+   the last the period; ! starts a comment line. A tuning takes 1 to 12 pitches an octave, to
+   fit the keys; a scale (most) of any number."
+  ([text] (parse-scl text 12))
+  ([text most]
   (let [[_description n & pitches] (remove #(str/starts-with? % "!") (str/split-lines text))
         n (some-> n str/trim (str/split #"\s+") first parse-long)]
-    (when-not (and n (<= 1 n 12))
-      (throw (ex-info (str "a tuning has 1 to 12 pitches an octave, this scale has " n) {:pitches n})))
+    (when-not (and n (<= 1 n most))
+      (throw (ex-info (str "a tuning has 1 to " most " pitches an octave, this scale has " n) {:pitches n})))
     (let [cents (mapv scl-pitch (take n pitches))]
       (when-not (and (= n (count cents)) (< (abs (- (peek cents) 1200.0)) 0.001))
         (throw (ex-info (str "a tuning needs its " n " pitches, the last the octave (2/1)")
                         {:cents cents})))
-      (into [0.0] (pop cents)))))
+      (into [0.0] (pop cents))))))
 
 ;; ── the keys ──────────────────────────────────────────────
 
@@ -205,6 +211,18 @@
     (throw (ex-info (str "no tuning " name ": " (str/join ", " (sort (keys built-ins)))
                          ", Nedo (19edo), or a file " name ".scl")
                     {:tuning name}))))
+
+;; ── scales ────────────────────────────────────────────────
+
+(defn scale-steps
+  "The cents above the tonic of each step of the scale name, the tonic 0.0 first and the octave
+   left out, or nil: the pitches of a .scl file of that name (your own, else one that comes
+   with mu), of any number, or the keys of a built-in table (just). A scale is the same file as
+   a tuning, read for its pitches rather than laid on the twelve keys."
+  [name]
+  (if-let [[scl _] (tuning-files name)]
+    (read-file scl #(parse-scl % 1000))
+    (some-> (built-ins name) :cents vec)))
 
 ;; ── spec ──────────────────────────────────────────────────
 

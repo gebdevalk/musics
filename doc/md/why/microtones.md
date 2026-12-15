@@ -129,6 +129,9 @@ as the key reads it (`c^` in 24edo is a quarter tone, `d__` is `c^^`); each step
 cents, added to the pitch the fifths give. A note takes steps or an accidental, not both, and a
 tuning that is not a division refuses them.
 
+A Scala file is also a scale of its own: `D.slendro` is a key whose scale is the file's pitches, any
+number of them, with no letters and so no key signature; degrees and `S[ ]` read it as any key's.
+
 A scale as a selection of a tuning's steps, apart from the key, is not built: it would be needed
 only for a tuning of more than twelve steps that is not one fifth, or does not repeat at the
 octave.

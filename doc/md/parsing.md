@@ -139,8 +139,10 @@ print as pitches. A degree that sounds off the MIDI keys is an error.
 comes with mu (`resources/musics/tunings`, in the jar). Those are `werckmeister`,
 `kirnberger`, `vallotti`, `young` (temperaments made for one start: `!tuning:vallotti.C`), `septimal`,
 `harmonics`, `rast`, `slendro`, `pelog` and `divine9` (with its `.kbm`: fixed on C, A at 427.15 Hz).
+`partch` (43 tones) has more than twelve pitches, so it is a scale only (below).
 
-**Tunings of one fifth.** `pythagorean` (pure fifths), `meantone` (quarter-comma) and `Nedo`, so
+**Tunings of one fifth.** `pythagorean` (pure fifths), `meantone` (quarter-comma), `salinas`
+(third-comma), `zarlino` (2/7-comma), `silbermann` (sixth-comma) and `Nedo`, so
 many equal divisions of the octave (`19edo`, `31edo`, `53edo`), are each one size of fifth, `F`
 cents. A note sounds by how it is **spelled**: counting fifths from the tonic (C to G is 1, to D
 2, to F -1, to C# 7, to D& -5), `k` fifths lie `k × F` cents up, less whole octaves. So C# and D&
@@ -162,6 +164,13 @@ step, and a note with one is an error.
 
 In short: a tuning that is one fifth follows the spelling; every other tuning (`12edo`, `just`, a
 `.scl` file) is a table of cents, one value per key, whatever the number of notes.
+
+**A scale from a file.** A Scala file is also a scale: `D.slendro`, `C.pelog`, `C.partch` are keys
+whose scale is the file's pitches, any number of them, from the tonic. `S[!K:D.slendro 1 2 3]` is
+D and the next two steps (D, 64.4, 66.8), `D.slendro scale` writes them as notes with cents
+(`[D4/4 E4%40 G4%-20 A4%20 C5%-40]`) and `'[0 2 4] D.slendro degrees` picks from them. Such a key has
+no key signature: a letter takes no accidental from it. A scale of your own is a file
+`name.scl` beside the music or in `tunings/`, and wins over one that comes with mu.
 
 **The frequency of A.** `!a4:432` sets it, for 300 to 600 Hz. Unset, A stands at 440, or where a
 tuning's `.kbm` puts it (`divine9`: 427.15); a written `!a4:` wins over both. Every pitched note

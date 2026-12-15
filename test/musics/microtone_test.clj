@@ -3,6 +3,7 @@
    (60.25/4), how they print and read back, and how they sound: a pitch bend on a channel of its
    own for each distinct bend, the range set first (musics.midi.channels/micro-groups)."
   (:require [clojure.string :as str]
+            [musics.common.music-elements :as el]
             [musics.common.tuning :as tn]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [musics.midi.channels :as ch]
@@ -183,6 +184,22 @@
   (is (thrown-with-msg? Exception #"just has none" (heard-throw "[!tuning:just c^]")))
   (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "[!tuning:24edo c#^]")) "a step mark and an accidental do not meet"))
 
+(deftest a-scala-file-is-a-scale-of-a-key
+  (is (= [[62.0] [64.4] [66.8] [74.0]] (heard "S[!K:D.slendro 1 2 3 6]")) "five steps of 240 cents from D, 6 an octave up")
+  (is (= [[60.0] [61.33] [62.67]] (heard "S[!K:C.pelog 1 2 3]")))
+  (is (= [[60.0] [60.22] [60.53] [71.78] [72.0]] (heard "S[!K:C.partch 1 2 3 43 44]")) "any number of pitches, 43 here")
+  (is (= "D.slendro" (run "D.slendro")) "a key prints by name")
+  (is (= "[D4/4 E4%40 G4%-20 A4%20 C5%-40]" (run "D.slendro scale")) "its scale, the cents on the notes")
+  (is (= "[D4/4 G4%-20 C5%-40]" (run "'[0 2 4] D.slendro degrees")) "degrees of it")
+  (is (= (sounded "[c d e]") (sounded "[!K:D.slendro c d e]")) "letters have no accidental to imply")
+  (is (thrown-with-msg? Exception #"1 to 12" (e/run-text [] "[!tuning:partch c]")) "a tuning has twelve keys at most")
+  (is (nil? (el/parse-key "D.nope"))))
+
+(deftest more-meantones-are-fifths
+  (is (= [[60.0] [63.79] [66.95]] (heard "[!tuning:salinas c e g]")) "third-comma: pure minor thirds")
+  (is (= [[60.0] [63.83] [66.96]] (heard "[!tuning:zarlino c e g]")))
+  (is (= [[60.0] [63.93] [66.98]] (heard "[!tuning:silbermann c e g]"))))
+
 (deftest the-table-follows-a-transpose
   (is (= [[62.0] [65.86]] (heard "[!t:2 !tuning:just c e]")) "C's third, a tone up, is as pure"))
 
@@ -217,9 +234,10 @@
 (deftest the-tunings-that-come-with-mu-read
   (let [names (for [f (.listFiles (java.io.File. "resources/musics/tunings")) :when (str/ends-with? (.getName f) ".scl")]
                 (str/replace (.getName f) ".scl" ""))]
-    (is (= ["divine9" "harmonics" "kirnberger" "pelog" "rast" "septimal" "slendro" "vallotti" "werckmeister" "young"]
+    (is (= ["divine9" "harmonics" "kirnberger" "partch" "pelog" "rast" "septimal" "slendro" "vallotti" "werckmeister" "young"]
            (sort names)))
-    (doseq [n names
+    (is (= 43 (count (tn/scale-steps "partch"))) "partch is a scale of 43, not a tuning of twelve keys")
+    (doseq [n (remove #{"partch"} names)
             :let [cents (:cents (tn/tuning n))]]
       (is (and (= 12 (count cents)) (apply <= cents) (< (- (last cents) (first cents)) 1200)) n))))
 

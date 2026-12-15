@@ -4277,3 +4277,17 @@ HEJI or sagittal signs (not ASCII). `^` and `_` are free after a note: an articu
 only behind its `-`. A step is `1200 / n` cents, counted from the spelled note, so a note takes an
 accidental or steps, never both, and a tuning that has no steps (meantone, pythagorean, just, a
 table) refuses them. `8edo` stays refused: its letters would need a rule of their own.
+
+## 2026-12-15: a Scala file is a scale of a key
+
+A `.scl` file is a list of pitches above a 1/1: as a tuning it is laid on the twelve keys, as a
+scale it is what a key walks. So `D.slendro` finds `slendro.scl` when the name is none of the
+semitone scales of `scale-steps`, and the key holds the cents (`:scale :cents`), its pitches the
+exact ratios of semitones, so degrees, `S[ ]`, `scale` and `degrees` work unchanged. The scale has
+no letters (an implied accidental is 0, no diatonic step), whatever its number of pitches; a scale
+of seven pitches is not read as a diatonic one. A tuning still takes 1 to 12 pitches, a scale as
+many as the file has. Added with it: `salinas`, `zarlino`, `silbermann` (meantones by a fraction of
+the syntonic comma, one fifth each) and the 43-tone `partch` (checked: its ratios are in order and
+each has its octave complement). Left out: Nedo as a scale (a mode must start with a letter),
+a 22-shruti list (the lists in use differ and none could be checked), Bohlen-Pierce (its period is
+not the octave).
