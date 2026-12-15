@@ -131,6 +131,8 @@
   (is (= [[62] [64]] (sounded "[!K:D.major S[1 2]]")) "a [ ] of degree seqs, no notes of its own")
   (is (thrown-with-msg? Exception #"degree 200 .* off the MIDI keys" (doall (sounded "S[200]")))))
 
+(defn- heard-throw [x] (mt/events (mu x)) (doall (sounded x)))
+
 (defn- heard
   "The pitches x plays, to two decimals."
   [x]
@@ -166,6 +168,20 @@
   (is (= (sounded "[c e g]") (sounded "[!tuning:12edo c e g]")))
   (is (= "[!tuning:19edo C4/4]" (run "[!tuning:19edo c]")))
   (is (thrown-with-msg? Exception #"8edo has no fifth" (e/run-text [] "[!tuning:8edo c]"))))
+
+(deftest steps-of-a-division-are-written-with-a-caret-and-an-underscore
+  (is (= [[60.0] [60.5] [61.0] [61.5] [62.0]] (heard "[!tuning:24edo c c^ c^^ c^^^ d]")) "a quarter tone a step")
+  (is (= [[61.0] [61.0]] (heard "[!tuning:24edo c^^ d__]")) "c^^ and d__ are one pitch")
+  (is (= [[60.0] [60.0] [62.0]] (heard "[!tuning:12edo c d__ c^^]")) "a step is a semitone in 12edo")
+  (is (= [[60.0] [60.63] [61.26] [61.89]] (heard "[!tuning:19edo c c^ d_ d]")) "19edo: a tone is three steps")
+  (is (= [[60.0] [60.39] [61.16] [61.94]] (heard "[!tuning:31edo c c^ d__ d]")) "31edo: five to a tone, d at its fifths")
+  (is (= [[61.5] [62.0]] (heard "[!K:D.major !tuning:24edo c^ d]")) "the key's C# and a step")
+  (is (= [[60.5] [60.6] [72.5]] (heard "[!tuning:24edo C^4/ c^%10 c^']")) "with an octave and with cents")
+  (is (= [[60.5 63.0]] (heard "[!tuning:24edo <c^ e__>]")) "in a chord")
+  (is (= "[!tuning:24edo C^4/4 D__4 C^^4 <C^3 E_3>]" (run "[!tuning:24edo c^ d__ c^^4 <C^3 E_3>]")) "written back as written")
+  (is (thrown-with-msg? Exception #"meantone has none" (heard-throw "[!tuning:meantone c^]")))
+  (is (thrown-with-msg? Exception #"just has none" (heard-throw "[!tuning:just c^]")))
+  (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "[!tuning:24edo c#^]")) "a step mark and an accidental do not meet"))
 
 (deftest the-table-follows-a-transpose
   (is (= [[62.0] [65.86]] (heard "[!t:2 !tuning:just c e]")) "C's third, a tone up, is as pure"))

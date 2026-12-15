@@ -88,7 +88,10 @@ again):
 is 60 62 64, the pitch before it deciding the octave), a capital with an octave is
 absolute (`'[C4 D4]` is 60 62), and a capital alone is a **pitch class**, 0 to 11
 (`'[C D E]` is 0 2 4, `'[C# D&]` is 1 1), an `:int` list that cannot mix with
-pitches. A bare letter takes the key's implied accidental, a written one wins.
+pitches. A bare letter takes the key's implied accidental, a written one wins. After a letter,
+in place of an accidental, `^` or `_` runs are steps of an equal division's tuning up or down
+(`PitchSteps`: `c^`, `d__`); the pitch is the letter's as the key reads it, and the steps are
+added at resolve (`resolve/stepped`), refused under a tuning that has none.
 
 **A data list is a vector in mu.** The walker builds a `:DATA` node for `'[ ]`
 (`:data-type` `:int` `:pitch` `:duration` …), but what mu holds and every word

@@ -6,6 +6,9 @@
    force -- unless a .kbm file fixed the start (:start). A scale of fewer than twelve pitches is
    mapped onto the keys as the table is made, so tune knows nothing of it.
 
+   An equal division (12edo, 19edo, ...) also holds :divisions, its steps to the octave, which the
+   step marks ^ and _ count in.
+
    A tuning made of one fifth (pythagorean, meantone, 19edo) holds its size, :fifth, in cents:
    a note sounds by how many fifths its spelling stands from the start, so c# and d& differ.
    For a moment's notes it becomes a table (fifth-table), :root-fifths saying where on the
@@ -15,7 +18,7 @@
 
 (def equal
   "The default: equal temperament."
-  {:name "12edo" :cents nil :root nil})
+  {:name "12edo" :cents nil :root nil :divisions 12})
 
 (defn ratio->cents
   "The size of the interval r (3/2) in cents."
@@ -25,7 +28,7 @@
 (def ^:private built-ins
   "Name -> what the tuning is made of: the twelve keys' cents from the table's start, or a
    fifth."
-  {"12edo"       {:cents nil}
+  {"12edo"       {:cents nil :divisions 12}
    ;; 5-limit just intonation
    "just"        {:cents (mapv ratio->cents [1 16/15 9/8 6/5 5/4 4/3 45/32 3/2 8/5 5/3 9/5 15/8])}
    ;; pure fifths
@@ -34,7 +37,7 @@
    "meantone"    {:fifth (/ (ratio->cents 5) 4)}})
 
 (defn- divisions
-  "{:fifth} for name as Nedo, n equal divisions of the octave: the step nearest a pure fifth;
+  "{:fifth :divisions} for name as Nedo, n equal divisions of the octave: the step nearest a pure fifth;
    nil when name is not one."
   [name]
   (when-let [n (some-> (re-matches #"(\d{1,4})edo" name) second parse-long)]
@@ -42,7 +45,7 @@
       ;; outside 4/7 to 3/5 of the octave the chain of fifths no longer spells a scale
       (when-not (<= 685.7 fifth 720.0)
         (throw (ex-info (str name " has no fifth that note names can follow") {:tuning name})))
-      {:fifth fifth})))
+      {:fifth fifth :divisions n})))
 
 (def ^:private letter-fifths
   "Where each natural stands on the chain of fifths, C 0."

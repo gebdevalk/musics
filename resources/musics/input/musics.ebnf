@@ -535,8 +535,13 @@ ChordSymbol = Pitch Duration ChordQuality ChordBass? Articulation? ChordSuffix* 
    rule happened to match internally. PitchLetterAbs/PitchLetterRel tag
    differently (not both as PitchLetter) -- walker's
    pitch-tuple and the inline :Pitch case check for either tag. *)
-Pitch          = PitchLetterAbs Accidental? OctaveAbs? PitchCents?
-               | PitchLetterRel Accidental? OctaveTicks? PitchCents?
+Pitch          = PitchLetterAbs (Accidental | PitchSteps)? OctaveAbs? PitchCents?
+               | PitchLetterRel (Accidental | PitchSteps)? OctaveTicks? PitchCents?
+(* PitchSteps: steps of the tuning's own division, up (^) or down (_): c^ is C a step up, d__ is
+   D two steps down. Written after the letter in place of an accidental, never with one. They
+   mean something under an equal division (12edo, 19edo, 24edo, 31edo ...) and are refused under
+   any other tuning; the pitch they stand on is the letter's as the key reads it. *)
+PitchSteps     = #'\^+|_+'
 (* PitchCents: a percent of a semitone, on top of the pitch: c%25 is c and a quarter of a semitone
    (60.25), d%-14 is d, 14 cents flat. It belongs to its own note only, as an accidental does, and
    the relative chain goes on from the letter, not from the cents. Up to three digits, so a

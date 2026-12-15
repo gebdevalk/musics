@@ -4265,3 +4265,15 @@ large ...) resolved by each tuning; needed only for more than twelve pitches cho
 The spelling comes from the note's written text, else the key (as printing spells). Each note's
 channel takes the twelve-key table with its own spellings in it; two spellings of a key at once
 differ by bend, on a second channel. `just` and `.scl` stay tables.
+
+## 2026-12-15: steps of a division are `^` and `_`
+
+Names for the notes of a division that the chain of fifths cannot reach (24edo's quarter tones)
+needed a sign. Weighed: more `#` and `&` meaning one step (rejected: they already mean the
+chromatic semitone, seven fifths, and in 31edo or 24edo a semitone is not one step); `+` and `-`
+(`-` opens the articulations `--`, `-.`, `->`, so `c--` would be tenuto or two steps; the
+articulations were kept); `-d` before the letter (works, set aside); `v` (volume); arrows and
+HEJI or sagittal signs (not ASCII). `^` and `_` are free after a note: an articulation takes them
+only behind its `-`. A step is `1200 / n` cents, counted from the spelled note, so a note takes an
+accidental or steps, never both, and a tuning that has no steps (meantone, pythagorean, just, a
+table) refuses them. `8edo` stays refused: its letters would need a rule of their own.

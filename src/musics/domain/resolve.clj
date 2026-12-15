@@ -370,15 +370,30 @@
     [(assoc tuning :cents (tn/fifth-table fifth ks) :root (or root (mod (table-tonic key shift) 12)))
      (mapv (fn [p k] (+ p (/ (tn/offset fifth k) 100.0))) pitches ks)]))
 
+(defn- stepped
+  "pitches with the steps of the division each tone was written with (c^, d__) added: a step is
+   a twelfth of an octave over the division's steps in semitones. Only an equal division has
+   steps."
+  [tuning part pitches]
+  (if-let [steps (lp/steps part)]
+    (if-let [n (:divisions (or tuning tn/equal))]
+      (mapv (fn [p s] (+ p (* s (/ 12.0 n)))) pitches steps)
+      (throw (ex-info (str "the step marks ^ and _ count the steps of an equal division (12edo, 19edo, 24edo ...); "
+                           (:name tuning) " has none")
+                      {:tuning (:name tuning)})))
+    pitches))
+
 (defn- tuned
   "[tuning pitches] as part's pitches sound: by tuning, whose table starts on the tonic of the
-   key in force, moved as the notes are by a transpose around them, then by the frequency of A
-   when one is set. The tuning returned is the table the channel takes."
+   key in force, moved as the notes are by a transpose around them, then by the steps written
+   with a note and the frequency of A when one is set. The tuning returned is the table the
+   channel takes."
   [part pitches tuning key shift a4]
   (let [[tuning pitches] (cond
                            (:fifth tuning) (by-fifths tuning part key shift pitches)
                            (:cents tuning) [tuning (mapv #(tn/tune tuning (table-tonic key shift) %) pitches)]
-                           :else           [tuning pitches])]
+                           :else           [tuning pitches])
+        pitches (stepped tuning part pitches)]
     [tuning (if a4
               (let [d (tn/reference-shift tuning a4)]
                 (mapv #(+ % d) pitches))

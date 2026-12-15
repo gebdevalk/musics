@@ -176,10 +176,17 @@
 
 (defn- spelled
   "midi as letter (a lowercase char) with acc semitones, absolute: the
-   octave is the letter's (C&4 is 59, B#3 is 60)."
-  [letter acc midi]
-  (str (str/upper-case letter) (accidental-text acc)
-       (dec (quot (- midi acc (data/diatonic-pcs letter)) 12)) "/"))
+   octave is the letter's (C&4 is 59, B#3 is 60). steps, the ^ or _ marks
+   of a note written with them, stand where an accidental does."
+  ([letter acc midi] (spelled letter acc midi ""))
+  ([letter acc midi steps]
+   (str (str/upper-case letter) (if (seq steps) steps (accidental-text acc))
+        (dec (quot (- midi acc (data/diatonic-pcs letter)) 12)) "/")))
+
+(defn- token-steps
+  "The ^ or _ marks a note's text wrote after its letter (\"^^\", \"_\"), else \"\"."
+  [token]
+  (or (when (string? token) (second (re-find #"^[A-Ga-g]([\^_]+)" token))) ""))
 
 (defn- written-spelling
   "[letter acc] as token (a note's text) wrote its pitch, when that
@@ -240,10 +247,13 @@
 (defn- spell-whole
   [midi token ks flat?]
   (let [[l a] (note-spelling midi token ks flat?)
-        text  (spelled l a midi)]
+        steps (token-steps token)
+        ;; marks stay only where the letter stands as the key reads it: no accidental to write
+        steps (if (and (seq steps) (= a (if ks (el/key-letter-offset ks l) 0))) steps "")
+        text  (spelled l a midi steps)]
      ;; a natural where ks alters the letter is written n, so it reads
      ;; back natural under ks (Cn4 in D major), not as the key implies
-     (if (and ks (zero? a) (not (zero? (el/key-letter-offset ks l))))
+     (if (and ks (zero? a) (empty? steps) (not (zero? (el/key-letter-offset ks l))))
        (str (subs text 0 1) "n" (subs text 1))
        text)))
 
@@ -276,6 +286,16 @@
   (let [tokens (tone-tokens part)
         flat?  (flat-written? part)]
     (map-indexed (fn [i midi] (note-spelling midi (get tokens i) ks flat?)) midis)))
+
+(defn steps
+  "The steps of the tuning's division each of part's tones was written with (c^ is 1, d__ -2),
+   or nil when none carries any."
+  [part]
+  (when (re-find #"[\^_]" (str (:id part)))
+    (let [marks (fn [token] (let [s (token-steps token)]
+                              (cond (empty? s) 0 (= \^ (first s)) (count s) :else (- (count s)))))
+          steps (mapv marks (tone-tokens part))]
+      (when (some (complement zero?) steps) steps))))
 
 (def drum-accents
   "A drum's :dynamic -> its articulation (musics.common.music-data/articulations)."

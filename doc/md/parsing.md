@@ -148,7 +148,17 @@ are two pitches: under `meantone.C` they are 76 and 117 cents above C, under `py
 and 90. A note with no spelling of its own (a number, one an algorithm made or a `transpose`
 moved) is spelled by the key, as it prints. `Nedo` takes the step nearest a pure fifth; a
 division whose fifth note names cannot follow (`8edo`) is refused, and in one where the chain of
-fifths does not reach every step (`24edo`) the rest are written as cents.
+fifths does not reach every step (`24edo`) the rest are written with steps (below), or as cents.
+
+**Steps of a division.** In an equal division (`12edo`, `19edo`, `24edo`, `31edo` ...) `^` after a
+letter is one step of the division up and `_` one down, as many as are written: `c^`, `c^^`, `d__`.
+They stand where an accidental does and the two never meet (`c#^` is refused); a letter alone
+sounds as its spelling does, the key's implied accidental included, and the steps go on from
+there. So in `24edo`, `c c^ c^^ c^^^ d` are quarter tones up the whole tone, and `c^^` and `d__`
+are one pitch; in `31edo` a step is 38.7 cents, in `19edo` 63.2, in `12edo` a semitone. They come
+before the octave and the cents (`c^'`, `C^4/`, `c^%10`), a chord takes them (`<c^ e__>`), and the
+notes print back as written. Under `meantone`, `pythagorean`, `just` and a Scala file there is no
+step, and a note with one is an error.
 
 In short: a tuning that is one fifth follows the spelling; every other tuning (`12edo`, `just`, a
 `.scl` file) is a table of cents, one value per key, whatever the number of notes.
