@@ -61,6 +61,7 @@
             [musics.common.music-data :as data]
             [musics.common.music-elements :as el]
             [musics.common.tuning :as tn]
+            [musics.input.reader.leaf-parser :as lp]
             [musics.midi.channels :as ch]
             [musics.repo :as repo]))
 
@@ -352,17 +353,51 @@
   [key shift]
   (+ (:tonic-pc (:signature key) 0) shift))
 
+(defn- tonic-spelling [key]
+  (let [[_ accidental] (:display (:signature key))]
+    [(el/key-tonic-letter key) (case accidental \# 1 \& -1 0)]))
+
+(defn- by-fifths
+  "[table pitches] for a tuning of one fifth: each note stands as many fifths from the start as
+   its spelling says, and sounds by that; table is that of the twelve keys with these notes in
+   it. From the tonic, a note is counted as it was before a transpose or a change of key moved
+   it (shift); from a written start (.D), as it sounds."
+  [{:keys [fifth root root-fifths] :as tuning} part key shift pitches]
+  (let [counted (if root pitches (map #(- % shift) pitches))
+        names   (lp/spellings part (map #(long (Math/ceil (- (double %) 0.5))) counted) key)
+        from    (if root root-fifths (tn/fifths (tonic-spelling key)))
+        ks      (mapv #(- (tn/fifths %) from) names)]
+    [(assoc tuning :cents (tn/fifth-table fifth ks) :root (or root (mod (table-tonic key shift) 12)))
+     (mapv (fn [p k] (+ p (/ (tn/offset fifth k) 100.0))) pitches ks)]))
+
+(defn- stepped
+  "pitches with the steps of the division each tone was written with (c^, d__) added: a step is
+   a twelfth of an octave over the division's steps in semitones. Only an equal division has
+   steps."
+  [tuning part pitches]
+  (if-let [steps (lp/steps part)]
+    (if-let [n (:divisions (or tuning tn/equal))]
+      (mapv (fn [p s] (+ p (* s (/ 12.0 n)))) pitches steps)
+      (throw (ex-info (str "the step marks ^ and _ count the steps of an equal division (12edo, 19edo, 24edo ...); "
+                           (:name tuning) " has none")
+                      {:tuning (:name tuning)})))
+    pitches))
+
 (defn- tuned
-  "pitches as they sound: by tuning, whose table starts on the tonic of the key in force, moved
-   as the notes are by a transpose around them, then by the frequency of A when one is set."
-  [pitches tuning key shift a4]
-  (let [pitches (if (:cents tuning)
-                  (mapv #(tn/tune tuning (table-tonic key shift) %) pitches)
-                  pitches)]
-    (if a4
-      (let [d (tn/reference-shift tuning a4)]
-        (mapv #(+ % d) pitches))
-      pitches)))
+  "[tuning pitches] as part's pitches sound: by tuning, whose table starts on the tonic of the
+   key in force, moved as the notes are by a transpose around them, then by the steps written
+   with a note and the frequency of A when one is set. The tuning returned is the table the
+   channel takes."
+  [part pitches tuning key shift a4]
+  (let [[tuning pitches] (cond
+                           (:fifth tuning) (by-fifths tuning part key shift pitches)
+                           (:cents tuning) [tuning (mapv #(tn/tune tuning (table-tonic key shift) %) pitches)]
+                           :else           [tuning pitches])
+        pitches (stepped tuning part pitches)]
+    [tuning (if a4
+              (let [d (tn/reference-shift tuning a4)]
+                (mapv #(+ % d) pitches))
+              pitches)]))
 
 (defn- with-controls
   "cc with each [controller amount] of settings (0 to 1 as 0 to 127), left out when it is the
@@ -377,11 +412,14 @@
 
 (defn- expression-ramp
   "[[seconds value] ...] of controller 11 through a note: the !Expression: in force at each
-   moment, under \\swell times a rise from half to full and back. The first is at 0, then each
-   where the value changes."
+   moment, under \\swell times a rise from half to full and back. A swell over a tie has one
+   shape, this note taking its :swell-span of it. The first is at 0, then each where the value
+   changes."
   [{:keys [part chain-links]} structural-time {:keys [Expression swell dur-secs dur-played]}]
-  (let [steps (max 1 (long (Math/ceil (/ (double dur-played) ramp-step))))
-        span  (* (double (:duration part)) (/ (double dur-played) (max 1e-9 (double dur-secs))))
+  (let [length (double (if (:tied part) dur-secs dur-played))
+        [from to] (map double (:swell-span part [0 1]))
+        steps (max 1 (long (Math/ceil (/ length ramp-step))))
+        span  (* (double (:duration part)) (/ length (max 1e-9 (double dur-secs))))
         fixed (get (:overrides part) :Expression)
         level (fn [x]
                 (let [e (double (or fixed
@@ -390,12 +428,12 @@
                                       (get (c/sample-many chain-links {"Expression" (dflt :expression)}
                                                           (+ (double structural-time) (* x span)))
                                            "Expression"))))
-                      e (if swell (* e (+ 0.5 (* 0.5 (Math/sin (* Math/PI x))))) e)]
+                      e (if swell (* e (+ 0.5 (* 0.5 (Math/sin (* Math/PI (+ from (* x (- to from)))))))) e)]
                   (int (max 0 (min 127 (Math/round (* 127.0 e)))))))]
     (reduce (fn [ramp i]
               (let [x (/ (double i) steps)
                     v (level x)]
-                (if (= v (peek (peek ramp))) ramp (conj ramp [(* x (double dur-played)) v]))))
+                (if (= v (peek (peek ramp))) ramp (conj ramp [(* x length) v]))))
             [[0.0 (level 0.0)]]
             (range 1 (inc steps)))))
 
@@ -410,19 +448,19 @@
         transpose  (int (+ transposition (* 12 octave)))
         panning-cc (panning->cc panning)
         shift      (+ transpose (:key-shift part 0))
-        offsets    (tn/octave-offsets (:tuning sampled) (table-tonic (:Key sampled) shift) (:a4 sampled))
+        ;; zero? fast path: transposition defaults to 0 and stays there
+        ;; for the overwhelming majority of pieces that never write !t:/
+        ;; !transpose: anywhere -- mapv-ing +0 over every note's pitches
+        ;; would still allocate a whole new, element-wise-identical
+        ;; vector, on every single note, for nothing.
+        [tuning pitches] (tuned part (if (zero? transpose) (:pitches part) (mapv #(+ % transpose) (:pitches part)))
+                                (:tuning sampled) (:Key sampled) shift (:a4 sampled))
+        offsets    (tn/octave-offsets tuning (table-tonic (:Key sampled) shift) (:a4 sampled))
         ramp       (expression-ramp resolved structural-time sampled)
         start      (second (first ramp))]
     {:onset      onset
      :channel    channel
-     ;; zero? fast path: transposition defaults to 0 and stays there
-     ;; for the overwhelming majority of pieces that never write !t:/
-     ;; !transpose: anywhere -- mapv-ing +0 over every note's pitches
-     ;; would still allocate a whole new, element-wise-identical
-     ;; vector, on every single note, for nothing.
-     :pitches    (tuned (if (zero? transpose) (:pitches part) (mapv #(+ % transpose) (:pitches part)))
-                        (:tuning sampled) (:Key sampled) shift
-                        (:a4 sampled))
+     :pitches    pitches
      :velocity   final-vel
      :dur-secs   dur-secs
      :dur-played dur-played

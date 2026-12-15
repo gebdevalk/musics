@@ -1,6 +1,11 @@
 # Microtones: a plan
 
-Status: step 1 built on branch `microtones` (the `%` and fractional-number notation, printing, transposing, bend output live and in files) and so are degrees, `S[ … ]`, in the key's scale, and tunings of twelve keys, `!tuning:`; other sizes and the single-note/octave messages are not. Decisions and what is still open are at the end.
+Status: built are the `%` and fractional-number notation (printing, transposing, bend live and in
+files), degrees `S[ … ]` in the key's scale, and tunings of twelve keys (`!tuning:`, `!a4:`), sent
+as the octave tuning message. A tuning may also be one fifth (`pythagorean`, `meantone`, `Nedo`),
+pitching each note by its spelling, and in an equal division `^` and `_` after a letter are steps
+of it. Not built: tunings of other sizes, scales chosen from a tuning (section 3a) and the
+single-note tuning change. Decisions and what is still open are at the end.
 
 The goal: write and play pitches that fall between the twelve keys, measured in **cents**
 (1200 to the octave, 100 to an equal-tempered semitone), and tune whole scales the way the
@@ -101,13 +106,40 @@ degree (via the key)  ─┘
 - **`!a4:`** moves everything by one amount after the tuning. Precedence: 440, then a `.kbm`'s
   reference frequency, then a written `!a4:`.
 
-`c#` and `d&` are one number and so one pitch, as on a keyboard.
+Under a table, `c#` and `d&` are one number and so one pitch, as on a keyboard (under one fifth, 3a, they are two).
 
 **Not built, and not wanted for now**: every step of a scale of more than twelve (all of 31edo). An
 octave would no longer be twelve keys, so note names would lose their meaning. Twelve steps chosen
 from it are an ordinary `.scl`.
 
+### 3a. A tuning of one fifth (built)
+
+```
+k     = fifths from the tonic to the note as spelled     C 0, G 1, D 2, F -1, C# 7, D& -5
+cents = (k × F) mod 1200                                 F the tuning's fifth
+```
+
+`F` is 701.955 (`pythagorean`), 696.578 (`meantone`) or `1200 × round(n × 0.58496) / n` (`nedo`,
+`n` equal divisions). C# and D& are two pitches, so a note is no longer only its MIDI number: the
+spelling is read from the note's text, else from the key. Sent as above, the channel's twelve keys
+taking the spellings of its notes.
+
+In an equal division a letter followed by `^` or `_` is that many steps up or down from the note
+as the key reads it (`c^` in 24edo is a quarter tone, `d__` is `c^^`); each step is `1200 / n`
+cents, added to the pitch the fifths give. A note takes steps or an accidental, not both, and a
+tuning that is not a division refuses them.
+
+A Scala file is also a scale of its own: `D.slendro` is a key whose scale is the file's pitches, any
+number of them, with no letters and so no key signature; degrees and `S[ ]` read it as any key's.
+
+A scale as a selection of a tuning's steps, apart from the key, is not built: it would be needed
+only for a tuning of more than twelve steps that is not one fifth, or does not repeat at the
+octave.
+
 ### 4. Sounding it
+
+Built: the octave tuning message for a tuning of twelve keys, on the part's own channel, and bend
+for a note between the keys. The single-note change and the `:microtones` choice below are not.
 
 One resolved note carries `:pitch` (an integer key) and `:cents` (the remainder). The engine
 chooses how to send it:

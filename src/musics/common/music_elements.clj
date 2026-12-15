@@ -7,6 +7,7 @@
 (ns musics.common.music-elements
   (:refer-clojure :exclude [key])
   (:require [musics.common.music-data :as data]
+            [musics.common.tuning :as tn]
             [musics.algo.rhythmic.indispensability :as indisp]
             [clojure.string :as str]))
 
@@ -388,19 +389,30 @@
 ;; Key record
 (defrecord Key [signature scale pitches])
 
+(defn- cents->semitones
+  "cents (a .scl pitch, to the thousandth) as an exact ratio of semitones."
+  [cents]
+  (/ (rationalize (/ (Math/round (* cents 1000.0)) 1000.0)) 100))
+
 (defn key
-  "Create a Key from key and scale keywords."
+  "Create a Key from key and scale keywords. A scale that is none of scale-steps' is read
+   from a Scala file of that name (musics.common.tuning/scale-steps): its pitches, of any
+   number, are the key's, in cents above the tonic -- fractional semitones, kept in the scale's
+   :cents."
   [key-kw scale-kw]
   (let [k     (get data/signatures key-kw)
-        steps (get scale-steps scale-kw)]
+        steps (get scale-steps scale-kw)
+        cents (when-not steps (tn/scale-steps (name scale-kw)))]
     (when (nil? k) (throw (ex-info (str "Unknown key: " key-kw) {})))
-    (when (nil? steps) (throw (ex-info (str "Unknown scale: " scale-kw) {})))
+    (when (and (nil? steps) (nil? cents)) (throw (ex-info (str "Unknown scale: " scale-kw) {})))
     (let [start (:tonic-pc k)]
-      (->Key k {:name scale-kw}
-             (loop [ps [start] steps steps cur start]
-               (if (empty? steps) (vec (butlast ps))
-                   (let [nxt (+ cur (first steps))]
-                     (recur (conj ps nxt) (rest steps) nxt))))))))
+      (if cents
+        (->Key k {:name scale-kw :cents cents} (mapv #(+ start (cents->semitones %)) cents))
+        (->Key k {:name scale-kw}
+               (loop [ps [start] steps steps cur start]
+                 (if (empty? steps) (vec (butlast ps))
+                     (let [nxt (+ cur (first steps))]
+                       (recur (conj ps nxt) (rest steps) nxt)))))))))
 
 (defn key-pitches [^Key ks] (:pitches ks))
 
@@ -508,6 +520,8 @@
   (let [pitches (key-pitches ks)
         n       (count pitches)]
     (cond
+      (:cents (:scale ks)) 0 ; a scale of a file: its pitches have no letters
+
       (= n 7)
       (let [tonic-degree  (data/diatonic-degree (key-tonic-letter ks))
             letter-degree (data/diatonic-degree letter)
@@ -533,7 +547,7 @@
   [^Key ks pitch]
   (let [pc      (mod pitch 12)
         pitches (key-pitches ks)]
-    (when (= 7 (count pitches))
+    (when (and (= 7 (count pitches)) (not (:cents (:scale ks))))
       (when-let [degree (some #(when (= pc (mod (nth pitches %) 12)) %) (range 7))]
         (mod (+ (data/diatonic-degree (key-tonic-letter ks)) degree) 7)))))
 

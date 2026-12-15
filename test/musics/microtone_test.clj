@@ -3,6 +3,7 @@
    (60.25/4), how they print and read back, and how they sound: a pitch bend on a channel of its
    own for each distinct bend, the range set first (musics.midi.channels/micro-groups)."
   (:require [clojure.string :as str]
+            [musics.common.music-elements :as el]
             [musics.common.tuning :as tn]
             [clojure.test :refer [deftest is testing use-fixtures]]
             [musics.midi.channels :as ch]
@@ -131,6 +132,8 @@
   (is (= [[62] [64]] (sounded "[!K:D.major S[1 2]]")) "a [ ] of degree seqs, no notes of its own")
   (is (thrown-with-msg? Exception #"degree 200 .* off the MIDI keys" (doall (sounded "S[200]")))))
 
+(defn- heard-throw [x] (mt/events (mu x)) (doall (sounded x)))
+
 (defn- heard
   "The pitches x plays, to two decimals."
   [x]
@@ -150,6 +153,52 @@
   (is (= [[60.0] [63.86] [67.02]] (heard "S[!tuning:just 1 3 5]")) "and degrees")
   (is (= [[60.0] [63.86]] (heard "[c e] ^{ !tuning:just } with")) "a context around")
   (is (= [[76.0]] (heard "[!tuning:12edo e']"))))
+
+(deftest a-tuning-of-one-fifth-follows-the-spelling
+  (is (= [[61.14]] (heard "[!tuning:pythagorean c#]")) "seven pure fifths up, not the D& below")
+  (is (= [[61.14] [60.9]] (heard "[!tuning:pythagorean c# d&]")) "C# above D&")
+  (is (= [[60.76] [61.17]] (heard "[!tuning:meantone c# d&]")) "and below it in meantone")
+  (is (= [[56.14]] (heard "[!tuning:meantone a&]")) "an A& written is an A&")
+  (is (= [[55.73]] (heard "[!tuning:meantone g#]")) "a G# written is a G#")
+  (is (= [[60.0 63.79 66.95]] (heard "[!tuning:19edo <c e g>]")))
+  (is (= [[60.0 63.87 66.97]] (heard "[!tuning:31edo <c e g>]")))
+  (is (= [[62.0] [65.86] [68.97]] (heard "[!K:D.major !tuning:meantone d f a]")) "F# by the key, from D")
+  (is (= [[62.0] [65.86]] (heard "[!t:2 !tuning:meantone c e]")) "a transpose keeps the intervals")
+  (is (= [[61.17] [63.86]] (heard "[!tuning:meantone.C d& 64.0]")) "a number takes the key's spelling")
+  (is (= [[60.76 61.17]] (heard "[!tuning:meantone <c# d&>]")) "both at once")
+  (is (= (sounded "[c e g]") (sounded "[!tuning:12edo c e g]")))
+  (is (= "[!tuning:19edo C4/4]" (run "[!tuning:19edo c]")))
+  (is (thrown-with-msg? Exception #"8edo has no fifth" (e/run-text [] "[!tuning:8edo c]"))))
+
+(deftest steps-of-a-division-are-written-with-a-caret-and-an-underscore
+  (is (= [[60.0] [60.5] [61.0] [61.5] [62.0]] (heard "[!tuning:24edo c c^ c^^ c^^^ d]")) "a quarter tone a step")
+  (is (= [[61.0] [61.0]] (heard "[!tuning:24edo c^^ d__]")) "c^^ and d__ are one pitch")
+  (is (= [[60.0] [60.0] [62.0]] (heard "[!tuning:12edo c d__ c^^]")) "a step is a semitone in 12edo")
+  (is (= [[60.0] [60.63] [61.26] [61.89]] (heard "[!tuning:19edo c c^ d_ d]")) "19edo: a tone is three steps")
+  (is (= [[60.0] [60.39] [61.16] [61.94]] (heard "[!tuning:31edo c c^ d__ d]")) "31edo: five to a tone, d at its fifths")
+  (is (= [[61.5] [62.0]] (heard "[!K:D.major !tuning:24edo c^ d]")) "the key's C# and a step")
+  (is (= [[60.5] [60.6] [72.5]] (heard "[!tuning:24edo C^4/ c^%10 c^']")) "with an octave and with cents")
+  (is (= [[60.5 63.0]] (heard "[!tuning:24edo <c^ e__>]")) "in a chord")
+  (is (= "[!tuning:24edo C^4/4 D__4 C^^4 <C^3 E_3>]" (run "[!tuning:24edo c^ d__ c^^4 <C^3 E_3>]")) "written back as written")
+  (is (thrown-with-msg? Exception #"meantone has none" (heard-throw "[!tuning:meantone c^]")))
+  (is (thrown-with-msg? Exception #"just has none" (heard-throw "[!tuning:just c^]")))
+  (is (thrown-with-msg? Exception #"can't read" (e/run-text [] "[!tuning:24edo c#^]")) "a step mark and an accidental do not meet"))
+
+(deftest a-scala-file-is-a-scale-of-a-key
+  (is (= [[62.0] [64.4] [66.8] [74.0]] (heard "S[!K:D.slendro 1 2 3 6]")) "five steps of 240 cents from D, 6 an octave up")
+  (is (= [[60.0] [61.33] [62.67]] (heard "S[!K:C.pelog 1 2 3]")))
+  (is (= [[60.0] [60.22] [60.53] [71.78] [72.0]] (heard "S[!K:C.partch 1 2 3 43 44]")) "any number of pitches, 43 here")
+  (is (= "D.slendro" (run "D.slendro")) "a key prints by name")
+  (is (= "[D4/4 E4%40 G4%-20 A4%20 C5%-40]" (run "D.slendro scale")) "its scale, the cents on the notes")
+  (is (= "[D4/4 G4%-20 C5%-40]" (run "'[0 2 4] D.slendro degrees")) "degrees of it")
+  (is (= (sounded "[c d e]") (sounded "[!K:D.slendro c d e]")) "letters have no accidental to imply")
+  (is (thrown-with-msg? Exception #"1 to 12" (e/run-text [] "[!tuning:partch c]")) "a tuning has twelve keys at most")
+  (is (nil? (el/parse-key "D.nope"))))
+
+(deftest more-meantones-are-fifths
+  (is (= [[60.0] [63.79] [66.95]] (heard "[!tuning:salinas c e g]")) "third-comma: pure minor thirds")
+  (is (= [[60.0] [63.83] [66.96]] (heard "[!tuning:zarlino c e g]")))
+  (is (= [[60.0] [63.93] [66.98]] (heard "[!tuning:silbermann c e g]"))))
 
 (deftest the-table-follows-a-transpose
   (is (= [[62.0] [65.86]] (heard "[!t:2 !tuning:just c e]")) "C's third, a tone up, is as pure"))
@@ -185,9 +234,10 @@
 (deftest the-tunings-that-come-with-mu-read
   (let [names (for [f (.listFiles (java.io.File. "resources/musics/tunings")) :when (str/ends-with? (.getName f) ".scl")]
                 (str/replace (.getName f) ".scl" ""))]
-    (is (= ["19edo" "divine9" "harmonics" "kirnberger" "pelog" "rast" "septimal" "slendro" "vallotti" "werckmeister" "young"]
+    (is (= ["divine9" "harmonics" "kirnberger" "partch" "pelog" "rast" "septimal" "slendro" "vallotti" "werckmeister" "young"]
            (sort names)))
-    (doseq [n names
+    (is (= 43 (count (tn/scale-steps "partch"))) "partch is a scale of 43, not a tuning of twelve keys")
+    (doseq [n (remove #{"partch"} names)
             :let [cents (:cents (tn/tuning n))]]
       (is (and (= 12 (count cents)) (apply <= cents) (< (- (last cents) (first cents)) 1200)) n))))
 
@@ -259,6 +309,18 @@
     (is (= {:program 0 :cc {10 64 :bend 8192 91 40}} sends) "the synth kept both")
     (is (= {:program 0 :cc {10 64}} (last (ch/take-channel (ch/release-voice p2 :b) [:c 0] [0 {10 64}])))
         "once is enough")))
+
+(deftest a-borrowed-channel-is-one-at-the-same-pitch
+  (let [tune (assoc (vec (repeat 12 0.0)) 4 -14.0)
+        pool (assoc ch/empty-pool :free [1 2 3])
+        [pool] (ch/take-channel pool [:a 0] [40 {10 64}])
+        [pool] (ch/take-channel pool [:b 0] [40 {10 64 :tune tune}])
+        [pool] (ch/take-channel pool [:c 0] [40 {10 64 :bend 9216}])
+        borrowed (fn [cc] (second (ch/take-channel pool [:d 0] [40 cc])))]
+    (is (= 1 (borrowed {10 0})))
+    (is (= 2 (borrowed {10 0 :tune tune})))
+    (is (= 3 (borrowed {10 0 :bend 9216})))
+    (is (= 1 (borrowed {10 0 :tune (vec (repeat 12 0.0))})) "equal temperament, said or not")))
 
 (defn- controls
   "The values controller n is set to in the file x renders to, per channel, in order."
@@ -353,9 +415,15 @@
         (is (< (last vs) 70))))
     (testing "the next note starts from full again"
       (is (= 127 (last (cc "[c4\\swell c4]")))))
-    (testing "a tie carries the movement on"
-      (let [vs (cc "[c2\\swell~ c2]")]
-        (is (= 127 (last vs)) "the second note unmarked, at full")))
+    (testing "one swell over tied notes, wherever it is marked"
+      (doseq [text ["[c2\\swell~ c2]" "[c2~ c2\\swell]" "[c4\\swell~ c4~ c2]" "[c2\\swell~ | !mf c2]"]]
+        (let [vs (cc text)
+              [up down] (split-at (inc (.indexOf ^java.util.List vs (apply max vs))) vs)]
+          (is (= [64 127] [(first vs) (apply max vs)]) text)
+          (is (and (apply <= up) (apply >= (last up) down)) (str "up once, down once: " text))
+          (is (< (last vs) 70) text))))
+    (testing "the tie ends it"
+      (is (= 127 (last (cc "[c4\\swell~ c4 c4]")))))
     (is (thrown-with-msg? Exception #"Expression is" (e/run-text [] "[!Expression:2 c]")))))
 
 (deftest a-swell-mark-reads-back

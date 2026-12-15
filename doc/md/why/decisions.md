@@ -4247,5 +4247,47 @@ FluidSynth with the same soundfont, measured from rendered files: not added.
 
 `cresc` and `!vol<` set each note's velocity, so a held note could not grow. Both of: a ramp on
 `!Expression:` (controller 11) followed while notes sound, and a `\swell` mark that shapes one note
-(half to full and back) on top of it. The mark does not stretch over a tie: a mark belongs to the
-note it is written on, and a ramp covers the rest. Needs the part's own channel.
+(half to full and back) on top of it. Needs the part's own channel. A mark anywhere on a tie
+shapes the whole of it (a tie is one note to the ear). The walk finds the run among a sequence's
+children (`events/swell-ties`), since a note resolved by itself cannot know how long it is held;
+so nothing is stored on the material, and a tie across containers or from a live word voice, which
+gives a leaf at a time, is not followed.
+
+## 2026-12-14: a tuning may be one fifth; spelling decides the pitch
+
+`pythagorean`, `meantone` and `Nedo` are a fifth, not a table: a note sounds `k` fifths from the
+tonic, `k` from its spelling. A 12-key table (what these two were) is right for a keyboard of the
+period and wrong for the written music, which was chosen: an A& written sounds as an A&, and the
+keyboard's "wolf" is still there by writing G#. One formula gives every equal division, so no
+notation for scales or step sizes was needed. Weighed and left: scales as named gaps (small,
+large ...) resolved by each tuning; needed only for more than twelve pitches chosen from a table.
+
+The spelling comes from the note's written text, else the key (as printing spells). Each note's
+channel takes the twelve-key table with its own spellings in it; two spellings of a key at once
+differ by bend, on a second channel. `just` and `.scl` stay tables.
+
+## 2026-12-15: steps of a division are `^` and `_`
+
+Names for the notes of a division that the chain of fifths cannot reach (24edo's quarter tones)
+needed a sign. Weighed: more `#` and `&` meaning one step (rejected: they already mean the
+chromatic semitone, seven fifths, and in 31edo or 24edo a semitone is not one step); `+` and `-`
+(`-` opens the articulations `--`, `-.`, `->`, so `c--` would be tenuto or two steps; the
+articulations were kept); `-d` before the letter (works, set aside); `v` (volume); arrows and
+HEJI or sagittal signs (not ASCII). `^` and `_` are free after a note: an articulation takes them
+only behind its `-`. A step is `1200 / n` cents, counted from the spelled note, so a note takes an
+accidental or steps, never both, and a tuning that has no steps (meantone, pythagorean, just, a
+table) refuses them. `8edo` stays refused: its letters would need a rule of their own.
+
+## 2026-12-15: a Scala file is a scale of a key
+
+A `.scl` file is a list of pitches above a 1/1: as a tuning it is laid on the twelve keys, as a
+scale it is what a key walks. So `D.slendro` finds `slendro.scl` when the name is none of the
+semitone scales of `scale-steps`, and the key holds the cents (`:scale :cents`), its pitches the
+exact ratios of semitones, so degrees, `S[ ]`, `scale` and `degrees` work unchanged. The scale has
+no letters (an implied accidental is 0, no diatonic step), whatever its number of pitches; a scale
+of seven pitches is not read as a diatonic one. A tuning still takes 1 to 12 pitches, a scale as
+many as the file has. Added with it: `salinas`, `zarlino`, `silbermann` (meantones by a fraction of
+the syntonic comma, one fifth each) and the 43-tone `partch` (checked: its ratios are in order and
+each has its octave complement). Left out: Nedo as a scale (a mode must start with a letter),
+a 22-shruti list (the lists in use differ and none could be checked), Bohlen-Pierce (its period is
+not the octave).

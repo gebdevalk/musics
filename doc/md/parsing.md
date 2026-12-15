@@ -133,12 +133,44 @@ rests, instructions and a nested `S[ ]` work as in `[ ]`. There is no `S{ }`: pa
 as long as they are at their own pitches; after a word has changed a pitch (`+`, `[I]`) the notes
 print as pitches. A degree that sounds off the MIDI keys is an error.
 
-**Tunings.** `!tuning:` says what the twelve keys of an octave sound: `12edo` (equal temperament,
-the default), `just`, `pythagorean`, `meantone` (quarter-comma), or a Scala file of 1 to 12 pitches an octave,
+**Tunings.** `!tuning:` says how the notes are pitched: `12edo` (equal temperament, the default),
+`just`, a tuning made of one fifth (below), or a Scala file of 1 to 12 pitches an octave,
 `!tuning:werckmeister` reading `werckmeister.scl`: your own, here or in `tunings/`, else the one that
 comes with mu (`resources/musics/tunings`, in the jar). Those are `werckmeister`,
 `kirnberger`, `vallotti`, `young` (temperaments made for one start: `!tuning:vallotti.C`), `septimal`,
-`harmonics`, `rast`, `19edo`, `slendro`, `pelog` and `divine9` (with its `.kbm`: fixed on C, A at 427.15 Hz).
+`harmonics`, `rast`, `slendro`, `pelog` and `divine9` (with its `.kbm`: fixed on C, A at 427.15 Hz).
+`partch` (43 tones) has more than twelve pitches, so it is a scale only (below).
+
+**Tunings of one fifth.** `pythagorean` (pure fifths), `meantone` (quarter-comma), `salinas`
+(third-comma), `zarlino` (2/7-comma), `silbermann` (sixth-comma) and `Nedo`, so
+many equal divisions of the octave (`19edo`, `31edo`, `53edo`), are each one size of fifth, `F`
+cents. A note sounds by how it is **spelled**: counting fifths from the tonic (C to G is 1, to D
+2, to F -1, to C# 7, to D& -5), `k` fifths lie `k × F` cents up, less whole octaves. So C# and D&
+are two pitches: under `meantone.C` they are 76 and 117 cents above C, under `pythagorean.C` 114
+and 90. A note with no spelling of its own (a number, one an algorithm made or a `transpose`
+moved) is spelled by the key, as it prints. `Nedo` takes the step nearest a pure fifth; a
+division whose fifth note names cannot follow (`8edo`) is refused, and in one where the chain of
+fifths does not reach every step (`24edo`) the rest are written with steps (below), or as cents.
+
+**Steps of a division.** In an equal division (`12edo`, `19edo`, `24edo`, `31edo` ...) `^` after a
+letter is one step of the division up and `_` one down, as many as are written: `c^`, `c^^`, `d__`.
+They stand where an accidental does and the two never meet (`c#^` is refused); a letter alone
+sounds as its spelling does, the key's implied accidental included, and the steps go on from
+there. So in `24edo`, `c c^ c^^ c^^^ d` are quarter tones up the whole tone, and `c^^` and `d__`
+are one pitch; in `31edo` a step is 38.7 cents, in `19edo` 63.2, in `12edo` a semitone. They come
+before the octave and the cents (`c^'`, `C^4/`, `c^%10`), a chord takes them (`<c^ e__>`), and the
+notes print back as written. Under `meantone`, `pythagorean`, `just` and a Scala file there is no
+step, and a note with one is an error.
+
+In short: a tuning that is one fifth follows the spelling; every other tuning (`12edo`, `just`, a
+`.scl` file) is a table of cents, one value per key, whatever the number of notes.
+
+**A scale from a file.** A Scala file is also a scale: `D.slendro`, `C.pelog`, `C.partch` are keys
+whose scale is the file's pitches, any number of them, from the tonic. `S[!K:D.slendro 1 2 3]` is
+D and the next two steps (D, 64.4, 66.8), `D.slendro scale` writes them as notes with cents
+(`[D4/4 E4%40 G4%-20 A4%20 C5%-40]`) and `'[0 2 4] D.slendro degrees` picks from them. Such a key has
+no key signature: a letter takes no accidental from it. A scale of your own is a file
+`name.scl` beside the music or in `tunings/`, and wins over one that comes with mu.
 
 **The frequency of A.** `!a4:432` sets it, for 300 to 600 Hz. Unset, A stands at 440, or where a
 tuning's `.kbm` puts it (`divine9`: 427.15); a written `!a4:` wins over both. Every pitched note
@@ -164,12 +196,14 @@ followed **while a note sounds**, where a dynamic is set once as the note starts
 `!Expression:0.2<2:1`, grows through a held note and on across the notes after it. 1, the default, is
 full, so it can only make a part quieter than its dynamic. `\swell` on a note or chord (`c1\swell`)
 grows from half to full and back over that note, on top of the `!Expression:` in force. Under a tie
-each written note swells as it is marked (`c2\swell~ c2`: the second is level); for one shape over
-tied notes use a ramp. Drums take neither. It needs a channel of the part's own: a part sharing one
+tied notes make one swell, whichever of them is marked (`c2\swell~ c2`: up through the first, down
+through the second). A tie out of one `[ ]` into another is not followed: each side swells by
+itself. Drums take neither. It needs a channel of the part's own: a part sharing one
 (more parts than channels) plays level.
 
 **How a tuning is sent.** A channel is retuned with the MIDI Tuning Standard's octave tuning, one
-message, so a tuned part needs no channel of its own for each offset. A tuning that moves a key
+message, so a tuned part needs no channel of its own for each offset. Two spellings of one key
+sounding at once (`<c# d&>` in meantone) take a channel each, the second by bend. A tuning that moves a key
 more than 100 cents (`slendro`, `pelog`, a distant `!a4:`) is sent as pitch bend instead, as cents
 on a note (`e%25`) always are. A synth that does not know the message plays those tunings untuned;
 Gervill and FluidSynth know it.
@@ -185,7 +219,7 @@ starts the table, whatever the key of the music, and its reference key sounds at
 frequency; the range of keys it names is not used. It is a context setting,
 so it is inherited, can change along a line and be set in `^{ }`. Every pitched note is tuned as it
 plays, however it was written; drums are not, and the note itself (what words and printing see)
-does not change. The table starts on the tonic of the key in force, which keeps its equal-tempered
+does not change. A tuning starts on the tonic of the key in force, which keeps its equal-tempered
 pitch: under `!tuning:just`, E is 63.86 in C major and 64.04 in D major. `!tuning:just.D` starts it
 on D whatever the key. Cents written on a note (`e%25`) are added to the tuned pitch.
 

@@ -23,7 +23,8 @@ Only when no channel is free do parts share.
 3. A channel is free: take it, send everything. A part that has to change, or plays with
    another's settings, gets its own this way; one sharing equal settings stays.
 4. Another channel carries my settings: share it.
-5. Another channel has my instrument: share it and play with its settings. Said once.
+5. Another channel has my instrument: share it and play with its settings, one tuned and bent as
+   I am before any other. Said once.
 6. None: the note is dropped, as now.
 
 A shared channel is never changed: a part whose settings change leaves it (3 to 6).
