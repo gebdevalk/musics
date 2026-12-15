@@ -150,6 +150,9 @@ moved) is spelled by the key, as it prints. `Nedo` takes the step nearest a pure
 division whose fifth note names cannot follow (`8edo`) is refused, and in one where the chain of
 fifths does not reach every step (`24edo`) the rest are written as cents.
 
+In short: a tuning that is one fifth follows the spelling; every other tuning (`12edo`, `just`, a
+`.scl` file) is a table of cents, one value per key, whatever the number of notes.
+
 **The frequency of A.** `!a4:432` sets it, for 300 to 600 Hz. Unset, A stands at 440, or where a
 tuning's `.kbm` puts it (`divine9`: 427.15); a written `!a4:` wins over both. Every pitched note
 moves by the same amount, so a tuning keeps its intervals. Without a `.kbm` it is the
