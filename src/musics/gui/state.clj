@@ -83,7 +83,7 @@
     [musics.mu.inputs :as inputs]))
 
 (defn- humanize-label
-  "durScale -> \"Dur Scale\", volume -> \"Volume\", Tempo -> \"Tempo\" --
+  "accentDepth -> \"Accent Depth\", volume -> \"Volume\", Tempo -> \"Tempo\" --
    a readable slider label derived from a context key's own registered
    name, not a second hand-typed label per key."
   [kw]
@@ -103,7 +103,7 @@
 (def ^:private unused-keys
   "Keys the GUI leaves out for now: no slider. Take one out of this set
    to show it again (it lands under Other unless a group names it)."
-  #{:micro})
+  #{:timing})
 
 (def param-specs
   "Context keys this GUI shows as a slider -- canonical key -> slider
@@ -209,9 +209,9 @@
    label, when given, stands before the controls' own). A slider or a
    dropdown a later key gets that no group names lands under Other."
   (let [groups [["General" [:Tempo ["Key" :key-tonic :key-scale] :Meter :volume
-                            :accidentals :panning :Reverb :Chorus :Vibrato :Expression [:instrument :kit]]]
-                ["Playing" [:articulation :transposition :octave :durScale]]
-                ["Feel"    [:accent :accentDepth :humanization :swing :swingUnit :groove]]]
+                            :accidentals :panning :Reverb :Chorus :Vibrato :Expression :Pedal :Echo :bend [:instrument :kit]]]
+                ["Playing" [:articulation :transposition :octave :augment]]
+                ["Feel"    [:accent :accentDepth :humanize :swing :swingUnit :groove]]]
         keys-of (fn [items] (mapcat #(if (vector? %) (remove string? %) [%]) items))
         placed (set (mapcat (comp keys-of second) groups))
         known  (fn [k] (or (contains? param-specs k) (contains? combo-specs k)))

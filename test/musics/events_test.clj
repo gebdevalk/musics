@@ -169,7 +169,7 @@
   (is (= [[60] [74] [40]] (map :pitches (notes (ev/events (repo/registry) :t))))))
 
 (deftest dur-scale-stretches-notes-and-what-follows
-  (parse! "[t: !tempo:240 c4 !durScale:2 d4 r4 e4 ]")
+  (parse! "[t: !tempo:240 c4 !augment:2 d4 r4 e4 ]")
   (let [evs (notes (ev/events (repo/registry) :t))]
     (is (= [0.0 0.25 1.25] (map #(/ (Math/round (* 1000 (:t %))) 1000.0) evs))
         "a quarter at 240 is 0.25 s; doubled, d4 and the rest take 0.5 s each")
@@ -350,9 +350,9 @@
       (finally (.delete tmp)))))
 
 (defn- heard
-  "[onset-ms played-ms] of each note as heard: :t plus :micro, :dur-played."
+  "[onset-ms played-ms] of each note as heard: :t plus :timing, :dur-played."
   [id]
-  (mapv (fn [e] [(Math/round (* 1000 (+ (:t e) (:micro e 0.0)))) (Math/round (* 1000 (:dur-played e)))])
+  (mapv (fn [e] [(Math/round (* 1000 (+ (:t e) (:timing e 0.0)))) (Math/round (* 1000 (:dur-played e)))])
         (filter #(#{:note :drum} (:kind %)) (ev/events (repo/registry) id))))
 
 (deftest swing-moves-the-off-beat-as-heard

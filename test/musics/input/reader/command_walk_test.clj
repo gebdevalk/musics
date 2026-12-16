@@ -895,8 +895,8 @@
 
 (deftest a-modifier-is-a-per-note-override
   (testing "canonical keys, values read as !name:value reads them"
-    (is (= [{:volume 90 :instrument 40} {:volume 60} {:panning -1.0 :Tempo 60} {:durScale 1/2}]
-           (map :overrides (wrapped-tokens "c4\\vol:90\\i:40 d4\\vol:mf e4\\pan:-1.0\\tempo:60 f4\\durScale:1/2")))))
+    (is (= [{:volume 90 :instrument 40} {:volume 60} {:panning -1.0 :Tempo 60} {:augment 1/2}]
+           (map :overrides (wrapped-tokens "c4\\vol:90\\i:40 d4\\vol:mf e4\\pan:-1.0\\tempo:60 f4\\augment:1/2")))))
   (testing "chords and chord symbols take them too; a plain note has none"
     (is (= [{:volume 80} nil] (map :overrides (wrapped-tokens "<c e g>4\\vol:80 c4"))))
     (is (= {:volume 70} (:overrides (first-wrapped-token "C4:maj\\vol:70")))))

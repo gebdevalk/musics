@@ -16,7 +16,7 @@
    change is heard once the sender reads that far: a live voice's
    new inputs, or a schedule-tx! cutover (decided as the
    boundary is computed, a lookahead before it sounds -- one armed
-   later than that catches the voice's next crossing). A note's :micro
+   later than that catches the voice's next crossing). A note's :timing
    may move it early, by at most the lookahead.
 
    The sender holds :lock while it reads streams and performs actions;
@@ -111,7 +111,10 @@
     (doseq [p pitches] (live/note-on fs channel p velocity))))
 
 (defn- send-midi-cc! [fs channel n v]
-  (when fs (live/control-change fs channel n v)))
+  (when fs
+    (if (= n :bend)
+      (live/bend-to fs channel v channels/bend-range)
+      (live/control-change fs channel n v))))
 
 (defn- send-midi-off! [fs {:keys [channel pitches]}]
   (when (and fs channel)
@@ -132,9 +135,17 @@
       (println "musics.engine: no channel free, none with this instrument -- dropping a note"))
     @r))
 
-(defn- release-voice-channel!
-  "Release every channel (one per layer) the voice at path holds."
+(defn- lift-pedals!
+  "Lift the pedal where the voice at path holds it down."
   [eng path]
+  (let [r (volatile! nil)]
+    (swap! (:channels eng) (fn [pool] (let [[pool chs] (channels/lift-pedals pool path)] (vreset! r chs) pool)))
+    (doseq [ch @r] (send-midi-cc! (:fs eng) ch channels/pedal-cc 0))))
+
+(defn- release-voice-channel!
+  "Release every channel (one per layer) the voice at path holds, its pedal lifted."
+  [eng path]
+  (lift-pedals! eng path)
   (swap! (:channels eng) channels/release-voice path))
 
 ;; ============================================================
@@ -153,6 +164,16 @@
           [secs v] (if carried? ramp (rest ramp))
           :when (< secs (max (if tied dur-secs dur-played) 1e-9))]
     (add! eng {:at (+ on (secs->ns secs)) :prio 1 :top top :type :control :box box :cc n :value v})))
+
+(defn- echo!
+  "Queue the repeats !Echo: makes of e, a note or drum struck at on: each sounds again what the
+   note's box holds, softer, on the channels it took."
+  [eng top on box e]
+  (doseq [[secs velocity] (resolve/echoes e)
+          :let [at (+ on (secs->ns secs))
+                again (volatile! nil)]]
+    (add! eng {:at at :prio 2 :top top :type :echo :box box :again again :velocity velocity})
+    (add! eng {:at (+ at (secs->ns (:dur-played e))) :prio 0 :top top :type :off :box again})))
 
 (defn- schedule!
   "Queue e, an event of top's stream (origin: when its :t 0 is). A tie holds a
@@ -173,7 +194,8 @@
                  (when-not (:tied e)
                    (off! end held)
                    (swap! open dissoc (:path e))))
-        (= :rest (:kind e)) nil
+        (= :rest (:kind e)) (when (and (:pedal e) (< (:pedal e) 64))
+                              (add! eng {:at at :prio 1 :top top :type :lift :e e}))
         :else (let [[offset vel] (resolve/humanize e rand)
                     e   (assoc e :velocity vel)
                     on  (+ at (secs->ns offset))
@@ -182,14 +204,16 @@
                 (moves! eng top on box e false)
                 (if (:tied e)
                   (swap! open assoc (:path e) box)
-                  (off! (+ on (secs->ns (:dur-played e))) box))))
+                  (do (off! (+ on (secs->ns (:dur-played e))) box)
+                      (echo! eng top on box e)))))
       :drum
       (let [[offset vel] (resolve/humanize e rand)
             e   (assoc e :velocity vel)
             on  (+ at (secs->ns offset))
             box (volatile! nil)]
         (add! eng {:at on :prio 2 :top top :type :on :e e :box box})
-        (off! (+ on (secs->ns (:dur-played e))) box))
+        (off! (+ on (secs->ns (:dur-played e))) box)
+        (echo! eng top on box e))
       (:section :bar :mark :voice :cell)
       (do (when (and held (= :voice (:kind e)) (= :end (:phase e)))
             (off! at held)
@@ -237,9 +261,9 @@
         ;; notes between the keys sound on a channel of their own per bend (channels/micro-groups)
         groups (when (not= :drum (:kind e)) (channels/micro-groups (:pitches e) (:tune (:cc e))))
         layer  (fn [i p] (map-indexed (fn [j [bend ks]]
-                                        (let [e' (assoc e :program p :pitches ks)]
+                                        (let [e' (assoc e :program p :pitches ks :micro-bend bend)]
                                           [e' (channel-for! eng [(:path e) (if (zero? j) i [i j])] p
-                                                            (cond-> (:cc e) bend (assoc :bend bend)))
+                                                            (channels/bent (:cc e) bend))
                                            [(:path e) (if (zero? j) i [i j])]]))
                                       groups))
         layers (if (= :drum (:kind e))
@@ -290,12 +314,23 @@
 (defn- move!
   "Send controller n's value to the channels of box's notes, where each part is alone."
   [eng {:keys [box cc value]}]
-  (doseq [{:keys [channel layer]} @box
-          :when channel]
+  (doseq [{:keys [channel layer micro-bend]} @box
+          :when channel
+          :let [value (if (= cc :bend) (channels/bend-with value micro-bend) value)]]
     (let [r (volatile! false)]
       (swap! (:channels eng) (fn [pool] (let [[pool send?] (channels/move-control pool layer channel cc value)]
                                           (vreset! r send?) pool)))
       (when @r (send-midi-cc! (:fs eng) channel cc value)))))
+
+(defn- repeat!
+  "Sound again, at velocity, what box holds, into again for its note-off."
+  [eng top {:keys [box again velocity]}]
+  (let [midis (vec (filter :channel @box))]
+    (doseq [{:keys [channel pitches] :as midi} midis]
+      (send-midi-on! (:fs eng) (assoc midi :velocity velocity) nil)
+      (doseq [p pitches]
+        (swap! (:sounding eng) update-in [top [channel p]] (fnil inc 0))))
+    (vreset! again midis)))
 
 (defn- fire!
   "Perform one due action. A signal carries :at, the moment it is due
@@ -306,6 +341,8 @@
       :on  (note-on! eng top action)
       :off (note-off! eng top action)
       :control (move! eng action)
+      :echo (repeat! eng top action)
+      :lift (lift-pedals! eng (:path e))
       :voice
       (if (= :start (:phase e))
         (swap! (:voices eng) update (:path e) merge

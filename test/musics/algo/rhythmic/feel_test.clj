@@ -38,7 +38,7 @@
   (let [n  (fn [dur] {:type :PITCHED :duration dur :pitches [60]})
         ls (micro/pocket [(n 1/16) (n 1/8) {:type :REST :duration 1/16} (n 1/4)] 0.05)]
     (is (= [0.05 0.06 nil 0.05]
-           (map #(some-> % :overrides :micro (* 1000) Math/round (/ 1000.0)) ls))
+           (map #(some-> % :overrides :timing (* 1000) Math/round (/ 1000.0)) ls))
         "on the beat, a sixteenth in, a rest, the next beat")))
 
 ;; ============================================================

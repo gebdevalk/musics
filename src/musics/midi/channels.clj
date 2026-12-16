@@ -51,11 +51,24 @@
 
 (def expression-cc "Expression: loudness that may change while a note sounds." 11)
 
+(def pedal-cc "The sustain pedal." 64)
+
 (def control-defaults
   "What a channel given something else goes back to for a timbre that says nothing of it: the
    bend's centre, General MIDI's reverb send, and no chorus
-   or vibrato, full expression."
-  {:bend bend-centre, reverb-cc 40, chorus-cc 0, vibrato-cc 0, expression-cc 127, :tune (vec (repeat 12 0.0))})
+   or vibrato, full expression, the pedal up."
+  {:bend bend-centre, reverb-cc 40, chorus-cc 0, vibrato-cc 0, expression-cc 127, pedal-cc 0, :tune (vec (repeat 12 0.0))})
+
+(defn bend-with
+  "The 14-bit pitch bend that is a and b together (each a bend, 8192 the centre; nil is none)."
+  [a b]
+  (max 0 (min 16383 (+ (or a bend-centre) (- (or b bend-centre) bend-centre)))))
+
+(defn bent
+  "cc for the notes that need micro, a bend to reach a pitch between the keys (nil: none): the
+   two bends add."
+  [cc micro]
+  (if micro (assoc cc :bend (bend-with micro (:bend cc))) cc))
 
 (defn- pitched-as
   "What of cc says at which pitch a key sounds."
@@ -201,6 +214,17 @@
            (update-in [:left ch] (fnil (if default? disj conj) #{}) n))
        true])
     [pool false]))
+
+(defn lift-pedals
+  "[pool' channels]: the channels where the voice at path has the pedal down and is the only
+   one, to be sent a lifted pedal; pool' has them lifted."
+  [pool path]
+  (reduce (fn [[pool chs] [[vp :as k] [ch]]]
+            (if (= vp path)
+              (let [[pool send?] (move-control pool k ch pedal-cc 0)]
+                [pool (cond-> chs send? (conj ch))])
+              [pool chs]))
+          [pool []] (:voices pool)))
 
 (defn release-voice
   "pool with every channel the voice at path holds (one per layer) released."

@@ -149,7 +149,7 @@ For the first note, `c4` under `!mf`:
 {:pitches [60] :velocity 76 :channel 0 :program 0 :cc {10 64}
  :dur-secs 0.6 :dur-played 0.54 :onset 0.0 :tied false
  :meter {:num 4 :den 4 :subdivisions nil} :partial nil
- :micro 0.0 :humanization 0.0}
+ :timing 0.0 :humanize 0.0}
 ```
 
 - `mf` is volume 60 on the 0–100 scale → MIDI velocity 76.

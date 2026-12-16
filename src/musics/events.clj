@@ -11,7 +11,7 @@
 
      :note :drum :rest  musics.domain.resolve/resolve-event's MidiEvent
                         (:pitches :velocity :dur-secs :dur-played
-                        :program :cc :micro :humanization ...); a :note's
+                        :program :cc :timing :humanize ...); a :note's
                         :channel is nil -- choosing one is the consumer's
                         job, as the engine's channel pool is play's
      :section           :id :type :phase (:enter / :exit)
@@ -129,11 +129,11 @@
             start (- (swing-warp pos unit ratio bar) pos)
             end   (- (swing-warp (+ pos dur) unit ratio bar) (+ pos dur))]
         (-> midi
-            (update :micro #(+ (or % 0.0) (* secs start)))
+            (update :timing #(+ (or % 0.0) (* secs start)))
             (update :dur-played * (/ (+ dur (- end start)) dur)))))))
 
 (defn- grooved
-  "midi with its groove folded into :micro: laid back (+) or pushed (-)
+  "midi with its groove folded into :timing: laid back (+) or pushed (-)
    by the weakness of its place in the bar -- the meter's weight at a
    sixteenth's resolution -- up to a 32nd at 1.0, so the downbeat
    stays and a weak sixteenth moves furthest."
@@ -145,7 +145,7 @@
             ws    (el/metric-weights meter 1/16)
             w     (if ws (nth ws (mod (long (Math/floor (* pos 16))) (count ws))) 0.0)
             secs  (/ (:dur-secs midi) dur)]
-        (update midi :micro #(+ (or % 0.0) (* secs g (- 1.0 w) 1/32)))))))
+        (update midi :timing #(+ (or % 0.0) (* secs g (- 1.0 w) 1/32)))))))
 
 (defn- accented
   "midi with its accent heard: under !accent:metric its velocity weighed
@@ -172,7 +172,7 @@
         (update midi :velocity #(-> (* % (+ 1.0 (* depth 0.5 (- w 0.5)))) Math/round (max 1) (min 127) int))))))
 
 (defn- felt
-  "midi as heard: its swing and its groove folded into :micro and
+  "midi as heard: its swing and its groove folded into :timing and
    :dur-played, its accent into :velocity. The voice's own time, its
    bars and signals stay straight."
   [midi pos dur]

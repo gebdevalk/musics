@@ -301,7 +301,7 @@ over indexes with a `nil` accumulator is the idiom for "arg-min with
 possible empties".
 
 The same module computes swing (`swing-warp`) and groove as pure
-functions on a note's position in its bar, folded into a `:micro` time
+functions on a note's position in its bar, folded into a `:timing` time
 offset: microtiming is data on the event, not a change to the schedule.
 
 ## 7. The sender thread

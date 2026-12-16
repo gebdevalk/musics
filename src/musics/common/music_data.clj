@@ -35,28 +35,24 @@
    :semitones      {:type :int    :min -36  :max 36    :default 0   :scale :linear :doc "transposition in semitones"}
    :volume         {:type :int :min 0  :max 100 :default 50 :scale :linear :doc "0-100 authoring scale"}
    :panning        {:type :double :min -1.0 :max 1.0   :default 0.0 :scale :linear :doc "left -1 .. right +1"}
-   :delay          {:type :double :min 0.0  :max 2.0   :default 0.0 :scale :linear :doc "seconds"}
+   :echo           {:type :double :min 0.0  :max 2.0   :default 0.0 :scale :linear :doc "seconds"}
    :reverb         {:type :double :min 0.0  :max 1.0   :default (/ 40 127.0) :scale :linear :doc "reverb send, 0 dry to 1; the default is the synth's own, controller 91 at 40"}
    :chorus         {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "chorus send, 0 none to 1; controller 93"}
    :vibrato        {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "vibrato depth, 0 none to 1; the modulation wheel, controller 1"}
    :expression     {:type :double :min 0.0  :max 1.0   :default 1.0 :scale :linear :doc "loudness that can change while a note sounds, controller 11; 1 is full"}
-   :width          {:type :double :min 0.0  :max 1.0   :default 0.5 :scale :linear :doc "stereo width"}
+   :pedal          {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "sustain pedal, controller 64; down from 0.5"}
    :articulation   {:type :double :min 0.2  :max 2.0   :default 0.9 :scale :linear :doc "sounding fraction of a note's duration"}
    :bend           {:type :double :min -2.0 :max 2.0   :default 0.0 :scale :linear :doc "pitch bend, semitones"}
-   :conformity     {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "rhythmic/algorithmic conformity"}
-   :density        {:type :int    :min 1    :max 16    :default 1   :scale :linear :doc "subdivisions per beat"}
-   :humanization   {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "random spread of onset and velocity; :spread is how far, either way, at 1.0"
+   :humanize   {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "random spread of onset and velocity; :spread is how far, either way, at 1.0"
                     :spread {:secs 0.03 :velocity 16}}
    :instrument     {:type :int    :min 0    :max 127   :default 0   :scale :linear :doc "MIDI program"}
    :kit            {:type :int    :min 0    :max 127   :default 0   :scale :linear :doc "drum kit: the drum channel's program"}
-   :micro          {:type :double :min -0.5 :max 0.5   :default 0.0 :scale :linear :doc "onset offset, seconds"}
+   :timing          {:type :double :min -0.5 :max 0.5   :default 0.0 :scale :linear :doc "onset offset, seconds"}
    :octave         {:type :int    :min -3   :max 3     :default 0   :scale :linear :doc "octave shift"}
-   :quant-strength {:type :double :min 0.0  :max 1.0   :default 1.0 :scale :linear :doc "quantization strength"}
    :swing          {:type :double :min 0.5  :max 0.75  :default 0.5 :scale :linear :doc "the long note's share of a swung pair: 0.5 straight, 0.6 jazz swing, 2/3 a triplet shuffle, 0.75 dotted"}
    :accent-depth   {:type :double :min 0.0  :max 1.0   :default 0.5 :scale :linear :doc "how much !accent: weighs: the weakest note loses, the strongest gains, up to a quarter of its velocity at 1.0"}
    :groove         {:type :double :min -1.0 :max 1.0   :default 0.0 :scale :linear :doc "laid back (+) or pushed (-): the weaker a note's place in the bar, the further it moves, up to a 32nd"}
-   :swing-unit     {:type :ratio  :min 1/64 :max 1     :default 1/8 :scale :log    :doc "the note value swung, in pairs: 1/8 eighths, 1/16 sixteenths"}
-   :window         {:type :int    :min 0    :max 64    :default 0   :scale :linear :doc "algorithmic window size"}})
+   :swing-unit     {:type :ratio  :min 1/64 :max 1     :default 1/8 :scale :log    :doc "the note value swung, in pairs: 1/8 eighths, 1/16 sixteenths"}})
 
 (defn quantity
   "A quantity's spec, with `overrides` merged in:
@@ -745,13 +741,7 @@
    ;; Stage position (panning proxy)
    {:stageLeft    [:panning -0.7]  :stageCenter [:panning 0.0]
     :stageRight   [:panning 0.7]
-    :near         [:panning 0.0]   :far         [:panning 0.0]}
-   ;; Style hints
-   {:jazz         [:Algorithm "jazz"]
-    :latin        [:Algorithm "latin"]
-    :rock         [:Algorithm "rock"]
-    :classical    [:Algorithm "classical"]
-    :swingFeel    [:Algorithm "swing"]}))
+    :near         [:panning 0.0]   :far         [:panning 0.0]}))
 
 ;; ============================================================
 ;; 10. KEYS

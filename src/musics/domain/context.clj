@@ -672,6 +672,20 @@
                    pending)]
         (recur (rest links) (:pending step) (:found step))))))
 
+(defn written-at?
+  "True when what holds key at time over chain-links has a point at exactly that time: the
+   value is written here, not carried on from before."
+  [chain-links key time]
+  (loop [links (seq chain-links)]
+    (when links
+      (let [[ctx offset] (link->ctx+offset (first links))
+            env-map (deref (:envelopes-atom ctx))
+            local (- time offset)]
+        (if (resolve-in-env-map env-map key local chain-links nil)
+          (let [env (get env-map key)]
+            (boolean (and (instance? Envelope env) (contains? @(:points-atom env) local))))
+          (recur (next links)))))))
+
 (defn ctx-append
   "Add a point to the envelope for key in this context.
    If key exists locally: append to it.

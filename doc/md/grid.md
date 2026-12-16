@@ -187,7 +187,7 @@ lanes (rows) aligned to the steps:
 | **accent** (303) | stressed or not | articulation, or a weight |
 | **slide / tie** (303) | glide into the next note, or hold through it | legato, tie |
 | **probability** | the chance the trig fires | a weight, turned into pulses by chance |
-| **micro-timing** | early or late within the step | `:micro` |
+| **micro-timing** | early or late within the step | `:timing` |
 | **retrig / ratchet** | repeat the note 2, 3, 4 times inside the step | tremolo, repeat |
 | **condition** (Elektron) | fire only on pass 1 of 4, every 2nd pass, only in a fill … | depends on the pass, like a volta |
 | **parameter lock** (Elektron) | this step alone has another cutoff, sample or pan | a per-note override (`c4\pan:-1.0`) |
@@ -238,7 +238,7 @@ velocity, gate") rather than *along* a stream, as `zip` does.
   link between grid and line: "track → seq" reads down the steps.
 - **Much is already there under other names:** parameter locks are
   per-note overrides, lock trigs are instructions, micro-timing is
-  `:micro`, ratchets are tremolo. The sequencer confirms the parameters
+  `:timing`, ratchets are tremolo. The sequencer confirms the parameters
   musics already has rather than asking for new ones.
 - **Two things musics doesn't have:**
   - conditions by pass ("every 2nd time"), which depend on repetition,

@@ -10,7 +10,7 @@
 (deftest a-slider-only-for-a-key-playback-reads
   (is (seq gs/param-specs))
   (is (every? resolve/played-keys (keys gs/param-specs)))
-  (is (not-any? #{:Delay :Width} (keys gs/param-specs))))
+  (is (not-any? #{:Meter :Key} (keys gs/param-specs)) "these are dropdowns"))
 
 (deftest named-choices-are-dropdowns-not-sliders
   (is (= #{:instrument :kit :accent :key-tonic :key-scale :accidentals :Meter} (set (keys gs/combo-specs))))
@@ -44,7 +44,7 @@
 
 (deftest controls-come-by-importance
   (is (= ["General" "Playing" "Feel"] (map first gs/control-groups)) "Feel last")
-  (is (= [:Tempo ["Key" :key-tonic :key-scale] :Meter :volume :accidentals :panning :Reverb :Chorus :Vibrato :Expression [:instrument :kit]]
+  (is (= [:Tempo ["Key" :key-tonic :key-scale] :Meter :volume :accidentals :panning :Reverb :Chorus :Vibrato :Expression :Pedal :Echo :bend [:instrument :kit]]
          (second (first gs/control-groups)))
       "tonic and scale share a line, instrument and kit another")
   (is (= (set (concat (keys gs/param-specs) (keys gs/combo-specs)))
@@ -95,7 +95,7 @@
       (try
         (gs/watch! "ROOT")
         (doseq [[k v] [[:Tempo 165.0] [:Tempo 30.0] [:Tempo 20.0] [:Tempo 300.0] [:volume 50.0]
-                       [:swing 0.5] [:humanization 0.1] [:octave 0.0] [:octave 3.0]]]
+                       [:swing 0.5] [:humanize 0.1] [:octave 0.0] [:octave 3.0]]]
           (gs/set-param! :ROOT k v)
           (let [full  (- (:max (spec k)) (:min (spec k)))
                 click (fn [] (gs/zoom-cycle! :ROOT k) (width k))
