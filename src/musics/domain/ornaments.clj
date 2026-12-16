@@ -234,16 +234,23 @@
                    :pitches (vec (distinct (map #(% (quot (* i (count %)) n)) runs)))))
           (range n))))
 
+(defn port-move
+  "The semitones a note slides to reach its :slide-to, or nil when its notes do not all move
+   as far: the pitch bend is the channel's."
+  [{:keys [pitches slide-to]}]
+  (when (= (count pitches) (count slide-to))
+    (let [moves (distinct (map - (sort slide-to) (sort pitches)))]
+      (when (= 1 (count moves)) (first moves)))))
+
 (defn- portamento
   "leaf sliding its pitch to :slide-to over the last part of it (:port), held to its full
-   length. The pitch bend is the channel's, so a chord slides only when every note moves as far."
-  [{:keys [pitches slide-to overrides] :as leaf}]
-  (let [moves (when (= (count pitches) (count slide-to))
-                (distinct (map - (sort slide-to) (sort pitches))))]
-    (if (= 1 (count moves))
-      [(assoc leaf :articulation 1.0 :port {:semitones (first moves) :fraction (:port overrides)})]
-      (do (println "\\port: a chord slides only when all its notes move as far -- played without")
-          [leaf]))))
+   length, and on into its target with :hold, as a tie goes on."
+  [{:keys [overrides hold] :as leaf}]
+  (if-let [move (port-move leaf)]
+    [(cond-> (assoc leaf :articulation 1.0 :port {:semitones move :fraction (:port overrides)})
+       hold (assoc :tied true))]
+    (do (println "\\port: a chord slides only when all its notes move as far -- played without")
+        [leaf])))
 
 (defn slide
   "The leaves a note with a :slide-to plays as, in the key key."
