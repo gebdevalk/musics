@@ -327,7 +327,9 @@
   (apply str (for [[k v] (sort-by key overrides)]
                (case k
                  :swell "\\swell"
-                 :gliss (if (= v :key) "\\gliss:key" "\\gliss")
+                 :gliss (cond (= v :key) "\\gliss:key"
+                              (number? v) (str "\\gliss:" (if (== v (long v)) (long v) v))
+                              :else "\\gliss")
                  :port  (if (== v 0.25) "\\port" (str "\\port:" (if (== v (long v)) (long v) v)))
                  (str "\\" (name k) ":" (value->mus v))))))
 

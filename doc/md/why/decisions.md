@@ -4360,3 +4360,7 @@ is not written `C4`: give the octave (`C4/4`).
 change it is pressed 50 ms after the note it is written on. All but sostenuto do nothing on
 Fluidsynth (measured from rendered files); they were left out for that before, and are in now:
 Gervill is the synth designed for, and a difference between the two is accepted.
+
+The run of a glissando takes the last quarter of the note, as a portamento does (`\gliss:1` all of
+it): spread over the whole note, the steps of a long one were too slow to hear as a slide. A fixed
+speed for each step was the other way; it would not fit a wide slide on a short note.

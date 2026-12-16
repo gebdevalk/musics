@@ -656,7 +656,8 @@ Dynamic  = <#'\\'> DynamicMark
    half to full and back. A per-note mark, kept in the leaf's :overrides. *)
 Swell = <#'\\'> 'swell'
 (* A slide to the next note: \gliss (or \glissando) plays the steps between, \gliss:key those
-   of the key; \port slides the pitch over the last quarter of the note, \port:1 over all of it. With a ':' they are Modifiers, which
+   of the key; \port slides the pitch. Both take the last quarter of the note, \gliss:1 and
+   \port:1 all of it. With a ':' they are Modifiers, which
    walker reads as slides. *)
 Slide = <#'\\'> #'(?:glissando|gliss|port)(?![A-Za-z:])'
 

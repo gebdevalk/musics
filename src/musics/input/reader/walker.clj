@@ -408,17 +408,20 @@
 (def ^:private slide-names #{"gliss" "glissando" "port"})
 
 (defn- slide-override
-  "{:gliss :chromatic|:key} or {:port fraction} for a note's \\gliss or \\port, arg what
-   is written after a :, if anything."
+  "{:gliss :chromatic|:key|fraction} or {:port fraction} for a note's \\gliss or \\port, arg
+   what is written after a :, if anything. A fraction is the part of the note, at its end,
+   that slides; a quarter when none is written."
   [name arg]
-  (if (= name "port")
-    (let [f (if arg (try (double (read-string arg)) (catch Exception _ nil)) 0.25)]
-      (when-not (and f (< 0.0 f) (<= f 1.0))
-        (throw (ex-info (str "\\port:" arg " -- the part of the note that slides, above 0 up to 1") {:value arg})))
-      {:port f})
-    (do (when-not (or (nil? arg) (= arg "key"))
-          (throw (ex-info (str "\\" name ":" arg " -- a glissando is \\gliss, or \\gliss:key for the notes of the key") {:value arg})))
-        {:gliss (if arg :key :chromatic)})))
+  (let [port? (= name "port")
+        key?  (and (not port?) (= arg "key"))
+        f     (when (and arg (not key?)) (try (double (read-string arg)) (catch Exception _ 0.0)))]
+    (when (and f (not (and (< 0.0 f) (<= f 1.0))))
+      (throw (ex-info (str "\\" name ":" arg " -- the part of the note that slides, above 0 up to 1"
+                           (when-not port? ", or key for the notes of the key"))
+                      {:value arg})))
+    (if port?
+      {:port (or f 0.25)}
+      {:gliss (cond key? :key f f :else :chromatic)})))
 
 (defn- extract-overrides
   "A note's own values for context keys, over the context's: its

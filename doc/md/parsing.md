@@ -234,8 +234,9 @@ sent as bend) the two add.
 next note of the same seq:
 
 ```
-[c2\gliss e]          // c c# d d# fill the half note, then e
-[c2\gliss:key G4]     // the notes of the key: c d e f, then g
+[c2\gliss e]          // c is held, c# d d# run over the last quarter of it, then e
+[c1\gliss:1 G4]       // the run fills the whole note; above 0 up to 1
+[c2\gliss:key G4]     // the notes of the key: c, d e f, then g
 [c2\port e]           // the pitch slides up to e over the last quarter of the note
 [c1\port:1 G4]        // over all of it; above 0 up to 1
 [<c e>2\gliss <d f#>] // a chord: each note to its own

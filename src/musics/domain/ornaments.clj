@@ -215,8 +215,9 @@
           (iterate #(+ % up) (+ from up)))))
 
 (defn- glissando
-  "leaf as the run to its :slide-to, in equal parts of its duration. A chord's notes run each
-   to its own, by rank."
+  "leaf as itself and then the run to its :slide-to, in equal steps over the last part of it
+   (:gliss, a quarter unless a fraction is written). A chord's notes run each to its own, by
+   rank."
   [{:keys [pitches slide-to duration overrides] :as leaf} key]
   (let [classes (when (= :key (:gliss overrides))
                   (set (map #(mod (Math/round (double %)) 12) (:pitches key))))
@@ -224,10 +225,12 @@
         runs    (vec (map-indexed (fn [i p] (steps-between p (goals (min i (dec (count goals)))) classes))
                                   (sort pitches)))
         n       (apply max (map count runs))
-        step    (/ duration n)
+        part    (let [g (:gliss overrides)] (if (number? g) (rationalize g) 1/4))
+        step    (/ (* duration part) n)
+        held    (- duration (* step (dec n)))
         plain   (-> leaf (dissoc :slide-to) (update :overrides dissoc :gliss))]
     (mapv (fn [i]
-            (assoc plain :duration step :tied false :articulation 1.0
+            (assoc plain :duration (if (zero? i) held step) :tied false :articulation 1.0
                    :pitches (vec (distinct (map #(% (quot (* i (count %)) n)) runs)))))
           (range n))))
 
