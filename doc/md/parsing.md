@@ -437,7 +437,8 @@ constants is `musics.common.music-data/instruction-context`.
 `!cresc` is `!vol<`, and `!dim` or `!decresc` is `!vol>`: from the level in force, gradually to the
 next one written (`!p c !cresc d e !ff f`). With no level after it, nothing changes. `!far` is
 wetter and softer (`!Reverb:0.8 !Expression:0.6`), `!near` drier and full (`!Reverb:0.1
-!Expression:1`); both leave the dynamic as written.
+!Expression:1`); both leave the dynamic as written. `!recede` moves gradually that way and
+`!approach` the other, each to the next mark that sets them (`!recede c d e !far f`).
 
 ### Ramps
 

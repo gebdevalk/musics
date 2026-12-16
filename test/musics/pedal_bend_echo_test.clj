@@ -126,3 +126,10 @@
   (doseq [[k n] {"Resonance" 71 "Release" 72 "Attack" 73 "Brightness" 74 "Decay" 75}]
     (is (= [] (control (str "[!" k ":0.5 c]") n)) "0.5 is the instrument's own")
     (is (= [127 64] (map second (control (str "[!" k ":1 c !" k ":0.5 d]") n))) k)))
+
+(deftest recede-and-approach-are-gradual
+  (let [cc (fn [text n] (keep #(get (:cc %) n) (filter #(= :note (:kind %)) (mt/events (mu text)))))]
+    (is (apply < (cc "[!recede c d e !far f]" 91)) "more reverb")
+    (is (apply > (cc "[!recede c d e !far f]" 11)) "softer")
+    (is (= [102 102 57 13] (cc "[!far c !approach d e !near f]" 91)) "drier, from where it was")
+    (is (apply <= (drop-last (cc "[!far c !approach d e !near f]" 11))))))

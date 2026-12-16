@@ -747,7 +747,10 @@
     :stageRight   [:panning 0.7]}
    ;; Distance: a far part is wetter and softer, its dynamics kept
    {:near         [:Reverb 0.1 :Expression 1.0]
-    :far          [:Reverb 0.8 :Expression 0.6]}))
+    :far          [:Reverb 0.8 :Expression 0.6]}
+   ;; the same two as ramps, to the next mark that sets them
+   {:recede       [:Reverb "<" :Expression ">"]
+    :approach     [:Reverb ">" :Expression "<"]}))
 
 ;; ============================================================
 ;; 10. KEYS
