@@ -63,6 +63,21 @@
 (reg! :Vibrato :float "Vibrato depth 0.0-1.0"
       :quantity :vibrato :aliases [:vibrato] :category :world)
 
+(reg! :Sostenuto :float "Sostenuto pedal: down from 0.5, it holds the notes then sounding"
+      :quantity :sostenuto :aliases [:sostenuto] :category :world)
+(reg! :Soft :float "Soft pedal (una corda): down from 0.5"
+      :quantity :soft :aliases [:soft] :category :world)
+(reg! :Brightness :float "Brightness, 0.5 the instrument's own"
+      :quantity :sound :aliases [:brightness] :category :world)
+(reg! :Resonance :float "Filter resonance, 0.5 the instrument's own"
+      :quantity :sound :aliases [:resonance] :category :world)
+(reg! :Attack :float "Attack time, 0.5 the instrument's own"
+      :quantity :sound :aliases [:attack] :category :world)
+(reg! :Decay :float "Decay time, 0.5 the instrument's own"
+      :quantity :sound :aliases [:decay] :category :world)
+(reg! :Release :float "Release time, 0.5 the instrument's own"
+      :quantity :sound :aliases [:release] :category :world)
+
 ;; Leaf keys (lowercase)
 (reg! :accidentals :any "Bare-letter accidental mode: :implied (key-implied) or :explicit (literal, LilyPond-style)"
       :default' :implied :aliases [:acc])

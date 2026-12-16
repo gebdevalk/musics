@@ -209,7 +209,9 @@
    label, when given, stands before the controls' own). A slider or a
    dropdown a later key gets that no group names lands under Other."
   (let [groups [["General" [:Tempo ["Key" :key-tonic :key-scale] :Meter :volume
-                            :accidentals :panning :Reverb :Chorus :Vibrato :Expression :Pedal :Echo :bend [:instrument :kit]]]
+                            :accidentals :panning :Reverb :Chorus :Vibrato :Expression :Echo :bend [:instrument :kit]]]
+                ["Pedals"  [:Pedal :Sostenuto :Soft]]
+                ["Sound"   [:Brightness :Resonance :Attack :Decay :Release]]
                 ["Playing" [:articulation :transposition :octave :augment]]
                 ["Feel"    [:accent :accentDepth :humanize :swing :swingUnit :groove]]]
         keys-of (fn [items] (mapcat #(if (vector? %) (remove string? %) [%]) items))

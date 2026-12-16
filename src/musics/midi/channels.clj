@@ -53,11 +53,23 @@
 
 (def pedal-cc "The sustain pedal." 64)
 
+(def sostenuto-cc "The sostenuto pedal: holds the keys down when it goes down." 66)
+
+(def soft-cc "The soft pedal." 67)
+
+(def sound-ccs
+  "The controls of an instrument's sound, by context key; 64 is the instrument's own."
+  {"Resonance" 71, "Release" 72, "Attack" 73, "Brightness" 74, "Decay" 75})
+
+(def holding-ccs "The pedals that keep notes sounding, lifted when a voice ends."
+  [pedal-cc sostenuto-cc])
+
 (def control-defaults
   "What a channel given something else goes back to for a timbre that says nothing of it: the
    bend's centre, General MIDI's reverb send, and no chorus
-   or vibrato, full expression, the pedal up."
-  {:bend bend-centre, reverb-cc 40, chorus-cc 0, vibrato-cc 0, expression-cc 127, pedal-cc 0, :tune (vec (repeat 12 0.0))})
+   or vibrato, full expression, the pedals up, the sound the
+   instrument's own."
+  {:bend bend-centre, reverb-cc 40, chorus-cc 0, vibrato-cc 0, expression-cc 127, pedal-cc 0, sostenuto-cc 0, soft-cc 0, 71 64, 72 64, 73 64, 74 64, 75 64, :tune (vec (repeat 12 0.0))})
 
 (defn bend-with
   "The 14-bit pitch bend that is a and b together (each a bend, 8192 the centre; nil is none)."
@@ -216,14 +228,16 @@
     [pool false]))
 
 (defn lift-pedals
-  "[pool' channels]: the channels where the voice at path has the pedal down and is the only
-   one, to be sent a lifted pedal; pool' has them lifted."
-  [pool path]
-  (reduce (fn [[pool chs] [[vp :as k] [ch]]]
+  "[pool' [[channel control] ...]]: the pedals among controls that the voice at path holds down,
+   on the channels where it is the only one, to be sent lifted; pool' has them lifted."
+  [pool path controls]
+  (reduce (fn [acc [[vp :as k] [ch]]]
             (if (= vp path)
-              (let [[pool send?] (move-control pool k ch pedal-cc 0)]
-                [pool (cond-> chs send? (conj ch))])
-              [pool chs]))
+              (reduce (fn [[pool lifted] n]
+                        (let [[pool send?] (move-control pool k ch n 0)]
+                          [pool (cond-> lifted send? (conj [ch n]))]))
+                      acc controls)
+              acc))
           [pool []] (:voices pool)))
 
 (defn release-voice

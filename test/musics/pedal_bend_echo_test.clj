@@ -97,6 +97,10 @@
     (is (= [127 0] (pedals (played "[v: !tempo:240 !Pedal:1 c1]" down? true))) "at stop")
     (is (= [127 0] (pedals (played "[v: !tempo:300 !Pedal:1 c8]" down? false))) "as the voice ends")))
 
+(deftest the-engine-lifts-the-sostenuto
+  (let [log (played "[v: !tempo:300 !Sostenuto:1 c8]" (fn [log] (seq (ons log))) false)]
+    (is (= [127 0] (for [[c n v] log :when (and (= c ShortMessage/CONTROL_CHANGE) (= n 66))] v)))))
+
 (deftest the-engine-echoes-and-bends
   (let [log (played "[v: !tempo:300 !echo:0.05 c8]"
                     (fn [log] (and (= 4 (count (ons log)))
@@ -108,3 +112,17 @@
         "let go after the last of them, which may overlap"))
   (let [log (played "[v: !tempo:300 !bend:1 c8]" #(seq (ons %)) false)]
     (is (some (fn [[c l m]] (and (= c ShortMessage/PITCH_BEND) (= 8533 (+ l (* 128 m))))) log))))
+
+(defn- control [text n]
+  (vec (for [[t c v] (sent text ShortMessage/CONTROL_CHANGE) :when (= c n)] [t v])))
+
+(deftest the-sostenuto-goes-down-once-the-note-sounds
+  (is (= [50 127] (first (control "[!Sostenuto:1 c d]" 66))))
+  (is (= [127 0] (map second (control "[!Sostenuto:1 c !Sostenuto:0 r]" 66))))
+  (is (= [] (control "[!Sostenuto:1 c]" 64)) "not the sustain pedal"))
+
+(deftest the-soft-pedal-and-the-sound-controls
+  (is (= [127 0] (map second (control "[!Soft:1 c !Soft:0 d]" 67))))
+  (doseq [[k n] {"Resonance" 71 "Release" 72 "Attack" 73 "Brightness" 74 "Decay" 75}]
+    (is (= [] (control (str "[!" k ":0.5 c]") n)) "0.5 is the instrument's own")
+    (is (= [127 64] (map second (control (str "[!" k ":1 c !" k ":0.5 d]") n))) k)))

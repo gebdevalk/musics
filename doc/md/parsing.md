@@ -212,6 +212,19 @@ lifts as that note starts and goes down again once the note sounds.
 The pedal moves where a note or a rest starts, and it is lifted when a voice ends or is stopped.
 Drums take none.
 
+**Sostenuto and soft pedal.** `!Sostenuto:1` holds the notes sounding where it is written, and
+only those, until `!Sostenuto:0`; written again it lets them go and holds the new ones.
+`!Soft:1` is the soft pedal (una corda).
+
+```
+[!Sostenuto:1 <C3 G3>1 C5/8 E5 G5 C6]  // the chord rings on under the short notes
+[!Soft:1 c e g !Soft:0 c e g]
+```
+
+**The instrument's sound.** `!Brightness:`, `!Resonance:`, `!Attack:`, `!Decay:` and `!Release:`,
+0 to 1, 0.5 the instrument's own. They and `!Soft:` are heard on Gervill; Fluidsynth ignores them
+with the same soundfont.
+
 **Pitch bend.** `!bend:1` bends a part up a semitone, `!bend:-2` down two, which is as far as it
 goes. Like expression it is followed while a note sounds, so a ramp is a glide: `[!bend:0<1:2 c1]`
 slides from c up to d. `c\bend:0.5` bends one note. On a note between the keys (`c%25`, a tuning

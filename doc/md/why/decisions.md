@@ -4352,3 +4352,11 @@ both readings and the parser's choice decided, which a change elsewhere could fl
 takes a capital without an octave only where no lone 1-8 follows. The same way `type` of a data
 list is no single note letter, so `'[C D E]` is three pitches. A quarter-note C without an octave
 is not written `C4`: give the octave (`C4/4`).
+
+## 2026-12-16: the other pedals and the sound controls
+
+`!Sostenuto:` (66), `!Soft:` (67) and `!Brightness:`, `!Resonance:`, `!Attack:`, `!Decay:`,
+`!Release:` (74, 71, 73, 75, 72). Sostenuto holds what is down when it goes down, so like a pedal
+change it is pressed 50 ms after the note it is written on. All but sostenuto do nothing on
+Fluidsynth (measured from rendered files); they were left out for that before, and are in now:
+Gervill is the synth designed for, and a difference between the two is accepted.
