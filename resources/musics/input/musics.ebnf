@@ -144,7 +144,8 @@ DegreeChord = <'<'> ws? Degree (ws Degree)+ ws? <'>'> Duration NoteSuffix* Tie?
 Degree      = #'-?[0-9]{1,3}(?:%[+-]?[0-9]{1,3})?(?:/|(?![0-9%]))'
 
 Data        = <"'["> ws? (type ws)? (DataItem (ws DataItem | DataGroup)*)? ws? <']'>
-type        = Name
+(* A lone note letter is a note, never a type: '[C D E] is three pitches *)
+type        = !#'[A-Ga-g](?![A-Za-z0-9_])' Name
 (* ( … ) inside data: a list, as '[ … ] there is, needing no space before or after it:
    '[(/8 /4)(/8 /8 /8)] *)
 <DataItem>  = DataElement | DataGroup
@@ -240,7 +241,7 @@ TupletCount = #'[0-9]+:[0-9]+'
 (* What a chord symbol carries after its quality and bass note: every
    NoteSuffix but Tremolo, a tremolo on a chord symbol being nothing
    anyone writes. Tie, as on every leaf, comes last (see NoteSuffix). *)
-<ChordSuffix> = Modifier | Ornament | Dynamic | SlurMark | Swell
+<ChordSuffix> = Modifier | Ornament | Dynamic | SlurMark | Swell | Slide
 
 (* Quality: LilyPond's own common-chord + extended-chord modifier
    words, not invented (see musics.common.music-data/chord-qualities for the
@@ -355,7 +356,7 @@ VarRef = <'\\'> VarName
    this file: its own ambiguity resolution for a genuinely ambiguous
    grammar is not reliable declaration order, so this exclusion has to
    be structural (a negative lookahead), not positional. *)
-VarName = #'(?!(prallmordent|prallprall|lineprall|prallup|pralldown|downprall|prall|upmordent|downmordent|mordent|trill|turn|reverseturn|verylongfermata|longfermata|shortfermata|fermata|transpose|repeat|volta|acciaccatura|appoggiatura|slashedGrace|afterGrace|grace|reverse)\b)[a-zA-Z][a-zA-Z0-9_]*'
+VarName = #'(?!(prallmordent|prallprall|lineprall|prallup|pralldown|downprall|prall|upmordent|downmordent|mordent|trill|turn|reverseturn|glissando|gliss|port|verylongfermata|longfermata|shortfermata|fermata|transpose|repeat|volta|acciaccatura|appoggiatura|slashedGrace|afterGrace|grace|reverse)\b)[a-zA-Z][a-zA-Z0-9_]*'
 
 (* ── Instructions ───────────────────────────────────────── *)
 
@@ -535,7 +536,10 @@ ChordSymbol = Pitch Duration ChordQuality ChordBass? Articulation? ChordSuffix* 
    rule happened to match internally. PitchLetterAbs/PitchLetterRel tag
    differently (not both as PitchLetter) -- walker's
    pitch-tuple and the inline :Pitch case check for either tag. *)
-Pitch          = PitchLetterAbs (Accidental | PitchSteps)? OctaveAbs? PitchCents?
+(* A digit 1-8 after an absolute letter is its octave, never its duration: D4 is D in octave 4,
+   as long as the note before it. So without an OctaveAbs no such digit may follow (4. and
+   4*2/3 are no octave, and stay durations). *)
+Pitch          = PitchLetterAbs (Accidental | PitchSteps)? (OctaveAbs | !#'[1-8](?![0-9.*])') PitchCents?
                | PitchLetterRel (Accidental | PitchSteps)? OctaveTicks? PitchCents?
 (* PitchSteps: steps of the tuning's own division, up (^) or down (_): c^ is C a step up, d__ is
    D two steps down. Written after the letter in place of an accidental, never with one. They
@@ -651,6 +655,10 @@ Dynamic  = <#'\\'> DynamicMark
 (* A swell (c1\swell): the note grows and fades while it sounds, its !Expression: rising from
    half to full and back. A per-note mark, kept in the leaf's :overrides. *)
 Swell = <#'\\'> 'swell'
+(* A slide to the next note: \gliss (or \glissando) plays the steps between, \gliss:key those
+   of the key; \port slides the pitch over the last quarter of the note, \port:1 over all of it. With a ':' they are Modifiers, which
+   walker reads as slides. *)
+Slide = <#'\\'> #'(?:glissando|gliss|port)(?![A-Za-z:])'
 
 (* Tremolo is a note/chord suffix: c4:32, <c e g>4:32
    Measured tremolo (repeat tremolo N [...]) is a Command.
@@ -661,7 +669,7 @@ Swell = <#'\\'> 'swell'
    \prallmordent, ... all equally valid), but Tie is pulled out to its
    own dedicated Note/Chord suffix, Tie?, always the very last thing
    after every other tag -- see Note/Chord below. *)
-<NoteSuffix> = Articulation | Modifier | Ornament | Dynamic | Tremolo | SlurMark | Swell
+<NoteSuffix> = Articulation | Modifier | Ornament | Dynamic | Tremolo | SlurMark | Swell | Slide
 
 (* Slur, LilyPond-style: attaches directly to the note it starts/ends on
    (c4( d4 e4)), not a separate bracketed instruction -- ( ) means ONLY

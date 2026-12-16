@@ -200,6 +200,57 @@
    "longfermata" longfermata, "verylongfermata" verylongfermata})
 
 ;; ============================================================
+;; Slides -- \gliss and \port, to the pitches of the next note (:slide-to,
+;; which musics.events puts on the leaf)
+;; ============================================================
+
+(defn- steps-between
+  "from, then the pitches passed on the way to to, to itself left out: every semitone, or with
+   classes (pitch classes of a key) those of them."
+  [from to classes]
+  (let [up (if (> to from) 1 -1)]
+    (into [from]
+          (comp (take-while #(pos? (* up (- to %))))
+                (filter #(or (nil? classes) (classes (mod (Math/round (double %)) 12)))))
+          (iterate #(+ % up) (+ from up)))))
+
+(defn- glissando
+  "leaf as the run to its :slide-to, in equal parts of its duration. A chord's notes run each
+   to its own, by rank."
+  [{:keys [pitches slide-to duration overrides] :as leaf} key]
+  (let [classes (when (= :key (:gliss overrides))
+                  (set (map #(mod (Math/round (double %)) 12) (:pitches key))))
+        goals   (vec (sort slide-to))
+        runs    (vec (map-indexed (fn [i p] (steps-between p (goals (min i (dec (count goals)))) classes))
+                                  (sort pitches)))
+        n       (apply max (map count runs))
+        step    (/ duration n)
+        plain   (-> leaf (dissoc :slide-to) (update :overrides dissoc :gliss))]
+    (mapv (fn [i]
+            (assoc plain :duration step :tied false :articulation 1.0
+                   :pitches (vec (distinct (map #(% (quot (* i (count %)) n)) runs)))))
+          (range n))))
+
+(defn- portamento
+  "leaf sliding its pitch to :slide-to over the last part of it (:port), held to its full
+   length. The pitch bend is the channel's, so a chord slides only when every note moves as far."
+  [{:keys [pitches slide-to overrides] :as leaf}]
+  (let [moves (when (= (count pitches) (count slide-to))
+                (distinct (map - (sort slide-to) (sort pitches))))]
+    (if (= 1 (count moves))
+      [(assoc leaf :articulation 1.0 :port {:semitones (first moves) :fraction (:port overrides)})]
+      (do (println "\\port: a chord slides only when all its notes move as far -- played without")
+          [leaf]))))
+
+(defn slide
+  "The leaves a note with a :slide-to plays as, in the key key."
+  [{:keys [overrides] :as leaf} key]
+  (cond
+    (:gliss overrides) (glissando leaf key)
+    (:port overrides)  (portamento leaf)
+    :else              [leaf]))
+
+;; ============================================================
 ;; Unified expand — ornament / tremolo / grace
 ;; ============================================================
 ;; Same source the real system :ROOT is built from (builder's

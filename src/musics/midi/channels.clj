@@ -38,8 +38,8 @@
 
 (def bend-range
   "The pitch bend range mu sets (RPN 0) on a channel before it bends there, in semitones: a bend
-   of 8192 +- 8192 is +- this many."
-  2)
+   of 8192 +- 8192 is +- this many: two octaves, for \\port to slide in."
+  24)
 
 (def bend-centre 8192)
 

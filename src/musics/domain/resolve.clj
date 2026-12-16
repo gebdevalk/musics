@@ -163,6 +163,11 @@
                       {:degree n :pitch p})))
     (assoc part :pitches pitches :degree-key (or to degree-key))))
 
+(defn key-at
+  "The Key in force where leaf sounds."
+  [part ctx-chain structural-time]
+  (get (c/sample-many (chain-links part ctx-chain structural-time) {"Key" nil} structural-time) "Key"))
+
 (defn rekey
   "part with its pitches read under the key it is played in: a leaf
    keeps the Key its bare letters were resolved against (:key, see
@@ -450,12 +455,19 @@
                         e))))))
 
 (defn- bend-ramp
-  "The pitch bend through a note: the !bend: in force, in semitones."
-  [resolved structural-time sampled]
-  (ramp resolved structural-time sampled "bend" (dflt :bend) (:bend sampled)
-        (fn [_ semitones]
-          (int (max 0 (min 16383 (Math/round (+ (double ch/bend-centre)
-                                                 (* semitones (/ ch/bend-centre ch/bend-range))))))))))
+  "The pitch bend through a note: the !bend: in force, in semitones, and under \\port the slide
+   to the next note, there a step before this one ends."
+  [{:keys [part] :as resolved} structural-time {:keys [dur-played] :as sampled}]
+  (let [{:keys [semitones fraction]} (:port part)
+        step (/ ramp-step (max ramp-step (double dur-played)))
+        slid (fn [x]
+               (if semitones
+                 (* semitones (max 0.0 (min 1.0 (/ (- x (- 1.0 fraction)) (max 1e-9 (- fraction step))))))
+                 0.0))]
+    (ramp resolved structural-time sampled "bend" (dflt :bend) (:bend sampled)
+          (fn [x bend]
+            (int (max 0 (min 16383 (Math/round (+ (double ch/bend-centre)
+                                                   (* (+ bend (slid x)) (/ ch/bend-centre ch/bend-range)))))))))))
 
 (defn- pedal-ramp
   "[start ramp] of the sustain pedal for a note: down or up as !Pedal: says. Written down again

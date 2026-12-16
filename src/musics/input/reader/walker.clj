@@ -405,6 +405,21 @@
 
 (declare setting-key!)
 
+(def ^:private slide-names #{"gliss" "glissando" "port"})
+
+(defn- slide-override
+  "{:gliss :chromatic|:key} or {:port fraction} for a note's \\gliss or \\port, arg what
+   is written after a :, if anything."
+  [name arg]
+  (if (= name "port")
+    (let [f (if arg (try (double (read-string arg)) (catch Exception _ nil)) 0.25)]
+      (when-not (and f (< 0.0 f) (<= f 1.0))
+        (throw (ex-info (str "\\port:" arg " -- the part of the note that slides, above 0 up to 1") {:value arg})))
+      {:port f})
+    (do (when-not (or (nil? arg) (= arg "key"))
+          (throw (ex-info (str "\\" name ":" arg " -- a glissando is \\gliss, or \\gliss:key for the notes of the key") {:value arg})))
+        {:gliss (if arg :key :chromatic)})))
+
 (defn- extract-overrides
   "A note's own values for context keys, over the context's: its
    \\name:value Modifiers (c4\\vol:90\\i:40 -> {:volume 90 :instrument 40},
@@ -415,9 +430,14 @@
   (not-empty
    (merge
     (when (find-child children :Swell) {:swell true})
+    (when-let [[_ name] (find-child children :Slide)] (slide-override name nil))
+    (into {} (for [[_ [_ name] val-node] (find-all-children children :Modifier)
+                   :when (slide-names name)]
+               (slide-override name (apply str (filter string? (flatten val-node))))))
     (into {} (for [[_ [_ mark]] (find-all-children children :Dynamic)]
                [:volume (leaf/resolve-dynamic mark)]))
     (into {} (for [[_ [_ name] val-node] (find-all-children children :Modifier)
+                   :when (not (slide-names name))
                    :let [k (setting-key! name)]]
                [k (modifier-value k val-node)])))))
 

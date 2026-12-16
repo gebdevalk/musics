@@ -677,6 +677,7 @@
         ;; directly onto the note (Note = Pitch Duration Articulation?
         ;; NoteSuffix* Tie?).
         (contains? ornament-names name)      [:suffix (str "\\" name) rest-str]
+        (= name "glissando")                 [:suffix "\\glissando" rest-str]
         (contains? articulation-names name)  [:articulation (str "\\" name) rest-str]
         (contains? core-dynamic-marks name)  [:token (str "!" name) rest-str]
         (contains? extended-dynamic-marks name) [:token (str "!" name) rest-str]

@@ -115,7 +115,7 @@ absolute octave: `c%25/4`. A fractional MIDI number is a note of its own inside 
 `64.5` (the decimal point is what makes it one: `[1 2 3]` stays data written without its quote, and
 a bare number at mu's top level is a number). Such a pitch is the exact ratio of semitones (`241/4`),
 prints as the nearest key and the cents (`C4%25`, whole cents; halfway prints on the key below), and
-sounds as a pitch bend on a channel of its own for each bend, the range (RPN 0, ±2 semitones) sent
+sounds as a pitch bend on a channel of its own for each bend, the range (RPN 0, ±24 semitones) sent
 first. In `'[ ]` data, whole and fractional numbers mix (`'[60.25 62]`).
 
 ```mus
@@ -215,7 +215,23 @@ Drums take none.
 **Pitch bend.** `!bend:1` bends a part up a semitone, `!bend:-2` down two, which is as far as it
 goes. Like expression it is followed while a note sounds, so a ramp is a glide: `[!bend:0<1:2 c1]`
 slides from c up to d. `c\bend:0.5` bends one note. On a note between the keys (`c%25`, a tuning
-sent as bend) the two add, up to the same two semitones.
+sent as bend) the two add.
+
+**Glissando and portamento.** Both are written on the note where the slide starts, and go to the
+next note of the same seq:
+
+```
+[c2\gliss e]          // c c# d d# fill the half note, then e
+[c2\gliss:key G4]     // the notes of the key: c d e f, then g
+[c2\port e]           // the pitch slides up to e over the last quarter of the note
+[c1\port:1 G4]        // over all of it; above 0 up to 1
+[<c e>2\gliss <d f#>] // a chord: each note to its own
+```
+
+`\glissando` is `\gliss`, as LilyPond writes it. A rest or the end of the seq after the note means
+no slide. A glissando plays separate notes; a portamento is the pitch wheel, so it reaches two
+octaves, and a chord slides only when all its notes move as far (otherwise it is played without,
+and says so). Drums take neither.
 
 **Echo.** `!echo:0.3` (also `!Echo:`), in seconds, 0 to 2, repeats each note three times that
 far apart, each at 0.6 of the loudness of the one before. It is read as the note starts, drums

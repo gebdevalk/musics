@@ -48,14 +48,14 @@
 
 (deftest a-bend-is-the-pitch-wheel
   (is (= [] (bends "[c d]")))
-  (is (= [[0 12288]] (bends "[!bend:1 c d]")) "a semitone up, sent once")
-  (is (= [12288 8192] (map second (bends "[!bend:1 c !bend:0 d]"))))
-  (is (= [12288 8192] (map second (bends "[c\\bend:1 d]"))) "one note's own")
+  (is (= [[0 8533]] (bends "[!bend:1 c d]")) "a semitone up, sent once")
+  (is (= [8533 8192] (map second (bends "[!bend:1 c !bend:0 d]"))))
+  (is (= [8533 8192] (map second (bends "[c\\bend:1 d]"))) "one note's own")
   (let [glide (map second (bends "[!bend:0<1:1 c1 d]"))]
     (is (< 3 (count glide)) "moves while the note sounds")
     (is (apply < glide))
-    (is (= 12288 (last glide))))
-  (is (= [10240] (map second (bends "[!bend:0.25 c%25]"))) "added to what a pitch between keys needs"))
+    (is (= 8533 (last glide))))
+  (is (= [8362] (map second (bends "[!bend:0.25 c%25]"))) "added to what a pitch between keys needs"))
 
 (deftest an-echo-repeats-a-note
   (is (= 1 (count (strikes "[c]"))))
@@ -107,4 +107,4 @@
           (or (= c ShortMessage/NOTE_OFF) (zero? v)))
         "let go after the last of them, which may overlap"))
   (let [log (played "[v: !tempo:300 !bend:1 c8]" #(seq (ons %)) false)]
-    (is (some (fn [[c l m]] (and (= c ShortMessage/PITCH_BEND) (= 12288 (+ l (* 128 m))))) log))))
+    (is (some (fn [[c l m]] (and (= c ShortMessage/PITCH_BEND) (= 8533 (+ l (* 128 m))))) log))))
