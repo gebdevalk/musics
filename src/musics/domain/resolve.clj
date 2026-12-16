@@ -262,7 +262,7 @@
   {:instrument (dflt :instrument) :transposition (dflt :semitones)
    :octave (dflt :octave) :panning (dflt :panning)
    :tuning nil :a4 nil :Key nil :Reverb (dflt :reverb) :Chorus (dflt :chorus) :Vibrato (dflt :vibrato)
-   :Expression (dflt :expression)})
+   :Expression (dflt :expression) :Pedal (dflt :pedal) :bend (dflt :bend) :Delay (dflt :delay)})
 
 (defn- as-strings
   "m with its keyword keys as the strings a context stores them under."
@@ -276,7 +276,7 @@
 
 (def ^:private common-strs (as-strings common-keys+defaults))
 (def ^:private leaf-strs   (as-strings leaf-keys+defaults))
-(def ^:private kit-strs    {"kit" (dflt :kit) "Reverb" (dflt :reverb) "Chorus" (dflt :chorus)})
+(def ^:private kit-strs    {"kit" (dflt :kit) "Reverb" (dflt :reverb) "Chorus" (dflt :chorus) "Delay" (dflt :delay)})
 
 (def played-keys
   "Every context key playback reads -- the one answer to 'does setting
@@ -410,26 +410,22 @@
 
 (def ^:private ramp-step "Seconds between the values sent while a note sounds." 0.03)
 
-(defn- expression-ramp
-  "[[seconds value] ...] of controller 11 through a note: the !Expression: in force at each
-   moment, under \\swell times a rise from half to full and back. A swell over a tie has one
-   shape, this note taking its :swell-span of it. The first is at 0, then each where the value
-   changes."
-  [{:keys [part chain-links]} structural-time {:keys [Expression swell dur-secs dur-played]}]
+(defn- ramp
+  "[[seconds value] ...] of a control through a note: (value x v) for the context key k in force
+   at each moment x (0 to 1 through the note), now being k at its start. A note's own \\k: holds
+   all through. The first is at 0, then each where the value changes."
+  [{:keys [part chain-links]} structural-time {:keys [dur-secs dur-played]} k default now value]
   (let [length (double (if (:tied part) dur-secs dur-played))
-        [from to] (map double (:swell-span part [0 1]))
         steps (max 1 (long (Math/ceil (/ length ramp-step))))
         span  (* (double (:duration part)) (/ length (max 1e-9 (double dur-secs))))
-        fixed (get (:overrides part) :Expression)
+        fixed (get (:overrides part) (keyword k))
         level (fn [x]
-                (let [e (double (or fixed
-                                    (if (zero? x)
-                                      Expression
-                                      (get (c/sample-many chain-links {"Expression" (dflt :expression)}
-                                                          (+ (double structural-time) (* x span)))
-                                           "Expression"))))
-                      e (if swell (* e (+ 0.5 (* 0.5 (Math/sin (* Math/PI (+ from (* x (- to from)))))))) e)]
-                  (int (max 0 (min 127 (Math/round (* 127.0 e)))))))]
+                (value x (double (or fixed
+                                     (if (zero? x)
+                                       now
+                                       (get (c/sample-many chain-links {k default}
+                                                           (+ (double structural-time) (* x span)))
+                                            k))))))]
     (reduce (fn [ramp i]
               (let [x (/ (double i) steps)
                     v (level x)]
@@ -437,10 +433,53 @@
             [[0.0 (level 0.0)]]
             (range 1 (inc steps)))))
 
+(defn- cc-value
+  "0 to 1 as 0 to 127."
+  [amount]
+  (int (max 0 (min 127 (Math/round (* 127.0 (double amount)))))))
+
+(defn- expression-ramp
+  "Controller 11 through a note: the !Expression: in force, under \\swell times a rise from half
+   to full and back. A swell over a tie has one shape, this note taking its :swell-span of it."
+  [{:keys [part] :as resolved} structural-time {:keys [Expression swell] :as sampled}]
+  (let [[from to] (map double (:swell-span part [0 1]))]
+    (ramp resolved structural-time sampled "Expression" (dflt :expression) Expression
+          (fn [x e]
+            (cc-value (if swell
+                        (* e (+ 0.5 (* 0.5 (Math/sin (* Math/PI (+ from (* x (- to from))))))))
+                        e))))))
+
+(defn- bend-ramp
+  "The pitch bend through a note: the !bend: in force, in semitones."
+  [resolved structural-time sampled]
+  (ramp resolved structural-time sampled "bend" (dflt :bend) (:bend sampled)
+        (fn [_ semitones]
+          (int (max 0 (min 16383 (Math/round (+ (double ch/bend-centre)
+                                                 (* semitones (/ ch/bend-centre ch/bend-range))))))))))
+
+(defn- pedal-ramp
+  "[start ramp] of the sustain pedal for a note: down or up as !Pedal: says. Written down again
+   at this note, the pedal is changed: up as the note starts, down once it sounds."
+  [{:keys [chain-links]} structural-time {:keys [Pedal dur-played]}]
+  (let [v (cc-value Pedal)]
+    (if (and (>= v 64) (c/written-at? chain-links "Pedal" structural-time))
+      [0 [[0.0 0] [(min 0.05 (/ (double dur-played) 2)) v]]]
+      [v [[0.0 v]]])))
+
+(def ^:private echo-count "The repeats !Delay: makes." 3)
+(def ^:private echo-decay "How loud each repeat is, of the one before." 0.6)
+
+(defn echoes
+  "[[seconds velocity] ...], the repeats of a midi event under !Delay:, seconds after it."
+  [{:keys [delay velocity]}]
+  (when (and delay (pos? delay))
+    (for [i (range 1 (inc echo-count))]
+      [(* i (double delay)) (max 1 (int (Math/round (* (double velocity) (Math/pow echo-decay i)))))])))
+
 (defn- resolve-leaf
   [{:keys [part chain-links] :as resolved} channel onset structural-time]
   (let [{:keys [volume dur-secs dur-played meter partial instrument transposition octave panning
-                micro humanization swing swingUnit groove accent accentDepth Reverb Chorus Vibrato]
+                micro humanization swing swingUnit groove accent accentDepth Reverb Chorus Vibrato Delay]
          :as sampled}
         (resolve-common part chain-links structural-time leaf-strs)
         final-vel  (ck/volume->midi (+ volume (or (:dynamic part) 0)))
@@ -456,8 +495,11 @@
         [tuning pitches] (tuned part (if (zero? transpose) (:pitches part) (mapv #(+ % transpose) (:pitches part)))
                                 (:tuning sampled) (:Key sampled) shift (:a4 sampled))
         offsets    (tn/octave-offsets tuning (table-tonic (:Key sampled) shift) (:a4 sampled))
-        ramp       (expression-ramp resolved structural-time sampled)
-        start      (second (first ramp))]
+        swelled    (expression-ramp resolved structural-time sampled)
+        start      (second (first swelled))
+        bends      (bend-ramp resolved structural-time sampled)
+        bend       (second (first bends))
+        [pedal pedals] (pedal-ramp resolved structural-time sampled)]
     {:onset      onset
      :channel    channel
      :pitches    pitches
@@ -468,9 +510,12 @@
      :tied       (boolean (:tied part))
      :cc         (cond-> (with-controls {cc-panning panning-cc} [[ch/reverb-cc Reverb] [ch/chorus-cc Chorus] [ch/vibrato-cc Vibrato]])
                    offsets (assoc :tune offsets)
-                   (not= start (ch/control-defaults ch/expression-cc)) (assoc ch/expression-cc start))
+                   (not= start (ch/control-defaults ch/expression-cc)) (assoc ch/expression-cc start)
+                   (not= bend ch/bend-centre) (assoc :bend bend)
+                   (pos? pedal) (assoc ch/pedal-cc pedal))
      ;; what moves while the note sounds; its first value is for a note a tie carries on
-     :moving     {ch/expression-cc ramp}
+     :moving     {ch/expression-cc swelled, :bend bends, ch/pedal-cc pedals}
+     :delay      Delay
      :meter      meter
      :partial    partial
      :micro         micro
@@ -483,8 +528,8 @@
 
 (defn- resolve-rest
   [{:keys [part chain-links]} onset structural-time]
-  (let [{:keys [dur-secs dur-played meter partial micro humanization]}
-        (resolve-common part chain-links structural-time {})]
+  (let [{:keys [dur-secs dur-played meter partial micro humanization Pedal]}
+        (resolve-common part chain-links structural-time {"Pedal" (dflt :pedal)})]
     {:onset      onset
      :channel    nil    ;; no MIDI output, duration drives clock only
      :pitches    []
@@ -494,6 +539,7 @@
      :program    0
      :tied       (boolean (:tied part))
      :cc         {}
+     :pedal      (cc-value Pedal)
      :meter      meter
      :partial    partial
      :micro         micro
@@ -501,7 +547,7 @@
 
 (defn- resolve-drum
   [{:keys [part chain-links]} onset structural-time]
-  (let [{:keys [volume dur-secs dur-played meter partial micro humanization swing swingUnit groove kit accent accentDepth Reverb Chorus]}
+  (let [{:keys [volume dur-secs dur-played meter partial micro humanization swing swingUnit groove kit accent accentDepth Reverb Chorus Delay]}
         (resolve-common part chain-links structural-time kit-strs)]
     {:onset      onset
      :channel    drum-channel
@@ -512,6 +558,7 @@
      :program    (int kit)
      :tied       false
      :cc         (with-controls {} [[ch/reverb-cc Reverb] [ch/chorus-cc Chorus]])
+     :delay      Delay
      :meter      meter
      :partial    partial
      :micro         micro

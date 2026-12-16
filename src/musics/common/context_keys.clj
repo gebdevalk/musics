@@ -44,8 +44,8 @@
       :default' "" :aliases [:A] :category :world)
 (reg! :Chord :str "Chord symbol or harmonic context"
       :default' "" :aliases [:C] :category :world)
-(reg! :Delay :float "Delay amount in seconds"
-      :quantity :delay :aliases [:D] :category :world)
+(reg! :Delay :float "Echo: the seconds between a note and its repeats; 0 none"
+      :quantity :delay :aliases [:D :delay] :category :world)
 (reg! :Expression :float "Expression 0.0-1.0, followed while notes sound"
       :quantity :expression :aliases [:expression] :category :world)
 (reg! :Form :str "Form/section markers"
@@ -56,6 +56,8 @@
       :default' (el/parse-meter-str "4/4") :aliases [:M :meter] :category :world)
 (reg! :Orchestration :str "Orchestration preset name"
       :default' "" :aliases [:O] :category :world)
+(reg! :Pedal :float "Sustain pedal: down from 0.5; written again, it is changed (lifted and pressed)"
+      :quantity :pedal :aliases [:pedal] :category :world)
 (reg! :QuantMode :str "Quantization mode"
       :default' "grid" :aliases [:Q] :category :world)
 (reg! :Reverb :float "Reverb amount 0.0-1.0"

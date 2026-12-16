@@ -40,6 +40,7 @@
    :chorus         {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "chorus send, 0 none to 1; controller 93"}
    :vibrato        {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "vibrato depth, 0 none to 1; the modulation wheel, controller 1"}
    :expression     {:type :double :min 0.0  :max 1.0   :default 1.0 :scale :linear :doc "loudness that can change while a note sounds, controller 11; 1 is full"}
+   :pedal          {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "sustain pedal, controller 64; down from 0.5"}
    :width          {:type :double :min 0.0  :max 1.0   :default 0.5 :scale :linear :doc "stereo width"}
    :articulation   {:type :double :min 0.2  :max 2.0   :default 0.9 :scale :linear :doc "sounding fraction of a note's duration"}
    :bend           {:type :double :min -2.0 :max 2.0   :default 0.0 :scale :linear :doc "pitch bend, semitones"}

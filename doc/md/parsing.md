@@ -201,6 +201,26 @@ through the second). A tie out of one `[ ]` into another is not followed: each s
 itself. Drums take neither. It needs a channel of the part's own: a part sharing one
 (more parts than channels) plays level.
 
+**The sustain pedal.** `!Pedal:1` (also `!pedal:`) puts it down and `!Pedal:0` lifts it; 0.5 and
+up is down. Writing `!Pedal:1` again **changes** the pedal, as a pianist does at a new chord: it
+lifts as that note starts and goes down again once the note sounds.
+
+```
+[!Pedal:1 <c e g>2 !Pedal:1 <d f a> !Pedal:1 <e g b> !Pedal:0 r]
+```
+
+The pedal moves where a note or a rest starts, and it is lifted when a voice ends or is stopped.
+Drums take none.
+
+**Pitch bend.** `!bend:1` bends a part up a semitone, `!bend:-2` down two, which is as far as it
+goes. Like expression it is followed while a note sounds, so a ramp is a glide: `[!bend:0<1:2 c1]`
+slides from c up to d. `c\bend:0.5` bends one note. On a note between the keys (`c%25`, a tuning
+sent as bend) the two add, up to the same two semitones.
+
+**Delay.** `!Delay:0.3` (also `!delay:`), in seconds, 0 to 2, repeats each note three times that
+far apart, each at 0.6 of the loudness of the one before. It is read as the note starts, drums
+have it too, and a tied note has none.
+
 **How a tuning is sent.** A channel is retuned with the MIDI Tuning Standard's octave tuning, one
 message, so a tuned part needs no channel of its own for each offset. Two spellings of one key
 sounding at once (`<c# d&>` in meantone) take a channel each, the second by bend. A tuning that moves a key

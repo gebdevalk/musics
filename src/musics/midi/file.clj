@@ -150,16 +150,29 @@
                     (let [ev (MidiEvent. (short-msg ShortMessage/NOTE_OFF ch p 0) off)]
                       (.add tr ev)
                       (swap! notes update [ch p] (fnil conj []) [on off ev tr])))
+        bend!    (fn [^Track tr ch v at]
+                   (doseq [[c x] [[101 0] [100 0] [6 channels/bend-range] [38 0] [101 127] [100 127]]]
+                     (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch c x) at)))
+                   (.add tr (MidiEvent. (short-msg ShortMessage/PITCH_BEND ch (bit-and v 0x7F) (bit-shift-right v 7)) at)))
         ;; what moves while a note sounds, where the part has the channel to itself
         moves!   (fn [targets start {:keys [moving dur-played dur-secs tied]} carried?]
                    (doseq [[n ramp] moving
                            [secs v] (if carried? ramp (rest ramp))
                            :when (< secs (max (if tied dur-secs dur-played) 1e-9))
-                           [^Track tr ch layer] targets]
-                     (let [[p send?] (channels/move-control @pool layer ch n v)]
+                           [^Track tr ch layer micro] targets]
+                     (let [v (if (= n :bend) (channels/bend-with v micro) v)
+                           [p send?] (channels/move-control @pool layer ch n v)]
                        (when send?
                          (reset! pool p)
-                         (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch n v) (tick (+ start secs))))))))
+                         (if (= n :bend)
+                           (bend! tr ch v (tick (+ start secs)))
+                           (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch n v) (tick (+ start secs)))))))))
+        lift!    (fn [path at]
+                   (let [[p chs] (channels/lift-pedals @pool path)]
+                     (reset! pool p)
+                     (doseq [ch chs]
+                       (.add ^Track (@tracks path)
+                             (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch channels/pedal-cc 0) at)))))
         release! (fn [path at]
                    (doseq [[tr ch p on] (@open path)]
                      (note-off! tr ch p on at))
@@ -169,12 +182,16 @@
       (cond
         (and (= kind :voice) (= phase :end))
         (do (release! path (tick (max 0.0 t)))
+            (lift! path (tick (max 0.0 t)))
             (swap! pool channels/release-voice path))
 
         ;; the note after a tied one goes on (its pitch is not used); the one that is not tied ends it
         (and (#{:note :rest} kind) (@open path))
         (do (moves! (@held path) (max 0.0 t) e true)
             (when-not tied (release! path (tick (max 0.0 (+ t dur-played))))))
+
+        (and (= kind :rest) (:pedal e) (< (:pedal e) 64))
+        (lift! path (tick (max 0.0 t)))
 
         (and (#{:note :drum} kind) (seq pitches))
         (let [^Track tr (or (@tracks path) ((swap! tracks assoc path (.createTrack s)) path))
@@ -184,10 +201,10 @@
               groups   (when (= kind :note) (channels/micro-groups pitches (:tune cc)))
               taken    (volatile! [])
               channel-of (fn [layer program bend]
-                           (let [[p ch sends lends] (channels/take-channel @pool [path layer] [program (cond-> cc bend (assoc :bend bend))])]
+                           (let [[p ch sends lends] (channels/take-channel @pool [path layer] [program (channels/bent cc bend)])]
                              (reset! pool p)
                              (when lends (swap! lent inc))
-                             (when ch (vswap! taken conj [tr ch [path layer]]))
+                             (when ch (vswap! taken conj [tr ch [path layer] bend]))
                              (if ch
                                (do (when-let [prg (:program sends)]
                                      (.add tr (MidiEvent. (short-msg ShortMessage/PROGRAM_CHANGE ch prg 0) on)))
@@ -195,10 +212,7 @@
                                      (case n
                                        :tune (let [b (channels/tuning-message ch v)]
                                                (.add tr (MidiEvent. (SysexMessage. b (alength b)) on)))
-                                       :bend
-                                       (do (doseq [[c x] [[101 0] [100 0] [6 channels/bend-range] [38 0] [101 127] [100 127]]]
-                                             (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch c x) on)))
-                                           (.add tr (MidiEvent. (short-msg ShortMessage/PITCH_BEND ch (bit-and v 0x7F) (bit-shift-right v 7)) on)))
+                                       :bend (bend! tr ch v on)
                                        (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch n v) on)))))
                                (swap! dropped inc))
                              ch))
@@ -226,7 +240,12 @@
             (.add tr (MidiEvent. (short-msg ShortMessage/NOTE_ON ch p velocity) on))
             (if (and tied (not= kind :drum))
               (swap! open update path (fnil conj []) [tr ch p on])
-              (note-off! tr ch p on (tick (+ onset dur-played))))))))
+              (note-off! tr ch p on (tick (+ onset dur-played))))
+            (when (or (= kind :drum) (not tied))
+              (doseq [[secs v] (resolve/echoes (assoc e :velocity velocity))
+                      :let [again (tick (+ onset secs))]]
+                (.add tr (MidiEvent. (short-msg ShortMessage/NOTE_ON ch p v) again))
+                (note-off! tr ch p again (tick (+ onset secs dur-played)))))))))
     (settle-note-offs! @notes)
     (when (pos? @lent)
       (println "musics.midi.file:" @lent "parts play with another's settings -- no channel free"))
