@@ -722,13 +722,14 @@
 ;; ============================================================
 
 (def instruction-context
-  "Map of !BANG_CONST keyword -> [context-key value].
+  "Map of !BANG_CONST keyword -> [context-key value], or [key value key value] for a mark that
+   sets two. A volume of \"<\" or \">\" is a ramp that way, to the next level written.
    Merges dynamics, tempo-markings, and manual entries."
   (merge
    (into {} (for [[k v] dynamics]       [k [:volume v]]))
    (into {} (for [[k v] tempo-markings] [k [:Tempo v]]))
-   ;; Dynamic changes (TODO: replace with envelope ramps)
-   {:cresc [:volume 80] :decresc [:volume 30] :dim [:volume 30]}
+   ;; Dynamic changes
+   {:cresc [:volume "<"] :decresc [:volume ">"] :dim [:volume ">"]}
    ;; Meter
    {:commonTime  [:Meter "4/4"]  :cutTime  [:Meter "2/2"]}
    ;; Swing / feel
@@ -740,8 +741,10 @@
     :right      [:panning 1.0]}
    ;; Stage position (panning proxy)
    {:stageLeft    [:panning -0.7]  :stageCenter [:panning 0.0]
-    :stageRight   [:panning 0.7]
-    :near         [:panning 0.0]   :far         [:panning 0.0]}))
+    :stageRight   [:panning 0.7]}
+   ;; Distance: a far part is wetter and softer, its dynamics kept
+   {:near         [:Reverb 0.1 :Expression 1.0]
+    :far          [:Reverb 0.8 :Expression 0.6]}))
 
 ;; ============================================================
 ;; 10. KEYS

@@ -522,6 +522,13 @@
   (when-let [env (clojure.core/get @(:envelopes-atom ctx) (name key))]
     (c/env-get env time)))
 
+;; An open ramp: it leaves from the level in force and goes to the next one written.
+(defn- start-ramp!
+  [ctx chain ctx-key time ip]
+  (when-let [from (or (ctx-local-value ctx ctx-key time)
+                      (c/ambient-value (rest chain) (name ctx-key)))]
+    (c/ctx-append ctx (name ctx-key) time from ip)))
+
 ;; ============================================================
 ;; StructValue extraction  !name:(v1 v2 ...)
 ;; ============================================================
@@ -1118,8 +1125,10 @@
             ctx    (flat/current-context state)
             t      (point-time state children)
             state' (flat/append-child state obj)]
-        (when-let [[ctx-key ctx-val] (data/instruction-context kw)]
-          (c/ctx-append ctx (name ctx-key) t ctx-val :fixed))
+        (doseq [[ctx-key ctx-val] (partition 2 (data/instruction-context kw))]
+          (if (#{"<" ">"} ctx-val)
+            (start-ramp! ctx (flat/current-context-chain state) ctx-key t (resolve-ip nil ctx-val))
+            (c/ctx-append ctx (name ctx-key) t ctx-val :fixed)))
         state')
       state)))
 
@@ -1137,10 +1146,11 @@
             ;; be an Assignment-style name, which walk-assignment writes
             ;; under its canonical alias (!vol:80/!v:80 both -> :volume),
             ;; so invalidation must canonicalize the same way.
-            ctx-key (if-let [[k _] (data/instruction-context kw)]
-                      k
-                      (setting-key! name-val))]
-        (c/ctx-invalidate ctx (name ctx-key) t)
+            ctx-keys (if-let [pairs (data/instruction-context kw)]
+                       (map first (partition 2 pairs))
+                       [(setting-key! name-val)])]
+        (doseq [k ctx-keys]
+          (c/ctx-invalidate ctx (name k) t))
         state')
       state)))
 
@@ -1221,10 +1231,8 @@
                             :key  (keyword name-val)
                             :val  (str "ramp" dir)
                             :raw  (str "!" name-val dir curve)}
-                    state' (flat/append-child state obj)
-                    amb    (c/ambient-value (rest chain) (name ctx-key))]
-                (when amb
-                  (c/ctx-append ctx (name ctx-key) t amb ip))
+                    state' (flat/append-child state obj)]
+                (start-ramp! ctx chain ctx-key t ip)
                 state')))
 
           :TempoMark

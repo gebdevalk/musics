@@ -404,6 +404,11 @@ converted to quarter-note BPM when parsed. Only an instrument takes a list
 instrument, each instrument on its own MIDI channel. The full list of named
 constants is `musics.common.music-data/instruction-context`.
 
+`!cresc` is `!vol<`, and `!dim` or `!decresc` is `!vol>`: from the level in force, gradually to the
+next one written (`!p c !cresc d e !ff f`). With no level after it, nothing changes. `!far` is
+wetter and softer (`!Reverb:0.8 !Expression:0.6`), `!near` drier and full (`!Reverb:0.1
+!Expression:1`); both leave the dynamic as written.
+
 ### Ramps
 
 A ramp moves a value over time. The direction (`<` up, `>` down) follows

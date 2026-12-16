@@ -4325,3 +4325,11 @@ own; an algorithm's own values are tctx keys (`:density`), so the text needs non
 Settings are named as musicians speak. `!micro:` (short for micro-timing) is `!timing:`,
 `!humanization:` is `!humanize:`, `!durScale:` is `!augment:`; the short forms `!m:` and `!u:` are
 gone, `!h:` stays. Not `!delay:` for timing: in a studio a delay is an echo.
+
+## 2026-12-16: `!cresc`, `!dim`, `!near`, `!far` do what they say
+
+`!cresc` and `!dim` set a fixed volume (80, 30) at once; they are now the open ramps `!vol<` and
+`!vol>`. An open ramp leaves from the level in force in its own seq, where it took the outer
+context's and so jumped back (`!vol:40 c !vol< d` played `d` at the outer level). With no level
+after it a ramp stays flat: weighed, a default step, rejected as a level nobody wrote. `!near` and
+`!far` only centred the panning; they set reverb and expression, which leave the dynamics alone.

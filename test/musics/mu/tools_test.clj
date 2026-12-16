@@ -259,7 +259,7 @@
 
 (deftest the-retrograde-plays-backwards
   (is (= "[E4/8 D4 C4~ C4/4]" (top "[c4~ c8 d e] [R]")) "a tie turns round: on the note now before its partner")
-  (is (= "[F4/4\\volume:40 E4\\volume:50 D4\\volume:70 C4]" (top "[c !f d !vol< e f !pp] [R]"))
+  (is (= "[F4/4\\volume:50 E4\\volume:70 D4\\volume:70 C4]" (top "[c !f d !vol< e f !pp] [R]"))
       "what the instructions change is written into the notes, so it sounds backwards")
   (is (= "[!mf D4/4 C4]" (top "[!mf c d] [R]")) "a setting from the start stays one")
   (is (re-find #"jumps can't be played backwards" (top "[c d $ e DC] [R]")))
