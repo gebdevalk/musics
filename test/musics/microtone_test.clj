@@ -50,12 +50,12 @@
 
 (deftest notes-between-the-keys-are-grouped-by-their-bend
   (is (= [[nil [60 62]]] (ch/micro-groups [60 62])) "whole keys: one group, no bend")
-  (is (= [[9216 [60]]] (ch/micro-groups [241/4])) "a quarter of a semitone is a quarter of 4096 above the centre")
-  (is (= [[9216 [60 64]] [nil [67]] [7168 [62]]]
+  (is (= [[8277 [60]]] (ch/micro-groups [241/4])) "a semitone is 8192 / 24 above the centre")
+  (is (= [[8277 [60 64]] [nil [67]] [8107 [62]]]
          (ch/micro-groups [241/4 257/4 67 (- 62 1/4)]))
       "notes of one bend sound together, in order of first appearance")
   (is (= [[nil [60]]] (ch/micro-groups [60.0])) "a whole float is a whole key")
-  (is (= [[10240 [60]]] (ch/micro-groups [121/2])) "halfway goes to the key below, bent up"))
+  (is (= [[8363 [60]]] (ch/micro-groups [121/2])) "halfway goes to the key below, bent up"))
 
 (deftest a-bent-channel-goes-back-to-the-centre
   (let [pool (-> ch/empty-pool (ch/take-channel [:TA 0] [0 {10 64 :bend 9216}]) first)
@@ -79,7 +79,7 @@
         ons    (for [[_ c ch d1] msgs :when (= c ShortMessage/NOTE_ON)] [ch d1])
         range! (for [[_ c ch d1 d2] msgs :when (and (= c ShortMessage/CONTROL_CHANGE) (= d1 6))] [ch d2])]
     (is (= 3 (count (distinct (map first ons)))) "three bends (up 25, down 14, none): three channels")
-    (is (= #{9216 7619} (set (map second bends))) "9216 is 8192 + a quarter of 4096; 7619, 14 cents below")
+    (is (= #{8277 8144} (set (map second bends))) "a quarter of a semitone up; 14 cents below")
     (is (= (set (map first bends)) (set (map first range!))) "each bent channel was told the range first")
     (is (every? #(= ch/bend-range (second %)) range!))
     (is (= #{57 60 64} (set (map second ons))) "the keys themselves: A3, C4, E4")))
@@ -88,7 +88,7 @@
   (is (empty? (for [[_ c] (messages "[c d e f g]") :when (= c ShortMessage/PITCH_BEND)] c)) "no bend, no range")
   (testing "a note on a key after a bent one is bent back"
     (let [bends (for [[_ c _ d1 d2] (messages "[A3%25/4 A3]") :when (= c ShortMessage/PITCH_BEND)] (+ d1 (* 128 d2)))]
-      (is (= [9216 8192] bends) "the voice, alone on its channel, is bent back before the next note"))))
+      (is (= [8277 8192] bends) "the voice, alone on its channel, is bent back before the next note"))))
 
 (defn- sounded
   "The pitches of the notes x (mu text) plays."
@@ -382,7 +382,7 @@
         "a chord on one channel")
     (is (= [[:tune 1 just] [:on 1 64]] (filterv (comp #{:tune :on} first) (sent "[!tuning:just e%25]")))
         "cents still bend, on top")
-    (is (= [[:bend 1 (+ 8192 1024)]] (filterv (comp #{:bend} first) (sent "[!tuning:just e%25]"))))
+    (is (= [[:bend 1 8277]] (filterv (comp #{:bend} first) (sent "[!tuning:just e%25]"))))
     (is (empty? (filter (comp #{:tune} first) (sent "[c%25 e]"))) "no tuning, no message")
     (is (= [[:tune 1 (zipmap (range 12) (repeat -32))] [:on 1 60]] (sent "[!a4:432 c]")) "the A too")
     (is (= [[:tune 1 just] [:on 1 64] [:tune 1 {}] [:on 1 64]] (sent "[[!tuning:just e] e]"))

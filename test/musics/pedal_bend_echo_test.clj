@@ -48,14 +48,14 @@
 
 (deftest a-bend-is-the-pitch-wheel
   (is (= [] (bends "[c d]")))
-  (is (= [[0 12288]] (bends "[!bend:1 c d]")) "a semitone up, sent once")
-  (is (= [12288 8192] (map second (bends "[!bend:1 c !bend:0 d]"))))
-  (is (= [12288 8192] (map second (bends "[c\\bend:1 d]"))) "one note's own")
+  (is (= [[0 8533]] (bends "[!bend:1 c d]")) "a semitone up, sent once")
+  (is (= [8533 8192] (map second (bends "[!bend:1 c !bend:0 d]"))))
+  (is (= [8533 8192] (map second (bends "[c\\bend:1 d]"))) "one note's own")
   (let [glide (map second (bends "[!bend:0<1:1 c1 d]"))]
     (is (< 3 (count glide)) "moves while the note sounds")
     (is (apply < glide))
-    (is (= 12288 (last glide))))
-  (is (= [10240] (map second (bends "[!bend:0.25 c%25]"))) "added to what a pitch between keys needs"))
+    (is (= 8533 (last glide))))
+  (is (= [8362] (map second (bends "[!bend:0.25 c%25]"))) "added to what a pitch between keys needs"))
 
 (deftest an-echo-repeats-a-note
   (is (= 1 (count (strikes "[c]"))))
@@ -97,6 +97,10 @@
     (is (= [127 0] (pedals (played "[v: !tempo:240 !Pedal:1 c1]" down? true))) "at stop")
     (is (= [127 0] (pedals (played "[v: !tempo:300 !Pedal:1 c8]" down? false))) "as the voice ends")))
 
+(deftest the-engine-lifts-the-sostenuto
+  (let [log (played "[v: !tempo:300 !Sostenuto:1 c8]" (fn [log] (seq (ons log))) false)]
+    (is (= [127 0] (for [[c n v] log :when (and (= c ShortMessage/CONTROL_CHANGE) (= n 66))] v)))))
+
 (deftest the-engine-echoes-and-bends
   (let [log (played "[v: !tempo:300 !echo:0.05 c8]"
                     (fn [log] (and (= 4 (count (ons log)))
@@ -107,4 +111,25 @@
           (or (= c ShortMessage/NOTE_OFF) (zero? v)))
         "let go after the last of them, which may overlap"))
   (let [log (played "[v: !tempo:300 !bend:1 c8]" #(seq (ons %)) false)]
-    (is (some (fn [[c l m]] (and (= c ShortMessage/PITCH_BEND) (= 12288 (+ l (* 128 m))))) log))))
+    (is (some (fn [[c l m]] (and (= c ShortMessage/PITCH_BEND) (= 8533 (+ l (* 128 m))))) log))))
+
+(defn- control [text n]
+  (vec (for [[t c v] (sent text ShortMessage/CONTROL_CHANGE) :when (= c n)] [t v])))
+
+(deftest the-sostenuto-goes-down-once-the-note-sounds
+  (is (= [50 127] (first (control "[!Sostenuto:1 c d]" 66))))
+  (is (= [127 0] (map second (control "[!Sostenuto:1 c !Sostenuto:0 r]" 66))))
+  (is (= [] (control "[!Sostenuto:1 c]" 64)) "not the sustain pedal"))
+
+(deftest the-soft-pedal-and-the-sound-controls
+  (is (= [127 0] (map second (control "[!Soft:1 c !Soft:0 d]" 67))))
+  (doseq [[k n] {"Resonance" 71 "Release" 72 "Attack" 73 "Brightness" 74 "Decay" 75}]
+    (is (= [] (control (str "[!" k ":0.5 c]") n)) "0.5 is the instrument's own")
+    (is (= [127 64] (map second (control (str "[!" k ":1 c !" k ":0.5 d]") n))) k)))
+
+(deftest recede-and-approach-are-gradual
+  (let [cc (fn [text n] (keep #(get (:cc %) n) (filter #(= :note (:kind %)) (mt/events (mu text)))))]
+    (is (apply < (cc "[!recede c d e !far f]" 91)) "more reverb")
+    (is (apply > (cc "[!recede c d e !far f]" 11)) "softer")
+    (is (= [102 102 57 13] (cc "[!far c !approach d e !near f]" 91)) "drier, from where it was")
+    (is (apply <= (drop-last (cc "[!far c !approach d e !near f]" 11))))))

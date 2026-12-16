@@ -115,7 +115,7 @@ absolute octave: `c%25/4`. A fractional MIDI number is a note of its own inside 
 `64.5` (the decimal point is what makes it one: `[1 2 3]` stays data written without its quote, and
 a bare number at mu's top level is a number). Such a pitch is the exact ratio of semitones (`241/4`),
 prints as the nearest key and the cents (`C4%25`, whole cents; halfway prints on the key below), and
-sounds as a pitch bend on a channel of its own for each bend, the range (RPN 0, ±2 semitones) sent
+sounds as a pitch bend on a channel of its own for each bend, the range (RPN 0, ±24 semitones) sent
 first. In `'[ ]` data, whole and fractional numbers mix (`'[60.25 62]`).
 
 ```mus
@@ -212,10 +212,40 @@ lifts as that note starts and goes down again once the note sounds.
 The pedal moves where a note or a rest starts, and it is lifted when a voice ends or is stopped.
 Drums take none.
 
+**Sostenuto and soft pedal.** `!Sostenuto:1` holds the notes sounding where it is written, and
+only those, until `!Sostenuto:0`; written again it lets them go and holds the new ones.
+`!Soft:1` is the soft pedal (una corda).
+
+```
+[!Sostenuto:1 <C3 G3>1 C5/8 E5 G5 C6]  // the chord rings on under the short notes
+[!Soft:1 c e g !Soft:0 c e g]
+```
+
+**The instrument's sound.** `!Brightness:`, `!Resonance:`, `!Attack:`, `!Decay:` and `!Release:`,
+0 to 1, 0.5 the instrument's own. They and `!Soft:` are heard on Gervill; Fluidsynth ignores them
+with the same soundfont.
+
 **Pitch bend.** `!bend:1` bends a part up a semitone, `!bend:-2` down two, which is as far as it
 goes. Like expression it is followed while a note sounds, so a ramp is a glide: `[!bend:0<1:2 c1]`
 slides from c up to d. `c\bend:0.5` bends one note. On a note between the keys (`c%25`, a tuning
-sent as bend) the two add, up to the same two semitones.
+sent as bend) the two add.
+
+**Glissando and portamento.** Both are written on the note where the slide starts, and go to the
+next note of the same seq:
+
+```
+[c2\gliss e]          // c is held, c# d d# run over the last quarter of it, then e
+[c1\gliss:1 G4]       // the run fills the whole note; above 0 up to 1
+[c2\gliss:key G4]     // the notes of the key: c, d e f, then g
+[c2\port e]           // the pitch slides up to e over the last quarter of the note
+[c1\port:1 G4]        // over all of it; above 0 up to 1
+[<c e>2\gliss <d f#>] // a chord: each note to its own
+```
+
+`\glissando` is `\gliss`, as LilyPond writes it. A rest or the end of the seq after the note means
+no slide. A glissando plays separate notes; a portamento is the pitch wheel, so it reaches two
+octaves, and a chord slides only when all its notes move as far (otherwise it is played without,
+and says so). Drums take neither.
 
 **Echo.** `!echo:0.3` (also `!Echo:`), in seconds, 0 to 2, repeats each note three times that
 far apart, each at 0.6 of the loudness of the one before. It is read as the note starts, drums
@@ -403,6 +433,12 @@ converted to quarter-note BPM when parsed. Only an instrument takes a list
 (`!i:40,73`, or `\i:40,73` on one note): the note sounds once per
 instrument, each instrument on its own MIDI channel. The full list of named
 constants is `musics.common.music-data/instruction-context`.
+
+`!cresc` is `!vol<`, and `!dim` or `!decresc` is `!vol>`: from the level in force, gradually to the
+next one written (`!p c !cresc d e !ff f`). With no level after it, nothing changes. `!far` is
+wetter and softer (`!Reverb:0.8 !Expression:0.6`), `!near` drier and full (`!Reverb:0.1
+!Expression:1`); both leave the dynamic as written. `!recede` moves gradually that way and
+`!approach` the other, each to the next mark that sets them (`!recede c d e !far f`).
 
 ### Ramps
 

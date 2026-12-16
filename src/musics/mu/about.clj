@@ -85,8 +85,13 @@
     (str t " is a musical parameter (" (str/join "|" (distinct-ci (key-names k))) ") and " (appears :Assignment) ".")))
 
 (defn- mark [t]
-  (for [[k [ctx-key v]] data/instruction-context :when (same? t (name k))]
-    (str "!" (name k) " is a mark (it sets " (name ctx-key) " to " v ") and " (appears :BangConst) ".")))
+  (for [[k pairs] data/instruction-context :when (same? t (name k))
+        :let [does (for [[ctx-key v] (partition 2 pairs)]
+                     (case v
+                       "<" (str "raises " (name ctx-key) " to the next level written")
+                       ">" (str "lowers " (name ctx-key) " to the next level written")
+                       (str "sets " (name ctx-key) " to " v)))]]
+    (str "!" (name k) " is a mark (it " (str/join " and " does) ") and " (appears :BangConst) ".")))
 
 (defn- word [st t]
   (for [[ns ws] (sort-by key (:ns st)) [w entry] ws
@@ -199,10 +204,14 @@
   [n]
   (let [t (str/trim (str n))
         ctxs (or (seq (map #(clojure.core/name (:name %)) (parameters t)))
-                 (some (fn [[k [c _]]] (when (same? t (name k)) [(name c)])) data/instruction-context))
+                 (some (fn [[k pairs]] (when (same? t (name k)) (map (comp name first) (partition 2 pairs))))
+                       data/instruction-context))
         ms (when ctxs
              (sort-by (fn [[k [_ v]]] (if (number? v) [0 v "" (name k)] [1 0 (str v) (name k)]))
-                      (filter (fn [[_ [c _]]] (some #(same? (name c) %) ctxs)) data/instruction-context)))]
+                      (for [[k pairs] data/instruction-context
+                            [c v] (partition 2 pairs)
+                            :when (some #(same? (name c) %) ctxs)]
+                        [k [c v]])))]
     (cond
       (str/blank? t) "marks <name>: the marks that set a musical parameter, by value -- marks tempo"
       (seq ms) (str/join " " (for [[k _] ms] (str "!" (name k))))

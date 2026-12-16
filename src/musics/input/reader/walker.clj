@@ -405,6 +405,24 @@
 
 (declare setting-key!)
 
+(def ^:private slide-names #{"gliss" "glissando" "port"})
+
+(defn- slide-override
+  "{:gliss :chromatic|:key|fraction} or {:port fraction} for a note's \\gliss or \\port, arg
+   what is written after a :, if anything. A fraction is the part of the note, at its end,
+   that slides; a quarter when none is written."
+  [name arg]
+  (let [port? (= name "port")
+        key?  (and (not port?) (= arg "key"))
+        f     (when (and arg (not key?)) (try (double (read-string arg)) (catch Exception _ 0.0)))]
+    (when (and f (not (and (< 0.0 f) (<= f 1.0))))
+      (throw (ex-info (str "\\" name ":" arg " -- the part of the note that slides, above 0 up to 1"
+                           (when-not port? ", or key for the notes of the key"))
+                      {:value arg})))
+    (if port?
+      {:port (or f 0.25)}
+      {:gliss (cond key? :key f f :else :chromatic)})))
+
 (defn- extract-overrides
   "A note's own values for context keys, over the context's: its
    \\name:value Modifiers (c4\\vol:90\\i:40 -> {:volume 90 :instrument 40},
@@ -415,9 +433,14 @@
   (not-empty
    (merge
     (when (find-child children :Swell) {:swell true})
+    (when-let [[_ name] (find-child children :Slide)] (slide-override name nil))
+    (into {} (for [[_ [_ name] val-node] (find-all-children children :Modifier)
+                   :when (slide-names name)]
+               (slide-override name (apply str (filter string? (flatten val-node))))))
     (into {} (for [[_ [_ mark]] (find-all-children children :Dynamic)]
                [:volume (leaf/resolve-dynamic mark)]))
     (into {} (for [[_ [_ name] val-node] (find-all-children children :Modifier)
+                   :when (not (slide-names name))
                    :let [k (setting-key! name)]]
                [k (modifier-value k val-node)])))))
 
@@ -521,6 +544,13 @@
   [ctx key time]
   (when-let [env (clojure.core/get @(:envelopes-atom ctx) (name key))]
     (c/env-get env time)))
+
+;; An open ramp: it leaves from the level in force and goes to the next one written.
+(defn- start-ramp!
+  [ctx chain ctx-key time ip]
+  (when-let [from (or (ctx-local-value ctx ctx-key time)
+                      (c/ambient-value (rest chain) (name ctx-key)))]
+    (c/ctx-append ctx (name ctx-key) time from ip)))
 
 ;; ============================================================
 ;; StructValue extraction  !name:(v1 v2 ...)
@@ -1118,8 +1148,10 @@
             ctx    (flat/current-context state)
             t      (point-time state children)
             state' (flat/append-child state obj)]
-        (when-let [[ctx-key ctx-val] (data/instruction-context kw)]
-          (c/ctx-append ctx (name ctx-key) t ctx-val :fixed))
+        (doseq [[ctx-key ctx-val] (partition 2 (data/instruction-context kw))]
+          (if (#{"<" ">"} ctx-val)
+            (start-ramp! ctx (flat/current-context-chain state) ctx-key t (resolve-ip nil ctx-val))
+            (c/ctx-append ctx (name ctx-key) t ctx-val :fixed)))
         state')
       state)))
 
@@ -1137,10 +1169,11 @@
             ;; be an Assignment-style name, which walk-assignment writes
             ;; under its canonical alias (!vol:80/!v:80 both -> :volume),
             ;; so invalidation must canonicalize the same way.
-            ctx-key (if-let [[k _] (data/instruction-context kw)]
-                      k
-                      (setting-key! name-val))]
-        (c/ctx-invalidate ctx (name ctx-key) t)
+            ctx-keys (if-let [pairs (data/instruction-context kw)]
+                       (map first (partition 2 pairs))
+                       [(setting-key! name-val)])]
+        (doseq [k ctx-keys]
+          (c/ctx-invalidate ctx (name k) t))
         state')
       state)))
 
@@ -1221,10 +1254,8 @@
                             :key  (keyword name-val)
                             :val  (str "ramp" dir)
                             :raw  (str "!" name-val dir curve)}
-                    state' (flat/append-child state obj)
-                    amb    (c/ambient-value (rest chain) (name ctx-key))]
-                (when amb
-                  (c/ctx-append ctx (name ctx-key) t amb ip))
+                    state' (flat/append-child state obj)]
+                (start-ramp! ctx chain ctx-key t ip)
                 state')))
 
           :TempoMark

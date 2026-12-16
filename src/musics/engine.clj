@@ -136,16 +136,16 @@
     @r))
 
 (defn- lift-pedals!
-  "Lift the pedal where the voice at path holds it down."
-  [eng path]
+  "Lift the pedals among controls where the voice at path holds them down."
+  [eng path controls]
   (let [r (volatile! nil)]
-    (swap! (:channels eng) (fn [pool] (let [[pool chs] (channels/lift-pedals pool path)] (vreset! r chs) pool)))
-    (doseq [ch @r] (send-midi-cc! (:fs eng) ch channels/pedal-cc 0))))
+    (swap! (:channels eng) (fn [pool] (let [[pool lifted] (channels/lift-pedals pool path controls)] (vreset! r lifted) pool)))
+    (doseq [[ch n] @r] (send-midi-cc! (:fs eng) ch n 0))))
 
 (defn- release-voice-channel!
-  "Release every channel (one per layer) the voice at path holds, its pedal lifted."
+  "Release every channel (one per layer) the voice at path holds, its pedals lifted."
   [eng path]
-  (lift-pedals! eng path)
+  (lift-pedals! eng path channels/holding-ccs)
   (swap! (:channels eng) channels/release-voice path))
 
 ;; ============================================================
@@ -194,7 +194,7 @@
                  (when-not (:tied e)
                    (off! end held)
                    (swap! open dissoc (:path e))))
-        (= :rest (:kind e)) (when (and (:pedal e) (< (:pedal e) 64))
+        (= :rest (:kind e)) (when (seq (:lift e))
                               (add! eng {:at at :prio 1 :top top :type :lift :e e}))
         :else (let [[offset vel] (resolve/humanize e rand)
                     e   (assoc e :velocity vel)
@@ -342,7 +342,7 @@
       :off (note-off! eng top action)
       :control (move! eng action)
       :echo (repeat! eng top action)
-      :lift (lift-pedals! eng (:path e))
+      :lift (lift-pedals! eng (:path e) (:lift e))
       :voice
       (if (= :start (:phase e))
         (swap! (:voices eng) update (:path e) merge

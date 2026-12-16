@@ -167,12 +167,12 @@
                          (if (= n :bend)
                            (bend! tr ch v (tick (+ start secs)))
                            (.add tr (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch n v) (tick (+ start secs)))))))))
-        lift!    (fn [path at]
-                   (let [[p chs] (channels/lift-pedals @pool path)]
+        lift!    (fn [path controls at]
+                   (let [[p lifted] (channels/lift-pedals @pool path controls)]
                      (reset! pool p)
-                     (doseq [ch chs]
+                     (doseq [[ch n] lifted]
                        (.add ^Track (@tracks path)
-                             (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch channels/pedal-cc 0) at)))))
+                             (MidiEvent. (short-msg ShortMessage/CONTROL_CHANGE ch n 0) at)))))
         release! (fn [path at]
                    (doseq [[tr ch p on] (@open path)]
                      (note-off! tr ch p on at))
@@ -182,7 +182,7 @@
       (cond
         (and (= kind :voice) (= phase :end))
         (do (release! path (tick (max 0.0 t)))
-            (lift! path (tick (max 0.0 t)))
+            (lift! path channels/holding-ccs (tick (max 0.0 t)))
             (swap! pool channels/release-voice path))
 
         ;; the note after a tied one goes on (its pitch is not used); the one that is not tied ends it
@@ -190,8 +190,8 @@
         (do (moves! (@held path) (max 0.0 t) e true)
             (when-not tied (release! path (tick (max 0.0 (+ t dur-played))))))
 
-        (and (= kind :rest) (:pedal e) (< (:pedal e) 64))
-        (lift! path (tick (max 0.0 t)))
+        (and (= kind :rest) (seq (:lift e)))
+        (lift! path (:lift e) (tick (max 0.0 t)))
 
         (and (#{:note :drum} kind) (seq pitches))
         (let [^Track tr (or (@tracks path) ((swap! tracks assoc path (.createTrack s)) path))

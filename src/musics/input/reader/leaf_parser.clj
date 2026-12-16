@@ -325,7 +325,13 @@
   "A note's :overrides as \\name:value Modifiers (c4\\volume:90), and \\swell."
   [overrides]
   (apply str (for [[k v] (sort-by key overrides)]
-               (if (= k :swell) "\\swell" (str "\\" (name k) ":" (value->mus v))))))
+               (case k
+                 :swell "\\swell"
+                 :gliss (cond (= v :key) "\\gliss:key"
+                              (number? v) (str "\\gliss:" (if (== v (long v)) (long v) v))
+                              :else "\\gliss")
+                 :port  (if (== v 0.25) "\\port" (str "\\port:" (if (== v (long v)) (long v) v)))
+                 (str "\\" (name k) ":" (value->mus v))))))
 
 (defn- modifiers->mus
   "A note's ornament and tremolo as written after it: \\trill, :16."

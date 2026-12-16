@@ -41,6 +41,9 @@
    :vibrato        {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "vibrato depth, 0 none to 1; the modulation wheel, controller 1"}
    :expression     {:type :double :min 0.0  :max 1.0   :default 1.0 :scale :linear :doc "loudness that can change while a note sounds, controller 11; 1 is full"}
    :pedal          {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "sustain pedal, controller 64; down from 0.5"}
+   :sostenuto      {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "sostenuto pedal, controller 66; down from 0.5"}
+   :soft           {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "soft pedal, controller 67; down from 0.5"}
+   :sound          {:type :double :min 0.0  :max 1.0   :default 0.5 :scale :linear :doc "a control of the instrument's sound; 0.5 leaves it as it is"}
    :articulation   {:type :double :min 0.2  :max 2.0   :default 0.9 :scale :linear :doc "sounding fraction of a note's duration"}
    :bend           {:type :double :min -2.0 :max 2.0   :default 0.0 :scale :linear :doc "pitch bend, semitones"}
    :humanize   {:type :double :min 0.0  :max 1.0   :default 0.0 :scale :linear :doc "random spread of onset and velocity; :spread is how far, either way, at 1.0"
@@ -722,13 +725,14 @@
 ;; ============================================================
 
 (def instruction-context
-  "Map of !BANG_CONST keyword -> [context-key value].
+  "Map of !BANG_CONST keyword -> [context-key value], or [key value key value] for a mark that
+   sets two. A volume of \"<\" or \">\" is a ramp that way, to the next level written.
    Merges dynamics, tempo-markings, and manual entries."
   (merge
    (into {} (for [[k v] dynamics]       [k [:volume v]]))
    (into {} (for [[k v] tempo-markings] [k [:Tempo v]]))
-   ;; Dynamic changes (TODO: replace with envelope ramps)
-   {:cresc [:volume 80] :decresc [:volume 30] :dim [:volume 30]}
+   ;; Dynamic changes
+   {:cresc [:volume "<"] :decresc [:volume ">"] :dim [:volume ">"]}
    ;; Meter
    {:commonTime  [:Meter "4/4"]  :cutTime  [:Meter "2/2"]}
    ;; Swing / feel
@@ -740,8 +744,13 @@
     :right      [:panning 1.0]}
    ;; Stage position (panning proxy)
    {:stageLeft    [:panning -0.7]  :stageCenter [:panning 0.0]
-    :stageRight   [:panning 0.7]
-    :near         [:panning 0.0]   :far         [:panning 0.0]}))
+    :stageRight   [:panning 0.7]}
+   ;; Distance: a far part is wetter and softer, its dynamics kept
+   {:near         [:Reverb 0.1 :Expression 1.0]
+    :far          [:Reverb 0.8 :Expression 0.6]}
+   ;; the same two as ramps, to the next mark that sets them
+   {:recede       [:Reverb "<" :Expression ">"]
+    :approach     [:Reverb ">" :Expression "<"]}))
 
 ;; ============================================================
 ;; 10. KEYS

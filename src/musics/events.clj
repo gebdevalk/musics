@@ -293,6 +293,23 @@
               (recur (mark out run) (inc i) [])
               :else (recur out (inc i) run))))))))
 
+(defn- slides
+  "nodes with, on each note marked \\gliss or \\port, the pitches it slides to (:slide-to):
+   those of the next note, when a note is what comes next."
+  [nodes chain st]
+  (if-not (some #(or (:gliss (:overrides %)) (:port (:overrides %))) nodes)
+    nodes
+    (let [nodes (vec nodes)
+          timed (fn [n] (or (d/pitched? n) (d/rest? n) (d/drum? n) (d/skeleton? n) (d/iterator? n)
+                            (d/pattern? n) (d/track? n) (d/container? n)))]
+      (vec (map-indexed
+            (fn [i n]
+              (let [to (when (and (d/pitched? n) (or (:gliss (:overrides n)) (:port (:overrides n))))
+                         (first (filter timed (subvec nodes (inc i)))))]
+                (cond-> n
+                  (and to (d/pitched? to)) (assoc :slide-to (:pitches (r/rekey to chain (:onset st)))))))
+            nodes)))))
+
 (defn- walk-children
   "nodes in turn; an override marker (a context written in the sequence)
    goes in front of the chain for everything after it."
@@ -357,7 +374,11 @@
   (cond
     (d/pitched? part)
     (let [part (r/rekey part chain (:onset st))]
-      (fire-all (mapcat #(orn/expand % chain) (apply-wall st chain [part])) chain st k))
+      (fire-all (mapcat #(if (:slide-to %)
+                           (orn/slide % (r/key-at % chain (:onset st)))
+                           (orn/expand % chain))
+                        (apply-wall st chain [part]))
+                chain st k))
 
     (or (d/rest? part) (d/drum? part) (d/skeleton? part))
     (fire-all (apply-wall st chain [part]) chain st k)
@@ -399,7 +420,7 @@
                     children (apply-wall st chain (compose/play-order part (d/children (:repo st) part) n (compose/voice-seed (:path st))))]
                 (if (= :PAR (:type part))
                   (walk-par children chain st k')
-                  (walk-seq part (swell-ties children) outer chain st k'))))))
+                  (walk-seq part (slides (swell-ties children) chain st) outer chain st k'))))))
 
     :else (k st)))
 

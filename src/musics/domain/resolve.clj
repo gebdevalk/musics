@@ -163,6 +163,11 @@
                       {:degree n :pitch p})))
     (assoc part :pitches pitches :degree-key (or to degree-key))))
 
+(defn key-at
+  "The Key in force where leaf sounds."
+  [part ctx-chain structural-time]
+  (get (c/sample-many (chain-links part ctx-chain structural-time) {"Key" nil} structural-time) "Key"))
+
 (defn rekey
   "part with its pitches read under the key it is played in: a leaf
    keeps the Key its bare letters were resolved against (:key, see
@@ -262,7 +267,9 @@
   {:instrument (dflt :instrument) :transposition (dflt :semitones)
    :octave (dflt :octave) :panning (dflt :panning)
    :tuning nil :a4 nil :Key nil :Reverb (dflt :reverb) :Chorus (dflt :chorus) :Vibrato (dflt :vibrato)
-   :Expression (dflt :expression) :Pedal (dflt :pedal) :bend (dflt :bend) :Echo (dflt :echo)})
+   :Expression (dflt :expression) :Pedal (dflt :pedal) :bend (dflt :bend) :Echo (dflt :echo)
+   :Sostenuto (dflt :sostenuto) :Soft (dflt :soft)
+   :Brightness (dflt :sound) :Resonance (dflt :sound) :Attack (dflt :sound) :Decay (dflt :sound) :Release (dflt :sound)})
 
 (defn- as-strings
   "m with its keyword keys as the strings a context stores them under."
@@ -450,19 +457,27 @@
                         e))))))
 
 (defn- bend-ramp
-  "The pitch bend through a note: the !bend: in force, in semitones."
-  [resolved structural-time sampled]
-  (ramp resolved structural-time sampled "bend" (dflt :bend) (:bend sampled)
-        (fn [_ semitones]
-          (int (max 0 (min 16383 (Math/round (+ (double ch/bend-centre)
-                                                 (* semitones (/ ch/bend-centre ch/bend-range))))))))))
+  "The pitch bend through a note: the !bend: in force, in semitones, and under \\port the slide
+   to the next note, there a step before this one ends."
+  [{:keys [part] :as resolved} structural-time {:keys [dur-played] :as sampled}]
+  (let [{:keys [semitones fraction]} (:port part)
+        step (/ ramp-step (max ramp-step (double dur-played)))
+        slid (fn [x]
+               (if semitones
+                 (* semitones (max 0.0 (min 1.0 (/ (- x (- 1.0 fraction)) (max 1e-9 (- fraction step))))))
+                 0.0))]
+    (ramp resolved structural-time sampled "bend" (dflt :bend) (:bend sampled)
+          (fn [x bend]
+            (int (max 0 (min 16383 (Math/round (+ (double ch/bend-centre)
+                                                   (* (+ bend (slid x)) (/ ch/bend-centre ch/bend-range)))))))))))
 
 (defn- pedal-ramp
-  "[start ramp] of the sustain pedal for a note: down or up as !Pedal: says. Written down again
-   at this note, the pedal is changed: up as the note starts, down once it sounds."
-  [{:keys [chain-links]} structural-time {:keys [Pedal dur-played]}]
-  (let [v (cc-value Pedal)]
-    (if (and (>= v 64) (c/written-at? chain-links "Pedal" structural-time))
+  "[start ramp] of the pedal k (!Pedal:, !Sostenuto:) for a note: down or up as it says.
+   Written down at this note, it is changed: up as the note starts, down once it sounds, so the
+   sostenuto holds this note."
+  [{:keys [chain-links]} structural-time {:keys [dur-played] :as sampled} k]
+  (let [v (cc-value (get sampled (keyword k)))]
+    (if (and (>= v 64) (c/written-at? chain-links k structural-time))
       [0 [[0.0 0] [(min 0.05 (/ (double dur-played) 2)) v]]]
       [v [[0.0 v]]])))
 
@@ -499,7 +514,11 @@
         start      (second (first swelled))
         bends      (bend-ramp resolved structural-time sampled)
         bend       (second (first bends))
-        [pedal pedals] (pedal-ramp resolved structural-time sampled)]
+        [pedal pedals] (pedal-ramp resolved structural-time sampled "Pedal")
+        [sost sosts]   (pedal-ramp resolved structural-time sampled "Sostenuto")
+        controls   (into [[ch/reverb-cc Reverb] [ch/chorus-cc Chorus] [ch/vibrato-cc Vibrato]
+                          [ch/soft-cc (:Soft sampled)]]
+                         (for [[k n] ch/sound-ccs] [n (get sampled (keyword k))]))]
     {:onset      onset
      :channel    channel
      :pitches    pitches
@@ -508,13 +527,14 @@
      :dur-played dur-played
      :program    program
      :tied       (boolean (:tied part))
-     :cc         (cond-> (with-controls {cc-panning panning-cc} [[ch/reverb-cc Reverb] [ch/chorus-cc Chorus] [ch/vibrato-cc Vibrato]])
+     :cc         (cond-> (with-controls {cc-panning panning-cc} controls)
                    offsets (assoc :tune offsets)
                    (not= start (ch/control-defaults ch/expression-cc)) (assoc ch/expression-cc start)
                    (not= bend ch/bend-centre) (assoc :bend bend)
-                   (pos? pedal) (assoc ch/pedal-cc pedal))
+                   (pos? pedal) (assoc ch/pedal-cc pedal)
+                   (pos? sost) (assoc ch/sostenuto-cc sost))
      ;; what moves while the note sounds; its first value is for a note a tie carries on
-     :moving     {ch/expression-cc swelled, :bend bends, ch/pedal-cc pedals}
+     :moving     {ch/expression-cc swelled, :bend bends, ch/pedal-cc pedals, ch/sostenuto-cc sosts}
      :echo       Echo
      :meter      meter
      :partial    partial
@@ -528,8 +548,8 @@
 
 (defn- resolve-rest
   [{:keys [part chain-links]} onset structural-time]
-  (let [{:keys [dur-secs dur-played meter partial timing humanize Pedal]}
-        (resolve-common part chain-links structural-time {"Pedal" (dflt :pedal)})]
+  (let [{:keys [dur-secs dur-played meter partial timing humanize Pedal Sostenuto]}
+        (resolve-common part chain-links structural-time {"Pedal" (dflt :pedal) "Sostenuto" (dflt :sostenuto)})]
     {:onset      onset
      :channel    nil    ;; no MIDI output, duration drives clock only
      :pitches    []
@@ -539,7 +559,7 @@
      :program    0
      :tied       (boolean (:tied part))
      :cc         {}
-     :pedal      (cc-value Pedal)
+     :lift       (vec (for [[n v] [[ch/pedal-cc Pedal] [ch/sostenuto-cc Sostenuto]] :when (< (cc-value v) 64)] n))
      :meter      meter
      :partial    partial
      :timing         timing

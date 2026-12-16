@@ -4325,3 +4325,42 @@ own; an algorithm's own values are tctx keys (`:density`), so the text needs non
 Settings are named as musicians speak. `!micro:` (short for micro-timing) is `!timing:`,
 `!humanization:` is `!humanize:`, `!durScale:` is `!augment:`; the short forms `!m:` and `!u:` are
 gone, `!h:` stays. Not `!delay:` for timing: in a studio a delay is an echo.
+
+## 2026-12-16: `!cresc`, `!dim`, `!near`, `!far` do what they say
+
+`!cresc` and `!dim` set a fixed volume (80, 30) at once; they are now the open ramps `!vol<` and
+`!vol>`. An open ramp leaves from the level in force in its own seq, where it took the outer
+context's and so jumped back (`!vol:40 c !vol< d` played `d` at the outer level). With no level
+after it a ramp stays flat: weighed, a default step, rejected as a level nobody wrote. `!near` and
+`!far` only centred the panning; they set reverb and expression, which leave the dynamics alone.
+
+## 2026-12-16: `\gliss` and `\port`
+
+A glissando is heard in steps, so it is expanded into notes as an ornament is; a portamento is a
+continuous slide, so it is the pitch bend. Both take their length from the note they are on and
+need the next note, which `musics.events` hands them (`:slide-to`). The bend range went from 2 to
+24 semitones for it (a step of the 14 bits is under a third of a cent); `!bend:` keeps its own
+limit of 2. Weighed: MIDI's portamento controllers (5, 65, 84), not measured on either synth; a
+channel for each note of a chord whose notes move unalike, not built. `\gliss:key` and `\port:1`
+parse as modifiers, not by a rule of their own: keeping `Modifier` from reading them shifted the
+grammar's choice between `D4` as an octave and as a quarter note before a modifier.
+
+## 2026-12-16: a digit after a capital is its octave
+
+`D4` is D in octave 4, as long as the note before it, never a quarter-note D. The grammar allowed
+both readings and the parser's choice decided, which a change elsewhere could flip. `Pitch` now
+takes a capital without an octave only where no lone 1-8 follows. The same way `type` of a data
+list is no single note letter, so `'[C D E]` is three pitches. A quarter-note C without an octave
+is not written `C4`: give the octave (`C4/4`).
+
+## 2026-12-16: the other pedals and the sound controls
+
+`!Sostenuto:` (66), `!Soft:` (67) and `!Brightness:`, `!Resonance:`, `!Attack:`, `!Decay:`,
+`!Release:` (74, 71, 73, 75, 72). Sostenuto holds what is down when it goes down, so like a pedal
+change it is pressed 50 ms after the note it is written on. All but sostenuto do nothing on
+Fluidsynth (measured from rendered files); they were left out for that before, and are in now:
+Gervill is the synth designed for, and a difference between the two is accepted.
+
+The run of a glissando takes the last quarter of the note, as a portamento does (`\gliss:1` all of
+it): spread over the whole note, the steps of a long one were too slow to hear as a slide. A fixed
+speed for each step was the other way; it would not fit a wide slide on a short note.

@@ -64,11 +64,11 @@
 (defn- instructions
   "Every ! instruction (!mf, !allegro, !swing) that typed begins."
   [typed]
-  (for [[k [key v]] (sort-by key data/instruction-context)
+  (for [[k pairs] (sort-by key data/instruction-context)
         :let [n (name k)]
         ;; a kebab-case name has a camelCase twin; ! can't write a hyphen
         :when (and (not (str/includes? n "-")) (str/starts-with? (str/lower-case n) (str/lower-case typed)))]
-    {:name n :descr (str (name key) " " v)}))
+    {:name n :descr (str/join ", " (for [[key v] (partition 2 pairs)] (str (name key) " " v)))}))
 
 (def ^:private articulation-names
   "musics.ebnf's ArticulationName, a note's \\staccato."
