@@ -89,7 +89,7 @@ from (`"note-60"`).
 
 Per note, `resolve` samples one batch of context keys:
 - for every leaf, rest and drum: `:Tempo :volume :Meter :Partial
-  :durScale :micro :humanization`;
+  :augment :timing :humanize`;
 - for a Leaf, also `:instrument :transposition :octave :panning`;
 - `:articulation` unless the leaf carries its own;
 - `:key :accidentals` (for respelling).

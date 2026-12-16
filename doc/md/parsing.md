@@ -217,7 +217,7 @@ goes. Like expression it is followed while a note sounds, so a ramp is a glide: 
 slides from c up to d. `c\bend:0.5` bends one note. On a note between the keys (`c%25`, a tuning
 sent as bend) the two add, up to the same two semitones.
 
-**Delay.** `!Delay:0.3` (also `!delay:`), in seconds, 0 to 2, repeats each note three times that
+**Echo.** `!echo:0.3` (also `!Echo:`), in seconds, 0 to 2, repeats each note three times that
 far apart, each at 0.6 of the loudness of the one before. It is read as the note starts, drums
 have it too, and a tied note has none.
 

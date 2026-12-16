@@ -7,8 +7,8 @@
 ;; micro
 ;; ============================================================
 
-;; Timing feel of a fixed pattern (swing, pocket), not its content. Unrelated to the :micro and
-;; :humanization context keys, which delay a note as it plays.
+;; Timing feel of a fixed pattern (swing, pocket), not its content. Unrelated to the :timing and
+;; :humanize context keys, which delay a note as it plays.
 
 (defn swing
   "Swung onset timings (in beat-duration units, not seconds) of
@@ -72,7 +72,7 @@
 (defn pocket
   "pocket-groove for notes: each note laid back by pocket-depth
    seconds, 20% more per sixteenth into its beat (a quarter), written
-   as the note's own :micro (as c4\\micro:0.05 would). Rests pass
+   as the note's own :timing (as c4\\timing:0.05 would). Rests pass
    as they are."
   {:algo {:short :pocket :in [:leaf] :out :leaf
           :params {:pocket-depth {:type :double :min 0.0 :max 0.5 :default 0.05 :doc "seconds laid back"}}}}
@@ -82,7 +82,7 @@
            (if (d/rest? leaf)
              leaf
              (let [sixteenths (int (* 16 (mod at 1/4)))]
-               (assoc-in leaf [:overrides :micro] (* pocket-depth (+ 1.0 (* 0.2 sixteenths)))))))
+               (assoc-in leaf [:overrides :timing] (* pocket-depth (+ 1.0 (* 0.2 sixteenths)))))))
          leaves onsets)))
 
 (comment

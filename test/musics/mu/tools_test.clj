@@ -901,7 +901,7 @@
   (is (= "50" (top "[c d] :volume setting")) "the default is a whole number")
   (is (= "70" (top "[c d] !volume:70.0 with :volume setting")) "a decimal is the whole number it is")
   (is (= "73" (top "[c d] !volume:72.5 with :volume setting")))
-  (is (= "70" (top "[c d] !bogus:70 with :bogus setting")) "a custom key has no range")
+  (is (re-find #"bogus is no setting" (top "[c d] !bogus:70 with")) "a name that is no setting")
   (is (= "[!swingUnit:16 C4/4 D4]" (top "[c d] !swingUnit:16 with")) "a log-scale key's range is a slider's, not a rule"))
 
 (deftest the-element-words-keep-the-settings-of-a-line

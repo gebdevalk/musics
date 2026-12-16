@@ -128,8 +128,8 @@
    channel of its own while one is free, its program and CC sent only as
    they change, and gives it back when it ends. A :drum keeps channel 9. A :program
    vector (!i:40,73) plays the note once per program, each on its channel.
-   A note starts at :t + :micro -- early is fine here -- moved and its
-   velocity varied by :humanization (musics.domain.resolve/humanize,
+   A note starts at :t + :timing -- early is fine here -- moved and its
+   velocity varied by :humanize (musics.domain.resolve/humanize,
    seeded by seed), and stops :dur-played later, unless :tied."
   [events & {:keys [seed] :or {seed 0}}]
   (let [s      (Sequence. Sequence/PPQ ticks-per-sec)
@@ -329,7 +329,7 @@
 (defn render
   "Write what (play form) would perform to a MIDI file, no clock
    involved; returns the File. :until (seconds) cuts endless material
-   off; :algo as play; :seed for :humanization's jitter.
+   off; :algo as play; :seed for :humanize's jitter.
      (render :verse \"verse.mid\")"
   [form file & {:keys [until algo seed] :or {seed 0}}]
   (reg/log! :render)

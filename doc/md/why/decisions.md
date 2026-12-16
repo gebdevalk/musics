@@ -4292,7 +4292,7 @@ each has its octave complement). Left out: Nedo as a scale (a mode must start wi
 a 22-shruti list (the lists in use differ and none could be checked), Bohlen-Pierce (its period is
 not the octave).
 
-## 2026-12-16: pedal, bend, delay
+## 2026-12-16: pedal, bend, echo
 
 The three settings a musician would expect to hear. `!Pedal:` is controller 64 read where a note or
 rest starts. A pedal held over a change of chord is useless without a way to lift and press at
@@ -4303,7 +4303,25 @@ change), `!Pedal:0` then `!Pedal:1` on the next note (the chord at the change is
 `!bend:` is the pitch wheel, not an addition to the pitch, so that a ramp glides a sounding note;
 it adds to the bend a pitch between the keys needs, within the range of 2 semitones.
 
-`!Delay:` is done by the program, General MIDI having no delay: the repeats strike the keys the
+`!echo:` is done by the program, General MIDI having none (it is not called delay, which reads as a shift
+in time: that is `!micro:`): the repeats strike the keys the
 note took, on its channels, without claiming one, so a voice may end before its echo does. The
 number of repeats and their decay are fixed until a piece wants them set. Seconds, not note
 values, as the setting was declared.
+
+## 2026-12-16: settings nothing read are gone
+
+Removed: `!Algorithm:`, `!Form:`, `!Orchestration:`, `!QuantMode:`, `!Scale:`, `!Voice:`,
+`!Width:`, `!Chord:`, `!conformity:`, `!density:`, `!quantStrength:`, `!rate:`, `!window:`, with the style
+marks `!jazz`, `!latin`, `!rock`, `!classical` and `!swingFeel`, which only set `!Algorithm:`.
+Playback read none. An algorithm takes density, window and rate as arguments or from the tctx
+(`:density`); the key carries the scale; panning is the stereo setting. A name that is no
+setting is refused (`!name:value`, `\name:value`, `!/name`), where it was kept in the context and
+never read: a typo (`!Padel:1`) said nothing. Weighed: a warning, keeping values of the writer's
+own; an algorithm's own values are tctx keys (`:density`), so the text needs none.
+
+## 2026-12-16: `timing`, `humanize`, `augment`
+
+Settings are named as musicians speak. `!micro:` (short for micro-timing) is `!timing:`,
+`!humanization:` is `!humanize:`, `!durScale:` is `!augment:`; the short forms `!m:` and `!u:` are
+gone, `!h:` stays. Not `!delay:` for timing: in a studio a delay is an echo.

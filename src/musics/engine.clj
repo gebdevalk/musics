@@ -16,7 +16,7 @@
    change is heard once the sender reads that far: a live voice's
    new inputs, or a schedule-tx! cutover (decided as the
    boundary is computed, a lookahead before it sounds -- one armed
-   later than that catches the voice's next crossing). A note's :micro
+   later than that catches the voice's next crossing). A note's :timing
    may move it early, by at most the lookahead.
 
    The sender holds :lock while it reads streams and performs actions;
@@ -166,7 +166,7 @@
     (add! eng {:at (+ on (secs->ns secs)) :prio 1 :top top :type :control :box box :cc n :value v})))
 
 (defn- echo!
-  "Queue the repeats !Delay: makes of e, a note or drum struck at on: each sounds again what the
+  "Queue the repeats !Echo: makes of e, a note or drum struck at on: each sounds again what the
    note's box holds, softer, on the channels it took."
   [eng top on box e]
   (doseq [[secs velocity] (resolve/echoes e)

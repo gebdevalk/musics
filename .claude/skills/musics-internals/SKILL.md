@@ -536,7 +536,7 @@ runs (`musics.engine/schedule-tx!`). No clock, `core.async`, MIDI or
 `*engine*`.
 
 `musics.midi.file/render` writes a form to a `.mid` file through it
-(`:until` seconds for endless material, `:seed` for `:humanization`);
+(`:until` seconds for endless material, `:seed` for `:humanize`);
 mu's `render` (`x "x.mid" render`, seconds for endless music) writes a
 value.
 
@@ -549,7 +549,7 @@ started on demand, stopped when nothing is left) repeatedly takes
 `:lock`, reads every stream up to `:lookahead-ns` (100 ms by default,
 `(engine fs repo root-id lookahead-ms)`) ahead of now, turns what it
 reads into timed actions in one priority queue — note-on (at `:t` plus
-`:micro`, with `:humanization`'s spread of onset and velocity), note-off (`:dur-played` later,
+`:timing`, with `:humanize`'s spread of onset and velocity), note-off (`:dur-played` later,
 none for a tied note), `:section`/`:bar`/`:mark` signals, voice
 start/end — and performs each as it comes due, parking until the next
 one. At one moment a note-off goes before signals, and signals before a
@@ -593,7 +593,7 @@ note-on, so a repeated pitch is released before it sounds again.
   message; a conductor action that throws is reported; neither stops
   the others.
 - A change is heard once the sender reads that far: a live tree's new
-  settings within the lookahead; a note's `:micro` may move it early by
+  settings within the lookahead; a note's `:timing` may move it early by
   at most the lookahead.
 - `warm-up!` plays 16 near-silent notes after connecting, so the first
   real notes don't pay for JIT warm-up.
@@ -922,20 +922,20 @@ meter down to its N% most indispensable pulses (a binary `0/1` grid,
 same shape every other `musics/algo/rhythmic/` generator produces) — governing
 how MANY pulses sound, not how strongly rank predicts which ones do.
 
-### Micro-timing: `:micro`/`:humanization` context keys
+### Micro-timing: `:timing`/`:humanize` context keys
 
-Two context keys — `:micro` (a direct per-note onset offset, seconds,
-range -0.5..0.5) and `:humanization` (a random-spread magnitude,
+Two context keys — `:timing` (a direct per-note onset offset, seconds,
+range -0.5..0.5) and `:humanize` (a random-spread magnitude,
 0.0..1.0) — move a note's real wall-clock onset, sampled in the same
 batched `common-keys+defaults`/`c/sample-many` pass `:Meter`/`:Partial`
 already ride in. `musics.domain.resolve/humanize` turns them into an
-onset offset and a velocity: `:micro`, plus a random onset shift and
-velocity change of up to the `:humanization` quantity's `:spread`
-(`musics.common.music-data/quantities`) either way, × `:humanization`. The engine (`musics.engine/schedule!`, drawing with `rand`)
+onset offset and a velocity: `:timing`, plus a random onset shift and
+velocity change of up to the `:humanize` quantity's `:spread`
+(`musics.common.music-data/quantities`) either way, × `:humanize`. The engine (`musics.engine/schedule!`, drawing with `rand`)
 and `musics.midi.file/render` (`midi-file/events->sequence`, a seeded
 Random) both call it. Both keys default to `0.0`, so a piece that never
 sets either is unaffected. A negative
-`:micro` moves a note EARLY, by at most the engine's lookahead (100 ms)
+`:timing` moves a note EARLY, by at most the engine's lookahead (100 ms)
 live — a note is queued no sooner than that before its nominal time —
 and by the full amount in `render`. The offset belongs to
 that one note: the voice's own `:t` still advances by the note's
@@ -948,7 +948,7 @@ it.
 eighths by default). It is heard, not written: `musics.events/swung`
 warps each note's start and end by where it sits in its bar (the
 first unit of a pair stretched to the ratio, the second squeezed into
-the rest, a pickup counted in), folding the start's move into `:micro`
+the rest, a pickup counted in), folding the start's move into `:timing`
 and the length into `:dur-played` -- so an off-beat starts late, the
 note before it is held, and a note on pairs' boundaries is untouched;
 the voice's `:t`, its bars and signals stay straight, and engine and
@@ -956,7 +956,7 @@ the voice's `:t`, its bars and signals stay straight, and engine and
 pushes it (-) by the weakness of its place in the bar -- the meter's
 weight at a sixteenth's resolution (`musics.common.music-elements/
 metric-weights`, Barlow's) -- up to a 32nd at 1.0, so the downbeat
-stays (live, a push is capped at the lookahead, like `:micro`); `!laidBack` is 0.5, `!pushed` -0.5. `:accent` weighs each note's
+stays (live, a push is capped at the lookahead, like `:timing`); `!laidBack` is 0.5, `!pushed` -0.5. `:accent` weighs each note's
 velocity as heard: `!accent:metric` by its level in the meter's grid
 at a sixteenth (`musics.common.music-elements/metric-levels`: each level
 a clear step, every pulse of a level alike, so `!M:223` and `!M:232`

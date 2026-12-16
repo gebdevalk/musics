@@ -403,6 +403,8 @@
     :StringLit (if (= ctx-key :Meter) (el/parse-meter-str v) v)
     v))
 
+(declare setting-key!)
+
 (defn- extract-overrides
   "A note's own values for context keys, over the context's: its
    \\name:value Modifiers (c4\\vol:90\\i:40 -> {:volume 90 :instrument 40},
@@ -416,7 +418,7 @@
     (into {} (for [[_ [_ mark]] (find-all-children children :Dynamic)]
                [:volume (leaf/resolve-dynamic mark)]))
     (into {} (for [[_ [_ name] val-node] (find-all-children children :Modifier)
-                   :let [k (ck/canonical-key (keyword name))]]
+                   :let [k (setting-key! name)]]
                [k (modifier-value k val-node)])))))
 
 (defn- has-tie? [children] (boolean (find-child children :Tie)))
@@ -1089,6 +1091,23 @@
                                :else " -- a dynamic (!mf), a tempo (!allegro) or a feel (!swing); a setting with a value is !name:value"))
                     {:mark name-val}))))
 
+(defn- setting-key!
+  "The canonical key of the setting written name (!name:value, \\name:value, !/name). A name
+   that is no setting is refused: it would be kept and never read."
+  [name]
+  (let [k (ck/canonical-key (keyword name))]
+    (try (ck/context-key k)
+         (catch clojure.lang.ExceptionInfo _
+           (let [near (->> (vals (ck/context-keys))
+                           (mapcat #(cons (:name %) (map clojure.core/name (:aliases %))))
+                           (filter #(<= (edit-distance (str/lower-case name) (str/lower-case %)) (if (< (count name) 4) 1 2)))
+                           (sort-by #(edit-distance (str/lower-case name) (str/lower-case %)))
+                           (take 4))]
+             (throw (ex-info (str name " is no setting"
+                                  (when (seq near) (str " -- did you mean " (str/join " or " near) "?")))
+                             {:key (keyword name)})))))
+    k))
+
 (defn- walk-bang-const [state children]
   (let [name-node (find-child children :Name)
         name-val  (when name-node (second name-node))
@@ -1120,7 +1139,7 @@
             ;; so invalidation must canonicalize the same way.
             ctx-key (if-let [[k _] (data/instruction-context kw)]
                       k
-                      (ck/canonical-key kw))]
+                      (setting-key! name-val))]
         (c/ctx-invalidate ctx (name ctx-key) t)
         state')
       state)))
@@ -1151,7 +1170,7 @@
             ctx       (flat/current-context state)
             chain     (flat/current-context-chain state)
             t         (point-time state children)
-            ctx-key   (ck/canonical-key (keyword name-val))
+            ctx-key   (setting-key! name-val)
             combined  (find-child children :CombinedRamp)
             ramp-kids (concat children (rest combined))
             dir       (ramp-direction ramp-kids)

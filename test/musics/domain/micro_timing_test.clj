@@ -1,5 +1,5 @@
 (ns ^:engine musics.domain.micro-timing-test
-  "Live proof that the :micro/:humanization context keys -- registered
+  "Live proof that the :timing/:humanize context keys -- registered
    in musics.common.context-keys for a long time already (per the Micro timing
    design discussion, which already imported
    musics.domain.context/Envelope and sampled these as context values,
@@ -38,7 +38,7 @@
           n1       (d/pitched :n1 (c/context) 1/4 [60])
           verse    {:type :SEQ :id :verse :context (c/context) :children [n1]}
           root-ctx (cond-> {"Tempo" 6000 "volume" 80}
-                     micro-value (assoc "micro" micro-value))
+                     micro-value (assoc "timing" micro-value))
           root     {:type :ROOT :id :ROOT :context (c/context-root root-ctx) :children [:verse]}]
       (repo/commit-node! :ROOT root)
       (repo/commit-node! :verse verse)
@@ -62,27 +62,27 @@
         with-ms    (play-one-note-and-capture-first-onset-gap-ms 0.2)]
     (is (number? without-ms) "the plain note actually fired")
     (is (number? with-ms) "the micro-delayed note actually fired")
-    (is (< without-ms 100.0) "with no :micro set, onset is essentially immediate")
+    (is (< without-ms 100.0) "with no :timing set, onset is essentially immediate")
     (is (> with-ms 150.0)
         (str "with micro=0.2s, onset should land roughly 200ms later -- got " with-ms "ms"))))
 
 (deftest resolve-event-carries-micro-and-humanization-through-for-a-leaf
   (let [n1  (d/pitched :n1 (c/context) 1/4 [60])
-        ctx (c/context-root {"micro" 0.3 "humanization" 0.5})
+        ctx (c/context-root {"timing" 0.3 "humanize" 0.5})
         ev  (r/resolve-event {:part n1 :ctx-chain [ctx]} 0 0.0 0)]
-    (is (= 0.3 (:micro ev)))
-    (is (= 0.5 (:humanization ev)))))
+    (is (= 0.3 (:timing ev)))
+    (is (= 0.5 (:humanize ev)))))
 
 (deftest resolve-event-defaults-micro-and-humanization-to-0-when-unset
   (let [n1  (d/pitched :n1 (c/context) 1/4 [60])
         ctx (c/context-root {})
         ev  (r/resolve-event {:part n1 :ctx-chain [ctx]} 0 0.0 0)]
-    (is (= 0.0 (:micro ev)))
-    (is (= 0.0 (:humanization ev)))))
+    (is (= 0.0 (:timing ev)))
+    (is (= 0.0 (:humanize ev)))))
 
 (deftest humanize-moves-onset-and-velocity-both-ways-within-bounds
-  (let [{:keys [secs] max-vel :velocity} (:spread (data/quantity :humanization))
-        e    {:micro 0.1 :humanization 1.0 :velocity 64}
+  (let [{:keys [secs] max-vel :velocity} (:spread (data/quantity :humanize))
+        e    {:timing 0.1 :humanize 1.0 :velocity 64}
         rng  (java.util.Random. 7)
         outs (repeatedly 500 #(r/humanize e (fn [] (.nextDouble rng))))
         offs (map first outs)
@@ -93,8 +93,8 @@
     (is (and (some #(< % 64) vels) (some #(> % 64) vels)) "softer as well as louder")))
 
 (deftest humanize-at-zero-leaves-the-note-alone
-  (is (= [0.0 64] (r/humanize {:humanization 0.0 :velocity 64} #(throw (Exception. "no draw"))))))
+  (is (= [0.0 64] (r/humanize {:humanize 0.0 :velocity 64} #(throw (Exception. "no draw"))))))
 
 (deftest humanize-keeps-velocity-in-midi-range
-  (is (= [1 127] (map #(second (r/humanize {:humanization 1.0 :velocity %} (constantly %2)) )
+  (is (= [1 127] (map #(second (r/humanize {:humanize 1.0 :velocity %} (constantly %2)) )
                       [1 127] [0.0 0.9999]))))

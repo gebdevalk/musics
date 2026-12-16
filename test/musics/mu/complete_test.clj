@@ -32,10 +32,10 @@
   (are [word vs] (= vs (values word))
     "!swingU"     ["!swingUnit:"]
     "!tem"        ["!Tempo:" "!tempo:"]
-    "!m"          ["!marciaModerato" "!mf" "!moderato" "!mp" "!Meter:" "!meter:" "!micro:" "!m:"]
+    "!m"          ["!marciaModerato" "!mf" "!moderato" "!mp" "!Meter:" "!meter:"]
     "c4\\st"      ["c4\\staccato" "c4\\staccatissimo"]
     "c4\\tri"     ["c4\\trill"]
-    "c4\\vo"      ["c4\\Voice:" "c4\\volume:" "c4\\vol:"]
+    "c4\\vo"      ["c4\\volume:" "c4\\vol:"]
     "!vol:m"      ["!vol:mp" "!vol:mf"]
     "!K:F.ma"     ["!K:F.major"]
     "!key:B&.mi"  ["!key:B&.minor" "!key:B&.mixolydian"])

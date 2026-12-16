@@ -27,7 +27,7 @@
                                   authoring scale (musics.common.context-keys/
                                   volume->midi), not just clamped
          :dur-secs      float    full musical duration in seconds, times
-                                  :durScale (so it also moves what follows)
+                                  :augment (so it also moves what follows)
          :dur-played    float    duration * articulation (for note-off)
          :program       int      MIDI program / timbre; a vector of
                                   them under !i:40,73 (the engine plays
@@ -38,15 +38,15 @@
                                   effect for this note, or nil if none
                                   is set anywhere in the chain (see
                                   musics.common.music-elements/meter-bar-length)
-         :micro         float    :micro context value, seconds, sampled
+         :timing         float    :timing context value, seconds, sampled
                                   as-is -- see musics.engine/schedule!,
                                   which offsets the note-on by it
-         :humanization  float    :humanization context value, 0.0-1.0,
+         :humanize  float    :humanize context value, 0.0-1.0,
                                   sampled as-is -- see humanize
          :swing, :swing-unit, :groove   a note's or drum's swing ratio,
                                   the note value swung and its groove
                                   (musics.events/felt folds them into
-                                  :micro and :dur-played)}
+                                  :timing and :dur-played)}
 
    2. NAVIGATION (locate)
       Walks the repo DAG from a given root along an explicit path of
@@ -66,18 +66,18 @@
             [musics.repo :as repo]))
 
 (defn humanize
-  "[onset-offset velocity] for a resolved note e: its :micro, plus, scaled
-   by its :humanization (0..1), a random onset shift and velocity change
-   of up to the :humanization quantity's :spread either way (velocity
+  "[onset-offset velocity] for a resolved note e: its :timing, plus, scaled
+   by its :humanize (0..1), a random onset shift and velocity change
+   of up to the :humanize quantity's :spread either way (velocity
    kept within 1..127). draw is a fn of no args
    giving a uniform double in [0,1) -- rand live, a seeded Random for a
    file, so a render is repeatable."
-  [{:keys [micro humanization velocity]} draw]
-  (let [m (or micro 0.0)
-        h (or humanization 0.0)]
+  [{:keys [timing humanize velocity]} draw]
+  (let [m (or timing 0.0)
+        h (or humanize 0.0)]
     (if (zero? h)
       [m velocity]
-      (let [{:keys [secs] max-vel :velocity} (:spread (data/quantity :humanization))
+      (let [{:keys [secs] max-vel :velocity} (:spread (data/quantity :humanize))
             spread #(* h % (dec (* 2.0 (draw))))]
         [(+ m (spread secs))
          (-> (+ velocity (Math/round (double (spread max-vel)))) (max 1) (min 127) int)]))))
@@ -244,25 +244,25 @@
    explicit shorthand of its own (see resolve-common) -- assoc'd in
    per-call, not baked in here, since whether it's needed varies leaf
    to leaf.
-   :micro/:humanization ride along the same way, for micro-timing (see
+   :timing/:humanize ride along the same way, for micro-timing (see
    musics.engine/schedule!'s own onset-offset handling) -- both
-   default to 0.0, the :micro/:humanization quantities' defaults, so a
+   default to 0.0, the :timing/:humanize quantities' defaults, so a
    piece that never sets either is
    completely unaffected: resolve-common's own sampled map already
    carries them through to every caller for free, no extra plumbing
    needed here beyond registering the defaults."
   {:Tempo (dflt :tempo) :volume (dflt :volume) :Meter nil :Partial nil
-   :micro (dflt :micro) :humanization (dflt :humanization)
+   :timing (dflt :timing) :humanize (dflt :humanize)
    :swing (dflt :swing) :swingUnit (dflt :swing-unit) :groove (dflt :groove)
    :accent nil :accentDepth (dflt :accent-depth)
-   :durScale (dflt :ratio)})
+   :augment (dflt :ratio)})
 
 (def ^:private leaf-keys+defaults
   "What resolve-leaf samples on top of common-keys+defaults."
   {:instrument (dflt :instrument) :transposition (dflt :semitones)
    :octave (dflt :octave) :panning (dflt :panning)
    :tuning nil :a4 nil :Key nil :Reverb (dflt :reverb) :Chorus (dflt :chorus) :Vibrato (dflt :vibrato)
-   :Expression (dflt :expression) :Pedal (dflt :pedal) :bend (dflt :bend) :Delay (dflt :delay)})
+   :Expression (dflt :expression) :Pedal (dflt :pedal) :bend (dflt :bend) :Echo (dflt :echo)})
 
 (defn- as-strings
   "m with its keyword keys as the strings a context stores them under."
@@ -276,7 +276,7 @@
 
 (def ^:private common-strs (as-strings common-keys+defaults))
 (def ^:private leaf-strs   (as-strings leaf-keys+defaults))
-(def ^:private kit-strs    {"kit" (dflt :kit) "Reverb" (dflt :reverb) "Chorus" (dflt :chorus) "Delay" (dflt :delay)})
+(def ^:private kit-strs    {"kit" (dflt :kit) "Reverb" (dflt :reverb) "Chorus" (dflt :chorus) "Echo" (dflt :echo)})
 
 (def played-keys
   "Every context key playback reads -- the one answer to 'does setting
@@ -337,7 +337,7 @@
         tempo        (:Tempo sampled)
         volume       (:volume sampled)
         articulation (or (:articulation part) (:articulation sampled))
-        dur-secs     (* (musical->seconds (:duration part) tempo) (:durScale sampled))
+        dur-secs     (* (musical->seconds (:duration part) tempo) (:augment sampled))
         dur-played   (* dur-secs articulation)]
     (assoc sampled
            :tempo      tempo
@@ -466,20 +466,20 @@
       [0 [[0.0 0] [(min 0.05 (/ (double dur-played) 2)) v]]]
       [v [[0.0 v]]])))
 
-(def ^:private echo-count "The repeats !Delay: makes." 3)
+(def ^:private echo-count "The repeats !Echo: makes." 3)
 (def ^:private echo-decay "How loud each repeat is, of the one before." 0.6)
 
 (defn echoes
-  "[[seconds velocity] ...], the repeats of a midi event under !Delay:, seconds after it."
-  [{:keys [delay velocity]}]
-  (when (and delay (pos? delay))
+  "[[seconds velocity] ...], the repeats of a midi event under !Echo:, seconds after it."
+  [{:keys [echo velocity]}]
+  (when (and echo (pos? echo))
     (for [i (range 1 (inc echo-count))]
-      [(* i (double delay)) (max 1 (int (Math/round (* (double velocity) (Math/pow echo-decay i)))))])))
+      [(* i (double echo)) (max 1 (int (Math/round (* (double velocity) (Math/pow echo-decay i)))))])))
 
 (defn- resolve-leaf
   [{:keys [part chain-links] :as resolved} channel onset structural-time]
   (let [{:keys [volume dur-secs dur-played meter partial instrument transposition octave panning
-                micro humanization swing swingUnit groove accent accentDepth Reverb Chorus Vibrato Delay]
+                timing humanize swing swingUnit groove accent accentDepth Reverb Chorus Vibrato Echo]
          :as sampled}
         (resolve-common part chain-links structural-time leaf-strs)
         final-vel  (ck/volume->midi (+ volume (or (:dynamic part) 0)))
@@ -515,11 +515,11 @@
                    (pos? pedal) (assoc ch/pedal-cc pedal))
      ;; what moves while the note sounds; its first value is for a note a tie carries on
      :moving     {ch/expression-cc swelled, :bend bends, ch/pedal-cc pedals}
-     :delay      Delay
+     :echo       Echo
      :meter      meter
      :partial    partial
-     :micro         micro
-     :humanization  humanization
+     :timing         timing
+     :humanize      humanize
      :swing         swing
      :swing-unit    swingUnit
      :groove        groove
@@ -528,7 +528,7 @@
 
 (defn- resolve-rest
   [{:keys [part chain-links]} onset structural-time]
-  (let [{:keys [dur-secs dur-played meter partial micro humanization Pedal]}
+  (let [{:keys [dur-secs dur-played meter partial timing humanize Pedal]}
         (resolve-common part chain-links structural-time {"Pedal" (dflt :pedal)})]
     {:onset      onset
      :channel    nil    ;; no MIDI output, duration drives clock only
@@ -542,12 +542,12 @@
      :pedal      (cc-value Pedal)
      :meter      meter
      :partial    partial
-     :micro         micro
-     :humanization  humanization}))
+     :timing         timing
+     :humanize      humanize}))
 
 (defn- resolve-drum
   [{:keys [part chain-links]} onset structural-time]
-  (let [{:keys [volume dur-secs dur-played meter partial micro humanization swing swingUnit groove kit accent accentDepth Reverb Chorus Delay]}
+  (let [{:keys [volume dur-secs dur-played meter partial timing humanize swing swingUnit groove kit accent accentDepth Reverb Chorus Echo]}
         (resolve-common part chain-links structural-time kit-strs)]
     {:onset      onset
      :channel    drum-channel
@@ -558,11 +558,11 @@
      :program    (int kit)
      :tied       false
      :cc         (with-controls {} [[ch/reverb-cc Reverb] [ch/chorus-cc Chorus]])
-     :delay      Delay
+     :echo       Echo
      :meter      meter
      :partial    partial
-     :micro         micro
-     :humanization  humanization
+     :timing         timing
+     :humanize      humanize
      :swing         swing
      :swing-unit    swingUnit
      :groove        groove

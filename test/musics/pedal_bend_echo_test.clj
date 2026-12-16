@@ -1,5 +1,5 @@
-(ns musics.pedal-bend-delay-test
-  "The sustain pedal (!Pedal:), the pitch bend (!bend:) and the echo (!Delay:), read off the
+(ns musics.pedal-bend-echo-test
+  "The sustain pedal (!Pedal:), the pitch bend (!bend:) and the echo (!echo:), read off the
    MIDI file a text renders to."
   (:require [clojure.test :refer [deftest is]]
             [musics.engine :as engine]
@@ -57,14 +57,14 @@
     (is (= 12288 (last glide))))
   (is (= [10240] (map second (bends "[!bend:0.25 c%25]"))) "added to what a pitch between keys needs"))
 
-(deftest a-delay-repeats-a-note
+(deftest an-echo-repeats-a-note
   (is (= 1 (count (strikes "[c]"))))
-  (let [[[a p] & more] (strikes "[!Delay:0.25 c]")]
+  (let [[[a p] & more] (strikes "[!echo:0.25 c]")]
     (is (= [[(+ a 250) p] [(+ a 500) p] [(+ a 750) p]] more)))
   (is (= [50 30 18 11]
-         (let [[_ & _ :as ons] (for [[_ _ v] (sent "[!Delay:0.25 c]" ShortMessage/NOTE_ON) :when (pos? v)] v)]
+         (let [[_ & _ :as ons] (for [[_ _ v] (sent "[!echo:0.25 c]" ShortMessage/NOTE_ON) :when (pos? v)] v)]
            (map #(int (Math/round (* 50.0 (/ % (first ons))))) ons))) "each softer")
-  (is (= 8 (count (strikes "[!Delay:0.1 x4\\kick x]"))) "drums too"))
+  (is (= 8 (count (strikes "[!echo:0.1 x4\\kick x]"))) "drums too"))
 
 (defn- played
   "[[command data1 data2] ...] sent to the synth while :v, what text stores, plays on the
@@ -98,7 +98,7 @@
     (is (= [127 0] (pedals (played "[v: !tempo:300 !Pedal:1 c8]" down? false))) "as the voice ends")))
 
 (deftest the-engine-echoes-and-bends
-  (let [log (played "[v: !tempo:300 !Delay:0.05 c8]"
+  (let [log (played "[v: !tempo:300 !echo:0.05 c8]"
                     (fn [log] (and (= 4 (count (ons log)))
                                    (some (fn [[c _ _]] (= c ShortMessage/NOTE_OFF)) log)))
                     false)]

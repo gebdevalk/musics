@@ -104,7 +104,7 @@
                       hits (concat (rest onsets) [total]))))))
 
 (defn drums
-  "A drum-kit groove of :bars bars of 4/4 in :style, as parallel layers, one per kit piece that plays (kick, snare, rim, clap, hats, toms, crash, ride, in that order), each a vector of Drum/Rest maps; the whole is a par group ready for play. :density thins the hip-hop hats and the ghost notes; Every 4th bar ends in a fill whose crash lands on the next downbeat (bar 1's after the last bar, so it loops). Each hit is ghosted, plain, accented or marcato (the Drum's :dynamic, an offset on the context's volume); timing and velocity spread come from :humanization.
+  "A drum-kit groove of :bars bars of 4/4 in :style, as parallel layers, one per kit piece that plays (kick, snare, rim, clap, hats, toms, crash, ride, in that order), each a vector of Drum/Rest maps; the whole is a par group ready for play. :density thins the hip-hop hats and the ghost notes; Every 4th bar ends in a fill whose crash lands on the next downbeat (bar 1's after the last bar, so it loops). Each hit is ghosted, plain, accented or marcato (the Drum's :dynamic, an offset on the context's volume); timing and velocity spread come from :humanize.
      (drums :funk 8 0.75 1)"
   {:algo {:in [] :out :part
           :params {:style   {:type :keyword :default :rock :choices styles :doc "the groove's style"}

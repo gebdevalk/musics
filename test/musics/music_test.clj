@@ -337,9 +337,12 @@
       (is (re-find #"!nonsense is no mark.*a dynamic .*a tempo" (msg "[!nonsense c]")) "nothing near: what a mark is")))
   (testing "a context key needs its value in a seq"
     (is (thrown-with-msg? Exception #"!volume is no mark.*context key.*!volume:value" (e/run-text [] "[!volume c d]"))))
+  (testing "a name that is no setting is refused, wherever it is written"
+    (doseq [text ["[!nonsense:5 c]" "[c\\nonsense:5]" "[!/nonsense c]" "[^{ !density:3 } c]"]]
+      (is (thrown-with-msg? Exception #"(nonsense|density) is no setting" (e/run-text [] text)) text))
+    (is (thrown-with-msg? Exception #"Padel is no setting -- did you mean Pedal" (e/run-text [] "[!Padel:1 c]"))))
   (testing "everything that was a mark still is"
     (is (= "[!mf C4/4 !allegro D4 !swing E4]" (run "[!mf c !allegro d !swing e]")) "a dynamic, a tempo, a feel")
     (is (= "[!ff C4/4 !p D4]" (run "[!ff c !p d]")))
     (is (= "[!vol:50 C4/4]" (run "[!vol:50 c]")) "a setting with a value")
-    (is (= "[!nonsense:5 C4/4]" (run "[!nonsense:5 c]")) "a custom key with a value passes, as before")
     (is (= "[!mf C4/4 !/mf D4]" (run "[!mf c !/mf d]")) "invalidate")))
