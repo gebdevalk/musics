@@ -39,6 +39,7 @@
    read once, at the call -- a snapshot, until a :cutover hook swaps it
    (musics.engine/schedule-tx!)."
   (:require [musics.compose :as compose]
+            [musics.midi.channels :as ch]
             [musics.domain.context :as c]
             [musics.domain :as d]
             [musics.domain.ornaments :as orn]
@@ -295,20 +296,36 @@
 
 (defn- slides
   "nodes with, on each note marked \\gliss or \\port, the pitches it slides to (:slide-to):
-   those of the next note, when a note is what comes next."
+   those of the next note, when a note is what comes next. A portamento's target is not struck
+   again: the sliding note is held through it (:hold), and the target keeps the pitch slid to
+   (:slid, semitones from the note struck). A target with an ornament or a glissando of its
+   own, or one past the bend's range, is struck."
   [nodes chain st]
   (if-not (some #(or (:gliss (:overrides %)) (:port (:overrides %))) nodes)
     nodes
-    (let [nodes (vec nodes)
-          timed (fn [n] (or (d/pitched? n) (d/rest? n) (d/drum? n) (d/skeleton? n) (d/iterator? n)
-                            (d/pattern? n) (d/track? n) (d/container? n)))]
-      (vec (map-indexed
-            (fn [i n]
-              (let [to (when (and (d/pitched? n) (or (:gliss (:overrides n)) (:port (:overrides n))))
-                         (first (filter timed (subvec nodes (inc i)))))]
-                (cond-> n
-                  (and to (d/pitched? to)) (assoc :slide-to (:pitches (r/rekey to chain (:onset st)))))))
-            nodes)))))
+    (let [nodes   (vec nodes)
+          timed   (fn [n] (or (d/pitched? n) (d/rest? n) (d/drum? n) (d/skeleton? n) (d/iterator? n)
+                              (d/pattern? n) (d/track? n) (d/container? n)))
+          pitches (fn [n] (:pitches (r/rekey n chain (:onset st))))]
+      (loop [i 0, slid nil, out []]
+        (if (= i (count nodes))
+          out
+          (let [n  (nodes i)
+                to (when (and (d/pitched? n) (or (:gliss (:overrides n)) (:port (:overrides n))))
+                     (first (filter timed (subvec nodes (inc i)))))
+                n' (cond-> n
+                     (and to (d/pitched? to)) (assoc :slide-to (pitches to))
+                     (and slid (d/pitched? n)) (assoc :slid slid))
+                move  (when (and (:slide-to n') (:port (:overrides n)))
+                        (orn/port-move (assoc n' :pitches (pitches n))))
+                total (when move (+ (or slid 0) move))
+                hold? (and total (<= (abs total) ch/bend-range)
+                           (empty? (:modifiers to)) (not (:gliss (:overrides to))))]
+            (recur (inc i)
+                   (cond hold?          total
+                         (not (timed n)) slid
+                         (:tied n)      slid)
+                   (conj out (cond-> n' hold? (assoc :hold true))))))))))
 
 (defn- walk-children
   "nodes in turn; an override marker (a context written in the sequence)

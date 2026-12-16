@@ -4364,3 +4364,6 @@ Gervill is the synth designed for, and a difference between the two is accepted.
 The run of a glissando takes the last quarter of the note, as a portamento does (`\gliss:1` all of
 it): spread over the whole note, the steps of a long one were too slow to hear as a slide. A fixed
 speed for each step was the other way; it would not fit a wide slide on a short note.
+
+A portamento's target is held, not struck: a new attack after the slide was heard as a break,
+on a violin above all. The note slid from is tied into it and the bend stays where it arrived.

@@ -457,8 +457,8 @@
                         e))))))
 
 (defn- bend-ramp
-  "The pitch bend through a note: the !bend: in force, in semitones, and under \\port the slide
-   to the next note, there a step before this one ends."
+  "The pitch bend through a note: the !bend: in force, in semitones, what a portamento into it
+   slid (:slid), and under \\port the slide to the next note, there a step before this one ends."
   [{:keys [part] :as resolved} structural-time {:keys [dur-played] :as sampled}]
   (let [{:keys [semitones fraction]} (:port part)
         step (/ ramp-step (max ramp-step (double dur-played)))
@@ -469,7 +469,7 @@
     (ramp resolved structural-time sampled "bend" (dflt :bend) (:bend sampled)
           (fn [x bend]
             (int (max 0 (min 16383 (Math/round (+ (double ch/bend-centre)
-                                                   (* (+ bend (slid x)) (/ ch/bend-centre ch/bend-range)))))))))))
+                                                   (* (+ bend (:slid part 0) (slid x)) (/ ch/bend-centre ch/bend-range)))))))))))
 
 (defn- pedal-ramp
   "[start ramp] of the pedal k (!Pedal:, !Sostenuto:) for a note: down or up as it says.

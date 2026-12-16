@@ -47,7 +47,7 @@
     (is (< 3 (count b)))
     (is (apply < (butlast b)))
     (is (= (bend-of 7) (apply max b)) "arrives, more than the old range of 2")
-    (is (= 8192 (last b)) "and is straight again for the next note"))
+    (is (= (bend-of 7) (last b)) "and stays there through the target"))
   (is (< (count (bends "[c1\\port e]")) (count (bends "[c1\\port:1 e]"))) "all of the note slides")
   (is (empty? (bends "[<c e>2\\port <d g>]")) "notes moving unlike cannot share a bend")
   (is (seq (bends "[<c e>2\\port <d f#>]"))))
@@ -63,3 +63,24 @@
   (doseq [[text durations] [["[D4 D4\\f D4\\trill]" [1/4 1/4 1/4]] ["[c8 D4\\volume:2 D4~ D4]" [1/8 1/8 1/8 1/8]]
                             ["[C16 C4.]" [1/16 3/8]] ["[<C4 E4>8 D4]" [1/8 1/8]]]]
     (is (= durations (vec (take (count durations) (map :duration (mt/elements (value text)))))) text)))
+
+(defn- notes [text]
+  (for [track (.getTracks (midi-file/events->sequence (mt/events (value text)) 0))
+        i (range (.size track))
+        :let [ev (.get track i), m (.getMessage ev)]
+        :when (and (instance? ShortMessage m)
+                   (#{ShortMessage/NOTE_ON ShortMessage/NOTE_OFF} (.getCommand m)))]
+    [(if (and (= ShortMessage/NOTE_ON (.getCommand m)) (pos? (.getData2 m))) :on :off)
+     (.getData1 m) (.getTick ev)]))
+
+(deftest a-portamento-holds-its-note-through-the-target
+  (let [[on off & more] (notes "[c2\\port e]")]
+    (is (= [:on 60 0] on))
+    (is (= [:off 60] (take 2 off)))
+    (is (= (nth off 2) (last (last (notes "[c2 e]")))) "to where e would end")
+    (is (empty? more) "e is not struck"))
+  (is (= [[:on 60] [:off 60]] (map #(take 2 %) (notes "[c4\\port e\\port g]"))) "a chain")
+  (is (= (bend-of 7) (last (bends "[c4\\port e\\port g]"))))
+  (is (< 4 (count (notes "[c4\\port e\\trill]"))) "an ornament is struck")
+  (is (= [60 60 67 67] (map second (notes "[c2\\port e~ e G4]")))
+      "a tie goes on, the note after it struck"))

@@ -242,6 +242,9 @@ next note of the same seq:
 [<c e>2\gliss <d f#>] // a chord: each note to its own
 ```
 
+A portamento's target is not struck again: the sliding note sounds on through it, as a tied note
+does (a target with an ornament or a glissando of its own is struck).
+
 `\glissando` is `\gliss`, as LilyPond writes it. A rest or the end of the seq after the note means
 no slide. A glissando plays separate notes; a portamento is the pitch wheel, so it reaches two
 octaves, and a chord slides only when all its notes move as far (otherwise it is played without,
