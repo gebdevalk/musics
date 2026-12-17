@@ -5,6 +5,7 @@
    Shared by the kernel and the tools."
   (:require [clojure.string :as str]
             [musics.domain :as d]
+            [musics.compose :as compose]
             [musics.conductor :as conductor]
             [musics.domain.context :as c]
             [musics.engine :as engine]
@@ -936,21 +937,50 @@
 
 (defn- line-of [children] (read-text (str "[" (str/join " " (map show-child children)) "]")))
 
+(defn- ordered
+  "The children of the seq x as values, in the order this entry of it
+   plays them: a marked seq (rotate, shuffle, choose, alternate) is
+   ordered anew each time, entered counting the times."
+  [x entered]
+  (let [{:keys [repo base]} x
+        part (v/node x)
+        n    (get @entered (:id part) 0)]
+    (if-not (some part [:rotate :shuffle :choose :alternate])
+      (children-of x)
+      (do (vswap! entered assoc (:id part) (inc n))
+          (mapv (fn [k] (cond (inline? k)                  (node-value repo base k)
+                              (d/container? k)              (node-value repo base (:id k))
+                              :else                         k))
+                (compose/play-order part (d/children repo part) n (compose/voice-seed nil)))))))
+
+(defn- unfolded [x entered]
+  (cond
+    (repetition? x)
+    (let [[_ n body alt] (repeat-parts x)
+          _       (when (= :infinite n)
+                    (e/mu-error "unfold: an endless repeat can't be written out"))
+          endings (endings-of alt)
+          k       (count endings)]
+      (line (vec (for [i (range n)
+                       part (cons body (when (pos? k) [(nth endings (d/ending-for k n i))]))]
+                   (as-line (unfolded part entered))))))
+    (= :SEQ (kind x))
+    (let [cs (ordered x entered)]
+      (line-of (vec (for [[a b] (d/play-segments cs), c (subvec cs a b) :when (not (d/jump? c))]
+                      (if (v/material? c) (unfolded c entered) c)))))
+    (= :PAR (kind x)) (let [at @entered   ; each voice counts on from here
+                            voice (fn [p] (vreset! entered at) (unfolded p entered))]
+                        (rebuild x (mapv voice (elements x))))
+    :else x))
+
 (defn written-out
   "x as it plays, written out: a repeat as a seq of its passes (each
-   followed by its ending), a seq's jumps ($ DS DC Fine Coda) and ./.
-   followed and dropped, at every depth. An endless repeat can't be."
+   followed by its ending), a rotated, shuffled, chosen or alternating
+   seq in the order of each pass, a seq's jumps ($ DS DC Fine Coda) and
+   ./. followed and dropped, at every depth. An endless repeat can't be.
+   A shuffle or choose is written as the session's seed draws it."
   [x]
-  (cond
-    (repetition? x) (do (when (= :infinite (second (repeat-parts x)))
-                          (e/mu-error "unfold: an endless repeat can't be written out"))
-                        (passes x (fn [_ body] (written-out body))))
-    (= :SEQ (kind x))
-    (let [cs (children-of x)]
-      (line-of (for [[a b] (d/play-segments cs), c (subvec cs a b) :when (not (d/jump? c))]
-                 (if (v/material? c) (written-out c) c))))
-    (= :PAR (kind x)) (rebuild x (map written-out (elements x)))
-    :else x))
+  (unfolded x (volatile! {})))
 
 (defn- note-values
   "d as note values, longest first (1/4 + 1/16 for 5/16): powers of two."

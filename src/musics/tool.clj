@@ -216,6 +216,12 @@
   (each x (fn [xs] (let [v (vec (mt/finite! "rotate" xs)) k (if (seq v) (mod (count! n) (core/count v)) 0)]
                      (core/concat (core/drop k v) (core/take k v))))))
 
+(defn- not-endless!
+  "A loop without an end is one element: ordering it does nothing."
+  [sign x]
+  (when (and (mt/repetition? x) (= :infinite (mt/repeat-count x)))
+    (fail (str sign ":") "a loop has no order of its own to change -- write" sign "before ~, as [c d e]" (if (= sign "%") "1 %" "?") "~")))
+
 (defn rotating
   "Music: rotate n [ x ], rotated n places further each time it plays, as
    written the first time ([c d e] 1 % ~ rotates every pass); data or a
@@ -223,7 +229,7 @@
   {:mu {:names ["%"]}}
   [x n]
   (if (mt/music? x)
-    (let [k (count! n) m (mt/as-line x)]
+    (let [_ (not-endless! "%" x) k (count! n) m (mt/as-line x)]
       (or (mt/marked-seq m {:rotate k})
           (mt/read-text (str "rotate " k " " (p/show m)))))
     (rotate x n)))
@@ -290,7 +296,7 @@
   [x]
   (if (mt/music? x)
     ;; without its own name: shuffle [name: …] would define a name that may be stored already
-    (let [m (mt/as-line x)]
+    (let [_ (not-endless! "?" x) m (mt/as-line x)]
       (or (mt/marked-seq m {:shuffle true})
           (mt/read-text (str "shuffle " (p/show (assoc-in m [:repo (:id m) :id] nil))))))
     (shuffle x)))

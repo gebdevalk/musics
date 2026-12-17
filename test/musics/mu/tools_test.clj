@@ -1090,3 +1090,18 @@
                         (sort (for [e (mt/events x) :when (= :note (:kind e))] [(first (:pitches e)) (:velocity e)]))))]
     (is (= (sounds "{!ff [e] [f]}") (remove #(= 60 (first %)) (sounds "{[c]} {!ff [e] [f]} concat")))
         "as loud as in the parallel they came from")))
+
+(deftest unfold-orders-each-pass
+  (is (= "[[[C4/4 D4 E4]] [[D4 E4 C4]] [[E4 C4 D4]]]" (top "[c d e] 1 % 3 times unfold")) "rotated one further each pass")
+  (is (= "[[[C4/4]] [[D4]] [[E4]]]" (top "[c d e f] alternating 3 times unfold")) "one each pass, in turn")
+  (letfn [(pitches [t] (map (comp first :pitches)
+                            (filter #(= :note (:kind %)) (mt/events (peek (:ok (e/eval-input t)))))))]
+    (doseq [t ["[c d e] 1 % 3 times" "[c d e] 1 % 2 times [f] [g] volta" "{[c d e] [f g]} 2 times"]]
+      (is (= (pitches t) (pitches (str t " unfold"))) t))
+    (is (= (sort (pitches "[c d e] ? 3 times")) (sort (pitches "[c d e] ? 3 times unfold")))
+        "a shuffle keeps every note")))
+
+(deftest a-loop-cannot-be-reordered
+  (is (re-find #"%: a loop has no order of its own to change -- write % before ~" (top "[c d e] ~ 1 %")))
+  (is (re-find #"\?: a loop has no order of its own to change -- write \? before ~" (top "[c d e] ~ ?")))
+  (is (= "repeat ~ [rotate 1 [C4/4 D4 E4]]" (top "[c d e] 1 % ~")) "before the loop it works"))
