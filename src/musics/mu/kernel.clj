@@ -103,7 +103,7 @@
 (word! "kernel" "depth" "( -- n )  how many items the stack holds (the n of the mu<n> prompt)"
        (fn [s] (conj s (count s))))
 
-(word! "kernel" "spread" "( x -- elem... )  x's elements on the stack, one after another: a seq's notes (bar lines and jump marks left out), a parallel's parts, data's values -- [c d e] 2 [/] spread (also **)"
+(word! "kernel" "spread" "( x -- elem... )  x's elements on the stack, one after another: a seq's notes (bar lines and jump marks left out), a parallel's parts, data's values -- [c d e] 2 parts spread (also **)"
        (fn [s]
          (need s 1 "spread")
          (let [xs (try (mt/elements (peek s))

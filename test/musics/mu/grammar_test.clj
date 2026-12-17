@@ -38,14 +38,13 @@
     (is (= [[:Word [:WordName "+volumes"]] [:Word [:WordName "music/+drums"]]] (items "+volumes music/+drums"))
         "or with + and a letter")
     (is (= [[:SignedInt "+5"]] (items "+5")) "+ and a digit stays a number")
-    (is (= [[:Word "tool/[*]"]] (items "tool/[*]")) "ns/symbol word")
-    (doseq [w ["->" "->+" "+>" "+|>" "-|>" "-|>+" "[*]" "[/]" "[+]" "[%]" "[?]" "[~]" "{+}" "[M]" "[H]" "[T]" "[!]" "[|]" "[||]" "[\\]" "[I]" "[RI]" "*" "+" "-" "/" "," "." ".s" ".." "<>" "<-" "->" "<<-" "<" ">" ">>" ">>+" ">+" "<<" "1+" "1-" "2dup" "2drop" "-rot" "<=" ">=" "=" "R!" "R@" "!" "@" "[_]"]]
+    (is (= [[:Word "music/[I]"]] (items "music/[I]")) "ns/symbol word")
+    (doseq [w ["->" "->+" "+>" "+|>" "-|>" "-|>+" "%" "?" "~" "[M]" "[I]" "[RI]" "*" "+" "-" "/" "," "." ".s" ".." "<>" "<-" "->" "<<-" "<" ">" ">>" ">>+" ">+" "<<" "1+" "1-" "2dup" "2drop" "-rot" "<=" ">=" "=" "R!" "R@" "!" "@"]]
       (is (= [[:Word w]] (items w)) w))))
 
 (deftest an-empty-line-and-the-measures-word
   (is (= [:Sequence] (tags "[]")) "an empty seq is the Sequence with nothing in it")
   (is (= [:Sequence] (tags "[ ]")))
-  (is (= [:Measures] (tags "[[]]")) "[[]] is the measures word, before the literals")
   (is (g/failure? (g/parse "[c [] d]")) "musics text still needs an element: the empty seq is mu's"))
 
 (deftest key-literals
@@ -101,8 +100,8 @@
   (is (= [[:Local "a"]] (items "$a")))
   (is (= [[:Quotation [:Word [:WordName "dup"]] [:SignedInt "12"] [:Word "+"]]]
          (items "'( dup 12 + )")))
-  (is (= [[:QuotedName [:WordName "play+"]] [:QuotedName "+"] [:QuotedName "tool/[*]"] [:QuotedName [:WordName "reverse"]]]
-         (items "'play+ '+ 'tool/[*] 'reverse"))
+  (is (= [[:QuotedName [:WordName "play+"]] [:QuotedName "+"] [:QuotedName "music/[I]"] [:QuotedName [:WordName "reverse"]]]
+         (items "'play+ '+ 'music/[I] 'reverse"))
       "any word name can be quoted")
   (is (= [[:QuotedName [:VarName "shift"]] [:VarRef [:VarName "shift"]]] (items "'shift \\shift"))
       "a name held, and the value bound to it")

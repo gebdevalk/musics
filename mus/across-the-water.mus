@@ -1,0 +1,40 @@
+// Across the water -- violin, cello and piano, 12 bars and a last breath.
+// A tune heard close, that drifts off over a held bass and comes back to D major.
+//
+// Hear it:   "mus/across-the-water.mus" load   :water ->
+
+{water:
+
+  [violin: !tempo:66 !M:4/4 !acc:explicit !i:violin !panning:-0.35 !near !p
+    r1 | r1 |
+    D5/2 B&4/4 C5/4 | C#5/2\port E5/2 |
+    !mf F5/2. E5/4 | D5/2 F5/4\port:0.5 A5/4 |
+    !cresc G5/2 D5/4 B&4/4 | C#5/4 E5/4 !f A4/4\gliss:key A5/4 |
+    // away
+    !recede !dim A5/1 | F5/2 D5/2 |
+    // and back
+    !far !p !approach E5/2 C#5/2\port:1 |
+    !near !pp D5/1 | r2 ]
+
+  [cello: !tempo:66 !M:4/4 !acc:explicit !i:cello !panning:0.35 !Brightness:0.35 !p
+    D3/1 | B&2/1 | G2/1 | A2/1 |
+    !mp D3/2\port F3/2 | B&2/1 | !cresc G2/2 B&2/2\port | !mf A2/1 |
+    !dim D2/1~ | D2/1 |
+    !pp A2/1 | D2/1\swell | r2 ]
+
+  [piano: !tempo:66 !M:4/4 !acc:explicit !i:acousticGrand !p
+    !Pedal:1 D3/8 A3 D4 F4 A4 F4 D4 A3 |
+    !Pedal:1 B&2 F3 B&3 D4 A4 D4 B&3 F3 |
+    !Pedal:1 G2 D3 G3 B&3 D4 B&3 G3 D3 |
+    !Pedal:1 A2 E3 A3 C#4 G4 C#4 A3 E3 |
+    !mp !Pedal:1 D3 A3 D4 F4 A4 F4 D4 A3 |
+    !Pedal:1 B&2 F3 B&3 D4 A4 D4 B&3 F3 |
+    !Pedal:1 G2 D3 G3 B&3 D4 B&3 G3 D3 |
+    !Pedal:1 A2 E3 A3 C#4 G4 A4 C#5 E5 |
+    // the low fifth rings on under the high notes
+    !Pedal:0 !Sostenuto:1 <D2 A2>1 |
+    !Soft:1 !echo:0.45 F5/8 A5 D6 A5 F5/4 D5/4 |
+    !echo:0 !Sostenuto:0 !Soft:0 !pp !Pedal:1 <A2 E3 G3 C#4>1 |
+    !Pedal:1 D2/8 A2 D3 F#3 A3/2 |
+    !Pedal:0 r2 ]
+}

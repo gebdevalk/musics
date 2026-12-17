@@ -395,6 +395,22 @@
    docstring for why (mirrors walk-var-def)."
   nil)
 
+(def ^:private duration-re
+  "A LilyPond duration: a number or \\breve, \\longa, \\maxima, its dots and a *factor."
+  "(?:[0-9]+|\\\\breve|\\\\longa|\\\\maxima)\\.*(?:\\*[0-9]+(?:/[0-9]+)?)?")
+
+(defn- mus-duration
+  "dur as musics text writes it. A long value with dots or a factor, or \\maxima, is a whole
+   note times its length: \\breve. is 1*3."
+  [dur]
+  (let [[_ long-value dots factor] (re-matches #"^\\(breve|longa|maxima)(\.*)(?:\*([0-9/]+))?$" dur)]
+    (cond
+      (nil? long-value) dur
+      (and (= "" dots) (nil? factor) (not= long-value "maxima")) dur
+      :else (let [base   ({"breve" 2 "longa" 4 "maxima" 8} long-value)
+                  dotted (- 2 (/ 1 (bit-shift-left 1 (count dots))))]
+              (str "1*" (* base dotted (if factor (rationalize (read-string factor)) 1)))))))
+
 (defn- elide-duration
   "Given a raw LilyPond duration digit-string (or nil, when the source
    itself already omitted it), return what to actually print: nil (omit)
@@ -405,8 +421,11 @@
    n/m ( ... ), whose factor never reaches the note after it, so no
    digit needs forcing around one. Always updates *last-duration*."
   [dur]
-  (let [effective (or dur *last-duration*)
-        changed?  (not= effective *last-duration*)]
+  (let [dur       (some-> dur mus-duration)
+        unsaid?   (vector? *last-duration*)     ; see rest-text
+        current   (if unsaid? (first *last-duration*) *last-duration*)
+        effective (or dur current)
+        changed?  (or unsaid? (not= effective current))]
     (set! *last-duration* effective)
     (when changed? effective)))
 
@@ -516,7 +535,7 @@
   (re-pattern (str "^(r|R|[a-g](?:"
                     (get note-head-accidental-alternation *pitch-language*
                          (note-head-accidental-alternation :nederlands))
-                    ")?)([',]*)([0-9]+\\.*)?(.*)$")))
+                    ")?)([',]*)(" duration-re ")?(.*)$")))
 
 (defn- chord-pitch-token
   "A pitch inside a chord's own pitch list may have some other note-level
@@ -545,6 +564,14 @@
   (when-let [[_ head ticks] (re-matches (note-head-regex) tok)]
     (str head ticks)))
 
+(defn- rest-text
+  "A rest of the duration dur' as written. r1*3 passes no length on in musics text, as R1*3
+   does not, though it does in LilyPond: after one, the next duration is written out."
+  [dur']
+  (when (and (string? *last-duration*) (re-find #"\*[0-9]+$" *last-duration*))
+    (set! *last-duration* [*last-duration*]))
+  (str "r" (or dur' "")))
+
 (defn- parse-note-head
   "Pull [emitted-text remaining] off the front of a note-chunk string,
    converting the pitch and any duration/dots along with it. Returns nil
@@ -570,7 +597,7 @@
     (let [[_ head ticks dur rest-str] m
           dur' (elide-duration dur)]
       (if (contains? #{"r" "R"} head)
-        [(str "r" (or dur' "")) rest-str]
+        [(rest-text dur') rest-str]
         (let [[letter accidental _] (split-pitch-token (str head ticks))
               ;; Pitched rest, real LilyPond syntax: a written pitch with
               ;; \rest glued directly after its duration (a2\rest) is
@@ -602,7 +629,7 @@
               (set! *last-ref* new-ref)
               (when-not rest? (seen-pitch! midi))
               (if rest?
-                [(str "r" (or dur' "")) rest-str']
+                [(rest-text dur') rest-str']
                 [(str letter accidental ticks (or dur' "")) rest-str]))
             (let [octave (max 1 (min 8 (ticks->our-octave ticks)))
                   [target-midi] (leaf/resolve-pitch [(str/upper-case letter) accidental (str octave "/")] nil)
@@ -610,7 +637,7 @@
               (set! *last-ref* new-ref)
               (when-not rest? (seen-pitch! target-midi))
               (if rest?
-                [(str "r" (or dur' "")) rest-str']
+                [(rest-text dur') rest-str']
                 [(str letter accidental rel-ticks (or dur' "")) rest-str]))))))))
 
 (defn- peel-suffix
@@ -803,7 +830,7 @@
   [tok]
   (if (str/blank? tok)
     ["" []]
-    (let [[_ dur rest-str] (re-matches #"^([0-9]+\.*)?(.*)$" tok)
+    (let [[_ dur rest-str] (re-matches (re-pattern (str "^(" duration-re ")?(.*)$")) tok)
           dur' (elide-duration dur)]
       (loop [s (or rest-str "") articulation nil suffixes [] tie nil tokens []]
         (if (empty? s)
@@ -1027,9 +1054,9 @@
                          [field v]))
                      fields)]
     (when (seq found)
-      (str "%{\n"
+      (str "/*\n"
            (str/join "\n" (map (fn [[k v]] (str "  " k " = \"" v "\"")) found))
-           "\n%}"))))
+           "\n*/"))))
 
 ;; ============================================================
 ;; Main token-stream transform
@@ -1140,6 +1167,17 @@
         (nil? cmd) tokens
         (contains? noise-commands cmd) (recur (drop-noise-tail (rest tokens)))
         :else (recur (rest tokens))))))
+
+(defn- tie-last
+  "out with a tie on its last note, chord or rest, past any bar lines and marks: LilyPond's ~
+   written apart from its note (d'2 ~ |)."
+  [out]
+  (if-let [i (last (keep-indexed (fn [i s] (when (and s (re-find #"^(?:[a-gr<]|\d+:\d+\[)" s)) i)) out))]
+    (update (vec out) i (fn [s]
+                          (if-let [[_ body close] (re-matches #"(?s)^(.*?)(\s*\])$" s)]
+                            (str body "~" close)
+                            (str s "~"))))
+    out))
 
 (defn- push-barline
   "Append a bar line to out, collapsing it against an already-adjacent one
@@ -1371,6 +1409,9 @@
                                (= 1 (count pitches)) (str pitch-text tail)
                                :else                 (str "<" pitch-text ">" tail))]
               (recur more' (into out (conj (vec lead-tokens) chord-text))))
+
+            (and (= (first tok) :word) (re-matches #"[-^_]?~" (second tok)))
+            (recur more (tie-last out))
 
             (= (first tok) :word)
             (let [w (second tok)]
@@ -1795,7 +1836,7 @@
                                    [name (binding [*last-duration* "4" *last-ref* nil]
                                            (emit-stream (var-value-tokens (get raw-vars name))
                                                         (select-keys raw-vars usable)
-                                                        true))])
+                                                        false))])
                                  var-order))
           usable' (set (filter #(has-content? (get bodies %)) var-order))]
       (if (= usable' usable)
@@ -1901,13 +1942,9 @@
    emit-stream's own comment on the reasoning: relative pitch chains
    correctly through a VarRef splice, confirmed live, so a variable's
    body can be converted once, standalone). Each variable's own body is
-   converted with relative?=true regardless of whether it has its own
-   \\relative wrapper -- a bare, non-\\relative-wrapped LilyPond variable
-   (e.g. a short motif meant to be spliced into a surrounding \\relative
-   block) is only ever meaningful in relative-pitch terms; one that DOES
-   have its own \\relative PITCH { ... } wrapper handles switching into
-   relative mode for its own inner content regardless of what's passed
-   in here, so this default doesn't affect it either way.
+   read as LilyPond reads it: absolute, unless it has its own
+   \\relative PITCH { ... } wrapper (a \\relative around a reference to a
+   variable does not change the variable's pitches).
    A variable whose converted body carries no real content at all --
    only bar lines/whitespace, e.g. a LilyPond spacer-rest-only variable
    used purely to park dynamics between staves (`s2 \\mf s2 |`), which

@@ -74,7 +74,7 @@
       "music is equal when it has the same notes")
   (is (= [true] (:ok (run "[c d e] [C4 D4 E4] ="))) "however they are written")
   (is (= [true] (:ok (run "[zz1: c d] [c d] ="))) "whatever they are called")
-  (is (= [true false] (:ok (run "'[1 2] [~] '[1 2] [~] =  '[1 2] [~] '[1 3] [~] ="))) "loops by what they repeat")
+  (is (= [true false] (:ok (run "'[1 2] ~ '[1 2] ~ =  '[1 2] ~ '[1 3] ~ ="))) "loops by what they repeat")
   (is (= [:yes] (:ok (run "1 2 < '( :yes ) '( :no ) if"))))
   (is (= [:no] (:ok (run "2 1 < '( :yes ) '( :no ) if"))))
   (is (= [5] (:ok (run "5 1 2 > '( drop ) when"))) "when false: nothing")
@@ -261,7 +261,7 @@
                                   :when (and (instance? javax.sound.midi.ShortMessage m)
                                              (pos? (.getData2 ^javax.sound.midi.ShortMessage m)))]
                               m)))))
-    (is (re-find #"endless" (:error (run "[c d] [~] \"x.mid\" render"))) "a loop needs its seconds")))
+    (is (re-find #"endless" (:error (run "[c d] ~ \"x.mid\" render"))) "a loop needs its seconds")))
 
 (deftest clear-clears-the-stack
   (is (= [] (:ok (run "1 2 [c d] clear"))))
@@ -418,7 +418,7 @@
           (is (some #(re-matches #"T[A-Z]" (name %)) (ids)))
           (run "[!tempo:60 c1] ->")
           (is (= 1 (count (ids))) "unnamed -> stops everything")
-          (run "[bass: !tempo:60 c1 d1] [~] ->")
+          (run "[bass: !tempo:60 c1 d1] ~ ->")
           (is (contains? (ids) :bass) "a loop plays as the seq it repeats")
           (run "[mel: !tempo:60 e1 f1] ->")
           (run "[bass: !tempo:60 g1] -|>")
@@ -431,7 +431,7 @@
   (binding [engine/*engine* (engine/engine nil (repo/registry) :ROOT)]
     (with-redefs [engine/receiver (atom :silent)]
       (try
-        (run "[bass: !tempo:60 c1 d1] [~] ->")
+        (run "[bass: !tempo:60 c1 d1] ~ ->")
         (let [staged (atom [])]
           (with-redefs [mt/stage! (fn [x _ _ join? target] (swap! staged conj [(p/show x) join? target]))]
             (is (= [] (:ok (run ":bass !tempo:140 with"))) "the id is taken, nothing left")
@@ -449,7 +449,7 @@
   (binding [engine/*engine* (engine/engine nil (repo/registry) :ROOT)]
     (with-redefs [engine/receiver (atom :silent)]
       (try
-        (run "'[1/4] [~] '[60 62 64] zip :bass R!")
+        (run "'[1/4] ~ '[60 62 64] zip :bass R!")
         (run ":bass R@ ->")
         (run ":bass !tempo:140 with")
         (is (< 1 (count (filter #(= :exit (second %)) (keys (conductor/scheduled)))))
@@ -460,7 +460,7 @@
   (binding [engine/*engine* (engine/engine nil (repo/registry) :ROOT)]
     (with-redefs [engine/receiver (atom :silent)]
       (try
-        (run "[bass: !tempo:60 c1 d1] [~] ->")
+        (run "[bass: !tempo:60 c1 d1] ~ ->")
         (run "[mel: !tempo:60 e'1 f1] ^{ !mf } ->")
         (let [played (atom [])
               shown  (fn [[x ctx _ target]] [(p/show x) (some? ctx) target])]
@@ -485,9 +485,9 @@
     (with-redefs [engine/receiver (atom :silent)]
       (binding [engine/*engine* eng]
         (try
-          (run "[bass: !tempo:240 c16 d] [~] ->")
+          (run "[bass: !tempo:240 c16 d] ~ ->")
           (run "[mel: !tempo:60 e1 f1] ->")
-          (run "[bass: !tempo:240 g16 a] [~] -|>")
+          (run "[bass: !tempo:240 g16 a] ~ -|>")
           (is (= "[bass: !tempo:240 C4/16 D4]" (re-find #"\[bass: [^\]]*\]" (p/show (mt/playing :bass)))) "not yet")
           (Thread/sleep 400)
           (is (= "[bass: !tempo:240 G3/16 A3]" (re-find #"\[bass: [^\]]*\]" (p/show (mt/playing :bass)))) "changed at the end of its pass")
@@ -522,7 +522,7 @@
         (run "0 stop")
         (run "-0 stop")
         (is (re-find #"no drum voice" (:error (run "0 <-"))))
-        (run "[!tempo:60 C2/1 D2] [~] ->+")
+        (run "[!tempo:60 C2/1 D2] ~ ->+")
         (run "[!tempo:60 C7/1 D7] 2 times ->+")
         (is (re-find #"C2/1" (p/show (first (:ok (run "1 <-"))))) "a loop ranks by its pitch")
         (is (re-find #"C7/1" (p/show (first (:ok (run "5 <-"))))) "a repeat too, not among the drums")
@@ -568,8 +568,8 @@
           (finally (mt/stop-all!)))))))
 
 (deftest endless-each-and-runaway-words
-  (is (re-find #"each: an endless stream" (:error (run "'[1 2] [~] '( drop ) each"))))
-  (is (re-find #"reduce: an endless stream" (:error (run "'[1 2] [~] 0 '( + ) reduce"))))
+  (is (re-find #"each: an endless stream" (:error (run "'[1 2] ~ '( drop ) each"))))
+  (is (re-find #"reduce: an endless stream" (:error (run "'[1 2] ~ 0 '( + ) reduce"))))
   (is (re-find #"overflowed" (:error (run ": spin ( -- ) spin ; spin"))) "a word calling itself ends in an error, not a crash"))
 
 

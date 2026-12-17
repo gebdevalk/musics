@@ -199,7 +199,6 @@
 
 (defn head
   "The first element: [c d e f] head gives C4/4 (n take is the first n)"
-  {:mu {:names ["[H]"]}}
   [x]
   (let [els (mt/elements x)]
     (when (empty? els) (fail "nothing in" (p/show x)))
@@ -208,24 +207,29 @@
 (defn tail
   "x without its first element: [c d e f] tail gives [d e f] (split-at cuts
    at any n)"
-  {:mu {:names ["[T]"]}}
   [x]
   (each x (partial core/drop 1)))
 
 (defn rotate
-  "x rotated by n, wrapping around, now ([%] rotates music anew as it plays)"
+  "x rotated by n, wrapping around, now (% rotates music anew as it plays)"
   [x n]
   (each x (fn [xs] (let [v (vec (mt/finite! "rotate" xs)) k (if (seq v) (mod (count! n) (core/count v)) 0)]
                      (core/concat (core/drop k v) (core/take k v))))))
 
+(defn- not-endless!
+  "A loop without an end is one element: ordering it does nothing."
+  [sign x]
+  (when (and (mt/repetition? x) (= :infinite (mt/repeat-count x)))
+    (fail (str sign ":") "a loop has no order of its own to change -- write" sign "before ~, as [c d e]" (if (= sign "%") "1 %" "?") "~")))
+
 (defn rotating
   "Music: rotate n [ x ], rotated n places further each time it plays, as
-   written the first time ([c d e] 1 [%] [~] rotates every pass); data or a
+   written the first time ([c d e] 1 % ~ rotates every pass); data or a
    stream: rotated now, as rotate"
-  {:mu {:names ["[%]"]}}
+  {:mu {:names ["%"]}}
   [x n]
   (if (mt/music? x)
-    (let [k (count! n) m (mt/as-line x)]
+    (let [_ (not-endless! "%" x) k (count! n) m (mt/as-line x)]
       (or (mt/marked-seq m {:rotate k})
           (mt/read-text (str "rotate " k " " (p/show m)))))
     (rotate x n)))
@@ -272,28 +276,27 @@
 
 (defn parts
   "x split into n parts as equal as can be, the longer first:
-   [a b c d] 2 [/] gives [[a b] [c d]]"
-  {:mu {:names ["[/]"]}}
+   [a b c d] 2 parts gives [[a b] [c d]]"
   [x n]
-  (let [xs (vec (mt/finite! "[/]" (mt/elements x))) k (core/count xs)]
+  (let [xs (vec (mt/finite! "parts" (mt/elements x))) k (core/count xs)]
     (when-not (<= 1 (count! n) k) (fail "can't split" k "elements into" n "parts"))
     (let [sizes (core/map #(+ (quot k n) (if (< % (rem k n)) 1 0)) (core/range n))]
       (grouped x (core/map (fn [from size] (subvec xs from (+ from size))) (reductions + 0 sizes) sizes)))))
 
 (defn shuffle
-  "x in a random order, now ([?] orders music anew as it plays)"
+  "x in a random order, now (? orders music anew as it plays)"
   [x]
   (each x (comp random/shuffle #(mt/finite! "shuffle" %))))
 
 (defn shuffling
   "Music: shuffle [ x ], in a new random order each time it plays
-   ([c d e] [?] [~] loops, shuffled every pass); data or a stream:
+   ([c d e] ? ~ loops, shuffled every pass); data or a stream:
    shuffled now, as shuffle"
-  {:mu {:names ["[?]"]}}
+  {:mu {:names ["?"]}}
   [x]
   (if (mt/music? x)
     ;; without its own name: shuffle [name: …] would define a name that may be stored already
-    (let [m (mt/as-line x)]
+    (let [_ (not-endless! "?" x) m (mt/as-line x)]
       (or (mt/marked-seq m {:shuffle true})
           (mt/read-text (str "shuffle " (p/show (assoc-in m [:repo (:id m) :id] nil))))))
     (shuffle x)))
@@ -313,12 +316,46 @@
       (mt/from-items a (into sa sb))
       (each a #(core/concat % (mt/elements b))))))
 
+(defn- preceded
+  "part, a voice of a parallel, with the instructions written at its
+   start; anything but a plain seq is put in one first."
+  [part instructions]
+  (let [shown (p/show part)
+        [_ name body] (re-matches #"(?s)\[([^\s:\[\]]+: )?(.*)\]" shown)]
+    (mt/read-text (str "[" name (str/join " " instructions) " " (or body shown) "]"))))
+
+(defn- voices-of
+  "The parts b brings into a { }: its own if it is a parallel, its
+   settings written into each, as they are left behind with it."
+  [b]
+  (if (= :PAR (mt/kind b))
+    (let [ins   (for [[tag v] (mt/items b) :when (= :ins tag)] v)
+          parts (mt/elements b)]
+      (if (seq ins) (core/map #(preceded % ins) parts) parts))
+    [b]))
+
+(defn- side-by-side
+  "The parts of a and b in one { }, a seq being one part; a parallel a
+   keeps its settings, which reach the parts that join it."
+  [a b]
+  (doseq [x [a b]]
+    (when-not (or (v/material? x) (mt/leaf? x))
+      (fail "a parallel joins parallels and seqs, got" (p/show x))))
+  (let [bs (voices-of b)]
+    (if (= :PAR (mt/kind a))
+      (mt/reshape a #(core/concat % bs))
+      (mt/par-of (cons a bs)))))
+
 (defn concat
   "a followed by b, one seq, as the text of both written together:
-   [!mf c d] [!pp e f] concat gives [!mf c d !pp e f]"
-  {:mu {:names ["[+]"]}}
+   [!mf c d] [!pp e f] concat gives [!mf c d !pp e f]. With a parallel,
+   the parts of both in one { }, a seq being one part: {[a] [b]} {[c] [d]}
+   concat gives {[a] [b] [c] [d]}, the second parallel's settings written
+   into its parts"
   [a b]
-  (joined a b))
+  (if (some #(and (v/material? %) (= :PAR (mt/kind %))) [a b])
+    (side-by-side a b)
+    (joined a b)))
 
 (defn flatten
   "x with the seqs inside it opened into it, one level: a b [2] flatten is a
@@ -411,8 +448,7 @@
 
 (defn cut
   "x without the elements from start up to end, its instructions staying:
-   [c d e f g] 1 3 [_] gives [c f g]"
-  {:mu {:names ["[_]"]}}
+   [c d e f g] 1 3 cut gives [c f g]"
   [x start end]
   (let [els (span "cut" x start end true)
         slots (or (mt/items x) (mapv (fn [e] [:el e]) els))

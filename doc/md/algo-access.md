@@ -60,7 +60,7 @@ not:
    two (SplitMix64), so a random stream is a pure function of its index. `numeric.random`
    keeps its atom for one-off use (`shuffle` now, `choose-n`, the distributions).
 2. **A lazy shuffle** (built): `counter/shuffled` per pass of a finite pool, `shuffled-windows`
-   per window of a stream. mu's `[?]` and `choose [ ]` as they play use it too
+   per window of a stream. mu's `?` and `choose [ ]` as they play use it too
    (`compose/play-order`, seeded per voice by `compose/voice-seed`).
 3. **Samplers as lazy seqs** (built): `logistic-seq`, `henon-seq`, `lorenz-seq`, `markov/chain-seq`,
    `walk/walk-seq`. The closures `walk`, `markov/chain` and the chaos maps stay for `pull`.

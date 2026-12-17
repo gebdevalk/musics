@@ -9,7 +9,7 @@
 
 MuInput = <ws>? (MuItem (<ws> MuItem)*)? <ws>?
 
-<MuItem> = Definition / Quotation / TopCommand / Group / Settings / Retrograde / Measures / EmptyLine / Parallels / Lines / Contexts / QuotedName
+<MuItem> = Definition / Quotation / TopCommand / Group / Settings / Retrograde / EmptyLine / Parallels / Lines / Contexts / QuotedName
          / Composite / repeat / tuplet / shuffle / rotate / choose / alternate / KeyValue / Leaf / Mark / MuNumber / BareDuration / StringLit
          / IdName / VarRef / PcSet / Local / LooseInstruction / Word
 
@@ -114,9 +114,6 @@ LooseInstruction = Instruction
    with one bar's rest: it comes before the literals, and only exactly
    [R] -- [ R ], [R1], [r1] are still that line. *)
 Retrograde = <'[R]'>
-(* [[]] -- the measures word, before the literals as [R] is: a line
-   holding an empty line is written [ [] ]. *)
-Measures = <'[[]]'>
 (* [] -- a line with nothing in it, a value of mu's only: musics text
    needs an element or an id in its [ ] (grammar.clj reads it as the
    Sequence it is). *)
@@ -132,5 +129,5 @@ Contexts = <'^{'> #'[0-9]+' <'}'>
 (* A word: a name or one of the symbol words, either possibly ns/…; a
    name may start with + (+octave, say), ? or > before a letter (>ctx). *)
 Word     = WordName | SymbolWord
-<SymbolWord> = #'(?:[a-zA-Z_][a-zA-Z0-9_\-?>+]*/)?(?:\+\|>|\+>|-\|>\+|-\|>|->\+|->|<<-|<-|\.>>\+|\.>>|\.>\+|\.>|\.<<|\.<|>>\+|>>|>\+|1\+|1-|2dup|2drop|-rot|\[\[\]\]|\[RI\]|\[R\]|\[I\]|\[\*\]|\[/\]|\[\+\]|\{\+\}|\[%\]|\[\?\]|\[~\]|\[M\]|\[H\]|\[T\]|\[!\]|\[\|\|\]|\[\|\]|\[\\\]|\*\*|\*|\+|-|/|,|\.s|\.\.|\.|<<|<>|<=|>=|:=|=|<|>|T!|T@@|T@|R!!|R!|R@|!|@|\[_\])'
+<SymbolWord> = #'(?:[a-zA-Z_][a-zA-Z0-9_\-?>+]*/)?(?:\+\|>|\+>|-\|>\+|-\|>|->\+|->|<<-|<-|\.>>\+|\.>>|\.>\+|\.>|\.<<|\.<|>>\+|>>|>\+|1\+|1-|2dup|2drop|-rot|\[RI\]|\[R\]|\[I\]|%|\?|~|\[M\]|\*\*|\*|\+|-|/|,|\.s|\.\.|\.|<<|<>|<=|>=|:=|=|<|>|T!|T@@|T@|R!!|R!|R@|!|@)'
 WordName = #'(?:[a-zA-Z_][a-zA-Z0-9_\-?>+]*(?:\.[a-zA-Z_][a-zA-Z0-9_\-?>+]*)*/)?(?:[a-zA-Z_][a-zA-Z0-9_\-?>+]*|[+>][a-zA-Z][a-zA-Z0-9_\-?>+]*|\?[a-zA-Z_][a-zA-Z0-9_\-?>+]*+(?![:./]))'

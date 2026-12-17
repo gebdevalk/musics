@@ -50,8 +50,13 @@ jobs:
 
       # gervill-renders-notes-and-drums plays real audio into a stream and
       # skips itself without this small soundfont (5.7 MB, in /usr/share/sounds/sf2)
+      # update fails as a whole when any of the runner's preset package
+      # servers does (a 403 from packages.microsoft.com), so its exit is
+      # ignored; install still fails the job when the package can't be had
       - name: A small soundfont for the audio test
-        run: sudo apt-get update && sudo apt-get install -y timgm6mb-soundfont
+        run: |
+          sudo apt-get update || true
+          sudo apt-get install -y timgm6mb-soundfont
 
       - name: Lint and test
         run: lein verify

@@ -17,7 +17,11 @@
             [instaparse.core :as insta]
             [musics.input.lilypond-import :as li]
             [musics.mu.grammar :as g] [musics.mu.value :as v]
-            [musics.domain.context :as c]))
+            [musics.domain.context :as c]
+            [musics.events :as ev]
+            [musics.mu.store :as store]
+            [musics.repo :as repo]
+            [musics.test-support :refer [with-fresh-session]]))
 
 ;; ── Helpers ─────────────────────────────────────────────────
 
@@ -181,3 +185,35 @@
       (is (= [63 62 60] (vec (keep (comp first :pitches) (:children wrapper)))) "in \\relative too"))
     (is (str/includes? (flat (li/ly-text->mus-text "{ \\retrograde \\relative c' { c4 d e } }")) "retrograde [ c d e ]")
         "a \\relative block as the body")))
+
+;; ── what a whole Mass showed (checked against LilyPond's own MIDI) ──
+
+(defn- sounds
+  "[[onset pitch] ...] of the notes struck in the conversion of ly."
+  [ly]
+  (with-fresh-session
+    (store/read! (str/replace-first (li/ly-text->mus-text ly) "[\n  !acc:explicit" "[all: !acc:explicit"))
+    (let [es (filter #(#{:note :rest} (:kind %)) (ev/events (repo/registry) :all))]
+      (vec (for [[prev e] (map vector (cons nil es) es)
+                 :when (and (= :note (:kind e)) (not (:tied prev)))]
+             [(:onset e) (long (first (:pitches e)))])))))
+
+(deftest a-variable-without-relative-is-absolute
+  (is (= [[0 62] [1/4 62] [1/2 67] [3/4 69]]
+         (sounds "v = { d'4 d'4 g'4 a'4 } \\score { \\new Staff { \\v } }"))))
+
+(deftest long-values-and-multiplied-rests-keep-their-length
+  (is (= [[0 62] [3 64] [5 65] [9 67] [10 69]]
+         (sounds "v = { d'\\breve. e'\\breve f'\\longa g'1 a'1 } \\score { \\new Staff { \\v } }")))
+  (is (= [[9/2 60]]
+         (sounds "v = { R1*3/2 R1 R1*2 c'4 } \\score { \\new Staff { \\v } }"))
+      "the length after R1*2 is its own")
+  (is (= [[6 60]] (sounds "v = { R1*3 R c'1 } \\score { \\new Staff { \\v } }"))
+      "a rest after R1*3 is as long"))
+
+(deftest a-tie-written-apart-from-its-note-holds
+  (is (= [[0 62] [2 64]]
+         (sounds "v = { d'1 ~ | d'1 | e'1 } \\score { \\new Staff { \\v } }"))))
+
+(deftest the-header-is-a-comment-our-text-reads
+  (is (parses? (li/ly-text->mus-text "\\header { title = \"Mass\" } v = { c'1 } \\score { \\new Staff { \\v } }"))))

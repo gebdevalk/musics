@@ -74,7 +74,7 @@
   (cond
     (mt/repetition? x)
     (let [[t n body alt] (mt/repeat-parts x)]
-      (when alt (e/mu-error "[R]: a repeat with volta endings can't be played backwards -- write it out first with [!]"))
+      (when alt (e/mu-error "[R]: a repeat with volta endings can't be played backwards -- write it out first with unfold"))
       (when t (e/mu-error "[R]: a tremolo can't be played backwards"))
       (mt/repetition (retrograde body) n []))
     (= :SEQ (mt/kind x)) (retrograde x)
@@ -98,11 +98,11 @@
    retrograde (nested seqs, parallels' parts and repeats' bodies too),
    ties turned round, what its own instructions change written into the
    notes; a seq with jumps ($ DS DC Fine Coda ./.) is refused -- write
-   it out first ([!]). Exactly [R]: [ R ] is a seq with a bar's rest."
+   it out first (unfold). Exactly [R]: [ R ] is a seq with a bar's rest."
   {:mu {:names ["[R]"]}}
   [x]
   (when (and (v/material? x) (not (mt/repetition? x)) (some d/jump? (:children (v/node x))))
-    (e/mu-error "[R]: a seq with jumps can't be played backwards -- write it out first with [!]"))
+    (e/mu-error "[R]: a seq with jumps can't be played backwards -- write it out first with unfold"))
   (cond
     (mt/repetition? x)                 (backwards x)
     (or (mt/leaf? x) (v/material? x))  (mt/reshape (bake x) #(tie-backwards (mt/finite! "[R]" %)))
@@ -110,20 +110,50 @@
 
 (defn- pitches-of [x] (vec (mapcat :pitches (mt/leaves x))))
 
-(defn- invert-around
-  "x mirrored through d/invert around (axis pitches), unchanged when it
-   has no pitch."
-  [axis x]
-  (let [ps (pitches-of x)]
-    (if (seq ps) (mt/map-leaves (d/invert (axis ps)) x) x)))
+(defn- number-data?
+  "Is x a data list or stream, rather than music?"
+  [x]
+  (let [x (mt/streamed x)]
+    (and (sequential? x)
+         (not (v/material? x))
+         (not-any? #(or (mt/leaf? %) (v/material? %)) (take 1 (remove nil? x))))))
 
-(def ^:private on-mean
-  "The rounded mean, musics.algo.common.reshape/invert's axis."
-  #(Math/round (double (/ (reduce + %) (count %)))))
+(defn- invert-numbers
+  "The data x with each number mirrored around (axis numbers), a chord's
+   list (and any list inside) number by number, a nil (a rest's pitch)
+   left; anything else is refused."
+  [word axis x]
+  (let [numbers (fn numbers [e] (cond (number? e) [e] (sequential? e) (mapcat numbers e)))
+        sample  (mt/streamed x)
+        all     (mapcat numbers sample)
+        ps      (axis (if (mt/endless? sample) (mt/endless all) all))
+        flip    (fn flip [e]
+                  (cond (nil? e)        nil
+                        (number? e)     (- (* 2 ps) e)
+                        (sequential? e) (apply list (map flip e))
+                        :else (e/mu-error (str word ":") "needs numbers or music, got" (p/show e))))]
+    (mt/reshape x (fn [els] (if (mt/endless? sample) (map flip els) (doall (map flip els)))))))
+
+(defn- invert-around
+  "x mirrored around (axis pitches): music through d/invert, unchanged
+   when it has no pitch; data number by number. axis gives nil for none."
+  [word axis x]
+  (if (number-data? x)
+    (invert-numbers word axis x)
+    (if-let [a (axis (pitches-of x))]
+      (mt/map-leaves (d/invert a) x)
+      x)))
+
+(defn- on-mean
+  "The rounded mean, musics.algo.common.reshape/invert's axis; nil for
+   no pitches. An endless stream has none."
+  [ps]
+  (let [ps (seq (mt/finite! "[M]" ps))]
+    (when ps (Math/round (double (/ (reduce + ps) (count ps)))))))
 
 (defn- read-notes
   "f of every note of x, as a stream: a repeat or a loop around it kept
-   (a loop's notes as a loop of their values, printed as '[ … ] [~]), a
+   (a loop's notes as a loop of their values, printed as '[ … ] ~), a
    repeat with endings written out."
   [word f rests? x]
   (if-let [[body n] (mt/repeat-of x)]
@@ -225,7 +255,7 @@
    which stays; I5 is [I] 5 +."
   {:mu {:names ["[I]"]}}
   [x]
-  (invert-around first x))
+  (invert-around "[I]" first x))
 
 (defn retrograde-inversion
   "x inverted around the first note, then backwards (the retrograde inversion)."
@@ -237,31 +267,29 @@
   "x inverted around the mean pitch, keeping the register: M for mirror."
   {:mu {:names ["[M]"]}}
   [x]
-  (invert-around on-mean x))
+  (invert-around "[M]" on-mean x))
 
 ;; -- forms -----------------------------------------------------------------
 
 (defn cycle
-  "x endlessly, repeat ~ [ x ]: [c d] [~] -> plays until stop; data or a
+  "x endlessly, repeat ~ [ x ]: [c d] ~ -> plays until stop; data or a
    stream gives its elements as an endless stream; take from either."
-  {:mu {:names ["[~]"]}}
+  {:mu {:names ["~"]}}
   [x]
   (when (and (mt/music? x) (empty? (mt/elements x))) (fail "an empty seq loops without end"))
   (if (mt/music? x)
     (mt/repetition x :infinite [])
-    (mt/repeated (mt/finite! "[~]" x) :infinite)))
+    (mt/repeated (mt/finite! "~" x) :infinite)))
 
 (defn unfold
   "x written out as it plays: repeats as their passes, jumps and ./. followed."
-  {:mu {:names ["[!]"]}}
   [x]
   (mt/written-out x))
 
 (defn measures
   "x split by its meter into its measures, each a seq of its own:
-   [c2 d2 e2] [[]] gives [[C4/2 D4] [E4]], a note across a bar line cut
+   [c2 d2 e2] measures gives [[C4/2 D4] [E4]], a note across a bar line cut
    and tied as [|] does."
-  {:mu {:names ["[[]]"]}}
   [x]
   (mt/measures x))
 
@@ -542,7 +570,6 @@
 
 (defn barred
   "x barred by its meter: a | every bar, a note across one cut and tied."
-  {:mu {:names ["[||]"]}}
   [x]
   (mt/barred x))
 
@@ -592,7 +619,7 @@
 (defn times
   "x played n times, as the text's repeat n [ x ]; data and streams
    written out n times."
-  {:mu {:ns "tool" :names ["[*]"]}}
+  {:mu {:ns "tool"}}
   [x n]
   (when-not (and (integer? n) (not (neg? n))) (fail "needs a whole number on top, got" (p/show n)))
   (times-of "times" x n))
@@ -653,7 +680,7 @@
   [line] (mt/as-part :pitch (each-note "pitches" note-pitch true line)))
 (defn duration
   "How long it is, in whole notes: a note's; a seq's as written (jumps not
-   followed, [!] first writes them out), a { } its longest part: [c4 d4 e2]
+   followed, unfold first writes them out), a { } its longest part: [c4 d4 e2]
    duration gives 1. durations gives every note's."
   {:mu {:names ["dur"]}}
   [x]

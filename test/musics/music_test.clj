@@ -26,12 +26,12 @@
   (is (= #'arith/+ (:var (e/lookup @e/state "+"))))
   (is (nil? (e/lookup @e/state "up")) "a sign with no named twin")
   (is (= #'music/find-instrument! (:var (e/lookup @e/state "find-instrument"))) "a ! left off")
-  (is (= #'music/times (:var (e/lookup @e/state "tool/[*]"))) "in its :ns"))
+  (is (= #'music/times (:var (e/lookup @e/state "tool/times"))) "in its :ns"))
 
 (deftest called-from-clojure-or-from-mu-alike
   (let [x (mu "[c d e]")]
     (is (= "[E4/4 D4 C4]" (p/show (music/retrograde x)) (run "[c d e] [R]")))
-    (is (= "repeat 3 [C4/4 D4]" (p/show (music/times (mu "[c d]") 3)) (run "[c d] 3 [*]")))
+    (is (= "repeat 3 [C4/4 D4]" (p/show (music/times (mu "[c d]") 3)) (run "[c d] 3 times")))
     (is (= "[!K:G.major G4/4 B4 D5]" (p/show (arith/+ (mu "[c e g]") 7)) (run "[c e g] 7 +")))))
 
 (deftest an-optional-argument-by-its-test
@@ -107,7 +107,7 @@
     (is (= 1 (mu "[c4 d4 e2] duration")))
     (is (= 3/8 (mu "[c8 d e] duration")))
     (is (= 1/2 (mu "{[c4 d4] [e2]} duration")) "a parallel is its longest part")
-    (is (= 3/2 (mu "[c4 d4] 3 [*] duration")) "a repeat written out")
+    (is (= 3/2 (mu "[c4 d4] 3 times duration")) "a repeat written out")
     (is (= 1 (mu "[c2 d2 e2 f2] 1 bar duration"))))
   (testing "at: the note sounding t whole notes in"
     (is (= "C4/4" (run "[c4 d4 e2] 0 at")))
@@ -131,8 +131,8 @@
     (is (thrown-with-msg? Exception #"at least one bar" (e/run-text [] "[c2 d2 e2 f2] 1 1 bars")))))
 
 (deftest time-words-refuse-an-endless-loop
-  (is (thrown-with-msg? Exception #"endless" (e/run-text [] "[c d] [~] length")) "a loop has no length -- it must not run forever")
-  (is (thrown-with-msg? Exception #"endless" (e/run-text [] "[c d] [~] 1 at"))))
+  (is (thrown-with-msg? Exception #"endless" (e/run-text [] "[c d] ~ length")) "a loop has no length -- it must not run forever")
+  (is (thrown-with-msg? Exception #"endless" (e/run-text [] "[c d] ~ 1 at"))))
 
 (deftest delaying-a-line-and-the-parts-of-a-parallel
   (testing "delay: a rest of any rational length in front"
@@ -174,7 +174,7 @@
   (is (= "3" (run "[c e g c'] classes length")) "a set the number words read")
   (is (= "7" (run "[c e g c'] classes max")))
   (is (= "'[0 4 7]" (run "[c e g c'] classes >list")) ">list: a plain list, the kind gone")
-  (is (thrown-with-msg? Exception #"loop|endless" (e/run-text [] "[c d] [~] classes")))
+  (is (thrown-with-msg? Exception #"loop|endless" (e/run-text [] "[c d] ~ classes")))
   (is (thrown-with-msg? Exception #"needs a seq" (e/run-text [] "7 classes"))))
 
 (deftest a-pitch-class-set-is-written-as-it-is-read
@@ -230,7 +230,7 @@
   (is (= "1" (run "[c e g] profile max")))
   (is (= "5/3" (run "[c4 e4 g4 c2] profile sum")) "exact: 1 + 1/3 + 1/3")
   (is (thrown-with-msg? Exception #"not data" (e/run-text [] "'[60 64] profile")))
-  (is (thrown-with-msg? Exception #"loop|endless" (e/run-text [] "[c d] [~] profile"))))
+  (is (thrown-with-msg? Exception #"loop|endless" (e/run-text [] "[c d] ~ profile"))))
 
 (deftest a-whole-number-among-ratios-is-a-list-of-ratios
   (is (= "'[0 1/4 1/3]" (run "'[0 1/4 1/3]")) "read, and printed as it reads")
@@ -261,7 +261,7 @@
     (is (thrown-with-msg? Exception #"nothing sounds" (e/run-text [] "[r r] key-of")))
     (is (thrown-with-msg? Exception #"no emphasis" (e/run-text [] "$[0123456789TE] key-of")) "every class alike")
     (is (thrown-with-msg? Exception #"not an interval vector|classes, not" (e/run-text [] "$<001110> key-of")))
-    (is (thrown-with-msg? Exception #"endless|loop" (e/run-text [] "[c d] [~] key-of")))))
+    (is (thrown-with-msg? Exception #"endless|loop" (e/run-text [] "[c d] ~ key-of")))))
 
 (deftest a-chord-is-named-as-a-chord-symbol-is-written
   (testing "root, quality, and the lowest note when it is not the root"
@@ -326,7 +326,7 @@
     (is (thrown-with-msg? Exception #"not parallel" (e/run-text [] "{[c d] [e f]} pulses")))
     (is (thrown-with-msg? Exception #"not data" (e/run-text [] "'[60 62] pulses")))
     (is (thrown-with-msg? Exception #"above 0" (e/run-text [] "[c d] 0 pulses")))
-    (is (thrown-with-msg? Exception #"endless|loop" (e/run-text [] "[c d] [~] pulses")))))
+    (is (thrown-with-msg? Exception #"endless|loop" (e/run-text [] "[c d] ~ pulses")))))
 
 (deftest a-bare-mark-that-is-no-mark-is-refused
   (testing "a typo says what it is close to"

@@ -18,7 +18,7 @@
 4 :reps T!                        // passes before the density changes
 16 :steps T!                      // pulses of a pass, a whole note: a pulse is 1/:steps
 1/8 :lag T!                       // how late voice B starts (a pulse is 1/:steps)
-'[64 67 71 69 74 71 67 66 64 69 71 76 74 71 67 69 52 55 59 57 62 59 55 54 52 57 59 64 62 59 55 57] [~] :melody T!
+'[64 67 71 69 74 71 67 66 64 69 71 76 74 71 67 69 52 55 59 57 62 59 55 54 52 57 59 64 62 59 55 57] ~ :melody T!
 '( :onset int :reps / int :steps 2 * 2 - mod ) :arc T! // a pass is a whole note: 0 .. 2*steps-2, round again after
 '( :steps :steps 1 - :arc - abs - ) :density T!             // notes of a pass: 1 up to steps and back down
 '( :density :steps p/euclid ) :euclid T!

@@ -78,12 +78,12 @@ seq holding a rest.
 
 | Word | Does |
 |---|---|
-| `[+]` | two seqs joined end to end |
+| `concat` | two seqs joined end to end |
 | `[2]` | two seqs kept apart, one after the other |
 | `{2}` | two seqs at the same time |
 
 ```mu
-[c d] [e f] [+]
+[c d] [e f] concat
 → [C4/4 D4 E4 F4]
 [c d] [e f] [2]
 → [[C4/4 D4] [E4 F4]]
@@ -91,7 +91,7 @@ seq holding a rest.
 → {[C4/4 D4] [E4 F4]}
 ```
 
-`[3]` and `{3}` take the top three, and so on. `[+]` and `[2]` sound the
+`[3]` and `{3}` take the top three, and so on. `concat` and `[2]` sound the
 same. The difference is how the words that follow see it: one list of
 notes, or a list of phrases that can be taken one by one.
 
@@ -104,7 +104,7 @@ notes, or a list of phrases that can be taken one by one.
 → repeat 2 [F4/4 E4 D4 C4]
 ```
 
-`[~]` repeats for ever (until `stop`). Notice what happened in the
+`~` repeats for ever (until `stop`). Notice what happened in the
 second line: the word `[R]` reached *into* the repeat and reversed the
 phrase that is being repeated.
 
@@ -130,7 +130,7 @@ read once.)
 → [[C4/4 E4 D4 G4] [C4 G#3 A#3 F3] [G4 D4 E4 C4] [F3 A#3 G#3 C4]]
 [c e d g] dup 7 + {2}
 → {[C4/4 E4 D4 G4] [!K:G.major G4 B4 A4 D5]}
-[c e g] dup 12 - [+]
+[c e g] dup 12 - concat
 → [C4/4 E4 G4 C3 E3 G3]
 ```
 
@@ -181,11 +181,11 @@ third, three voices at the quarter note.
 
 ### Bars
 
-`[||]` puts bar lines in by the meter, cutting a note that crosses one
+`barred` puts bar lines in by the meter, cutting a note that crosses one
 and tying it:
 
 ```mu
-[!Meter:3/4 c2 d2 e2] [||]
+[!Meter:3/4 c2 d2 e2] barred
 → [!Meter:3/4 C4/2 D4/4~ | D4 E4/2]
 ```
 
@@ -294,9 +294,9 @@ lines up bar for bar with a straight one:
 | `!accentDepth:0..1` | how much, default 0.5 |
 
 ```
-[!tempo:120 !swing c8 d e f g a b c] [~] ->
-[!M:223 !accent:metric c8 c c c c c c c c c c c] [~] ->
-[!M:232 !accent:metric c8 c c c c c c c c c c c] [~] ->
+[!tempo:120 !swing c8 d e f g a b c] ~ ->
+[!M:223 !accent:metric c8 c c c c c c c c c c c] ~ ->
+[!M:232 !accent:metric c8 c c c c c c c c c c c] ~ ->
 ```
 
 The last two are the same twelve eighths: `!M:223` groups them as four
@@ -327,7 +327,7 @@ Another way to say it: `!Meter:"7/8(2+2+3)"` spells a grouping out.
 → :lullaby
 ```
 
-For 2: `[!Meter:"7/8(2+2+3)" !accent:metric c8 c c c c c c] [~] ->` and then
+For 2: `[!Meter:"7/8(2+2+3)" !accent:metric c8 c c c c c c] ~ ->` and then
 the same with `"7/8(3+2+2)"`.
 
 </details>
@@ -361,22 +361,22 @@ Jump marks sit in a seq and take no time:
 | `Coda` | twice: the return leaves at the first for the second |
 | `./.` | the bar before, once more (a repeat bar) |
 
-To see exactly what a repeat or a jump plays, write it out with `[!]`:
+To see exactly what a repeat or a jump plays, write it out with `unfold`:
 
 ```mu
-[c d] 2 times [e] [f] volta [!]
+[c d] 2 times [e] [f] volta unfold
 → [[C4/4 D4] [E4] [C4 D4] [F4]]
-[c $ d DS e] [!]
+[c $ d DS e] unfold
 → [C4/4 D4 D4 E4]
-[c d | ./. | e] [!]
+[c d | ./. | e] unfold
 → [C4/4 D4 | C4 D4 | E4]
 ```
 
 ### Exercises 4
 
 1. Write a sixteen-bar AABA form (A = four notes, B = four notes) using
-   named parts and `[+]`; then write the same as a repeat with endings.
-2. Use `[!]` to check what `[c $ d e DS f]` plays.
+   named parts and `concat`; then write the same as a repeat with endings.
+2. Use `unfold` to check what `[c $ d e DS f]` plays.
 
 <details><summary>Answers</summary>
 
@@ -387,7 +387,7 @@ To see exactly what a repeat or a jump plays, write it out with `[!]`:
 → :B
 [form: :A :A :B :A] R!
 → :form
-[c $ d e DS f] [!]
+[c $ d e DS f] unfold
 → [C4/4 D4 E4 D4 E4 F4]
 ```
 
@@ -632,8 +632,8 @@ change what is sounding without stopping it. A **voice** is a named part that
 is playing. Play a named seq again and only that voice is replaced.
 
 ```
-[bass: C2/2 G2] [~] ->
-[mel: E4/8 f g a] [~] ->
+[bass: C2/2 G2] ~ ->
+[mel: E4/8 f g a] ~ ->
 voices
 ```
 
@@ -650,8 +650,8 @@ The three ways to start something:
 So you prepare a change at leisure and it enters in time:
 
 ```
-[bass: F2/2 C2] [~] -|>             the bass changes at the end of its pass
-[mel: g8 a b c] [~] | -|>           the melody changes at the next bar line
+[bass: F2/2 C2] ~ -|>             the bass changes at the end of its pass
+[mel: g8 a b c] ~ | -|>           the melody changes at the next bar line
 :mel hush                           silence the melody, keeping its place
 :mel hush                           and back
 :bass solo                          only the bass; again to undo
@@ -714,7 +714,7 @@ you play and writes it back as text, which you can edit, name and save as a
 | Write | Gives |
 |---|---|
 | `x "x.mid" render` | a MIDI file |
-| `x [~] "x.mid" 60 render` | the first 60 seconds of endless music |
+| `x ~ "x.mid" 60 render` | the first 60 seconds of endless music |
 | `"x.edn" save-session` | everything stored, and your own words |
 | `"x.edn" restore-session` | brings it back |
 
@@ -735,7 +735,7 @@ Play it, then take turns: mute the melody, rotate the bass pattern, change
 the drum pattern at the next bar line with `-|>`.
 
 You are ready for level 3 when you can do the capstone without
-the lessons open, and explain what each of `with`, `delays`, `[!]`,
+the lessons open, and explain what each of `with`, `delays`, `unfold`,
 `-|>` and `X{ }` does.
 
 Next: [Level 3, Pro](course-3-pro.md).

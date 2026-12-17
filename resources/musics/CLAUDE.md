@@ -82,7 +82,7 @@ again):
 | `[ ]`     | `Sequence`    | musical sequence — also reused as-is for `repeat`/`volta`'s own body; the walker, not the grammar, decides whether a given `[ ]` becomes a real, addressable container or is spliced/stashed, never how it's spelled |
 | `{ }`     | `Parallel`    | simultaneous parts (GUIDO's own bracket for this) — can carry an `Id` exactly like `Sequence` can, so a parallel group is individually addressable the same way |
 | `^{ }`    | `Context`     | named context/envelope definition — a genuine Clojure map-literal echo, a Context being a bag of key/value settings; the leading `^` sets it apart from Parallel's plain `{ }` |
-| `'[ ]`    | `Data`        | data container (`nil` no value, a `'[ ]` inside a list, `'[ ] [~]` a list that loops, `./.` idem -- the value before once more, expanded when read -- a `:keyword` beside any value) |
+| `'[ ]`    | `Data`        | data container (`nil` no value, a `'[ ]` inside a list, `'[ ] ~` a list that loops, `./.` idem -- the value before once more, expanded when read -- a `:keyword` beside any value) |
 
 **Notes in a data list** are of three spellings: lowercase is relative (`'[c d e]`
 is 60 62 64, the pitch before it deciding the octave), a capital with an octave is
@@ -207,7 +207,7 @@ seqs and jumps keep their places (`musics.compose/play-order`, used by
 (`musics.algo.numeric.counter`): pass n of the part, under the voice's seed (`compose/voice-seed`: the
 shared rng's seed, which `N rng/seed` sets, mixed with the voice's path), is the same every time it
 is asked, so a seed repeats a piece, a restart plays it again, and one voice's draws do not move
-another's. `choose [ ]` picks the same way. mu's `[?]` makes one.
+another's. `choose [ ]` picks the same way. mu's `?` makes one.
 A `volta [ … ]` (its endings) follows a `repeat`. `Jump` marks,
 written inside a sequence, are zero-duration nodes (`d/jump`): `$` the
 segno, `DS`/`DC` the jump back to it or to that sequence's start,

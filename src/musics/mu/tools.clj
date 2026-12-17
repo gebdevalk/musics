@@ -111,19 +111,6 @@
                                       (str/join " " (map #(-> (p/show %) (str/replace #"^\^\{ (?:[^\s:]+: )?" "") (str/replace #" \}$" "")) items))
                                       " }")))))))
 
-(word! "music" "{+}" "( m1 m2 -- m3 )  the parts of the two in one { }: {[a] [b]} {[c] [d]} {+} gives {[a] [b] [c] [d]}; a seq is one part"
-       (fn [s]
-         (need s 2 "{+}")
-         (let [b (peek s) a (peek (pop s))]
-           (doseq [x [a b]]
-             (when-not (or (v/material? x) (mt/leaf? x))
-               (e/mu-error "{+}: joins parallels, a seq being one part -- got" (p/show x))))
-           (let [bs (if (= :PAR (mt/kind b)) (mt/elements b) [b])]
-             (conj (pop (pop s))
-                   (if (= :PAR (mt/kind a))
-                     (mt/reshape a #(concat % bs))
-                     (mt/par-of (cons a bs))))))))
-
 (word! "music" "chord" "( | note... -- chord )  the notes above the nearest | mark, else the whole stack, as one chord: c e g chord, [g] | c e chord"
        (fn [s]
          (let [[below leaves] (e/to-mark s)]
@@ -134,7 +121,7 @@
 
 ;; -- zip: leaves from their parts ------------------------------------------------
 
-(word! "music" "zip" "( durations pitches -- m ) or ( | [:part] stream... -- m )  a note's parts joined: the top two, or all above a | mark -- durations, pitches (or drums), articulations, dynamics, ornaments or tremolos, ties, then overrides (:volume :instrument :pan …). A stream a reader or algo word gave knows its part, a :name before one names it, the rest take the free parts in that order. One note per duration, the other parts cycling and stepping once per note; at a rest (r, or a nil pitch) their values go unused, and a nil writes nothing. Durations in groups ('[(/8 /4)(/8 /8 /8)] '[a b c d e] zip) give a seq of groups ( … ), one per group, the notes going on across them. Durations in a loop give a loop: | [c8 d e] [~] durations [c e g a] pitches volume/walk zip. An unnamed seq is written on, keeping its form, a part given replacing its own: [c d e] volume/walk zip. Without durations and pitches it gives a bundle, the parts as columns, each as long as it is: '[:pitch '[60 62 64] :volume '[90 70]] -- zip takes it again as its parts"
+(word! "music" "zip" "( durations pitches -- m ) or ( | [:part] stream... -- m )  a note's parts joined: the top two, or all above a | mark -- durations, pitches (or drums), articulations, dynamics, ornaments or tremolos, ties, then overrides (:volume :instrument :pan …). A stream a reader or algo word gave knows its part, a :name before one names it, the rest take the free parts in that order. One note per duration, the other parts cycling and stepping once per note; at a rest (r, or a nil pitch) their values go unused, and a nil writes nothing. Durations in groups ('[(/8 /4)(/8 /8 /8)] '[a b c d e] zip) give a seq of groups ( … ), one per group, the notes going on across them. Durations in a loop give a loop: | [c8 d e] ~ durations [c e g a] pitches volume/walk zip. An unnamed seq is written on, keeping its form, a part given replacing its own: [c d e] volume/walk zip. Without durations and pitches it gives a bundle, the parts as columns, each as long as it is: '[:pitch '[60 62 64] :volume '[90 70]] -- zip takes it again as its parts"
        (fn [s]
          (let [[below xs] (e/to-mark s)]
            (when (and (< (count xs) 2) (not (some mt/bundle-columns xs)))
@@ -227,22 +214,8 @@
       (conj (pop s) (or (mt/marked-seq (mt/line alts) (cond-> {(keyword kw) true} ws (assoc :weights ws)))
                         (mt/read-text (str kw (when ws (str " " (str/join "," ws))) " [" (str/join " " (map p/show alts)) "]")))))))
 
-(word! "music" "[|]" "( x q... [weights] -- m ) or ( x [weights] -- m )  choose [ … ]: one of the alternatives, picked at random each time it plays -- the quotations on top applied to x ([c d e g] '([I]) '([R]) [|]), or without them x's own elements ([[c d] [e f]] [|]); data of weights on top, one each, weighs them ([[c d] [e f]] '[3 1] [|])"
-       (alternatives-word "[|]" "choose"))
+(word! "music" "choosing" "( x q... [weights] -- m ) or ( x [weights] -- m )  choose [ … ]: one of the alternatives, picked at random each time it plays -- the quotations on top applied to x ([c d e g] '([I]) '([R]) choosing), or without them x's own elements ([[c d] [e f]] choosing); data of weights on top, one each, weighs them ([[c d] [e f]] '[3 1] choosing)"
+       (alternatives-word "choosing" "choose"))
 
-(word! "music" "[\\]" "( x q... -- m ) or ( x -- m )  alternate [ … ]: the alternatives in turn, one each time it plays -- the quotations on top applied to x ([c d e g] '([I]) '([R]) [\\] [~] plays I, R, I, …), or without them x's own elements"
-       (alternatives-word "[\\]" "alternate"))
-
-;; -- twins: a word beside each sign, a name Clojure can carry too ----------
-
-(defn- twin!
-  "Define word name in ns as the sign word already defined in sign-ns."
-  [ns name sign-ns sign]
-  (let [{:keys [fn effect]} (get-in @e/state [:ns sign-ns sign])]
-    (word! ns name (str effect " (also " sign ")") (e/same-as sign-ns sign))
-    (word! sign-ns sign (str effect " (also " name ")") fn)))
-
-(doseq [[ns name sign-ns sign]
-        [["music" "choosing"             "music" "[|]"]
-         ["music" "alternating"          "music" "[\\]"]]]
-  (twin! ns name sign-ns sign))
+(word! "music" "alternating" "( x q... -- m ) or ( x -- m )  alternate [ … ]: the alternatives in turn, one each time it plays -- the quotations on top applied to x ([c d e g] '([I]) '([R]) alternating ~ plays I, R, I, …), or without them x's own elements"
+       (alternatives-word "alternating" "alternate"))

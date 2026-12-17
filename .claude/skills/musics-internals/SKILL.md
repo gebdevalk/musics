@@ -418,7 +418,7 @@ bass ) makes it from the seq on the stack as it runs, every pass of a
 repeat walked anew: with n as long as the chords n times, each walked
 anew, the last chord held (`x 4 times x 4 walking-bass {2} ->`); without,
 an ostinato leading back into its own start, to loop (`x dup
-walking-bass {2} [~] >`). Both draw from
+walking-bass {2} ~ >`). Both draw from
 `musics.algo.numeric.random`, so a seed repeats them.
 
 ### Species counterpoint: `musics.algo.counterpoint.jeppesen`
@@ -660,7 +660,7 @@ pitch is `(nth color (mod i (count color)))`, its duration `(nth talea
 splits a melody into `n` faster, octave-shifted voices, each built from
 the previous split so every voice's total duration matches the
 original's. Call either directly; in mu the same isorhythm is `zip` over two looped lists,
-`'[1/4 1/8 1/8] [~] '[60 62 64 65 67] [~] zip 15 take`.
+`'[1/4 1/8 1/8] ~ '[60 62 64 65 67] ~ zip 15 take`.
 
 ### Domain model — flat repo, not a tree of pointers
 

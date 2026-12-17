@@ -223,7 +223,7 @@ a `+` joins instead of replacing. `stop` (or Alt+.) stops everything,
 
 ```
 [c d e f g] ->
-[c d e f g] [~] ->          loop it until stop
+[c d e f g] ~ ->          loop it until stop
 [e f g a b] -|>             takes over at the end of the current pass
 [c d] [e f] {2} ->          two parts at once
 ```
@@ -232,8 +232,8 @@ Music with a name plays as a **voice** of that name, and playing it
 again replaces only that voice:
 
 ```
-[bass: c2 g] [~] ->          the voice :bass
-[mel: e8 f g a] [~] ->       a second voice; :bass goes on
+[bass: c2 g] ~ ->          the voice :bass
+[mel: e8 f g a] ~ ->       a second voice; :bass goes on
 voices                      what plays, the highest voice on top
 ```
 
@@ -246,8 +246,8 @@ voice plays the music it was given, so you can prepare a change at
 leisure and let it take over at a moment you choose:
 
 ```
-[bass: f2 c] [~] -|>         :bass changes at the end of its pass
-[mel: g8 a b c] [~] | -|>    at the next bar line instead
+[bass: f2 c] ~ -|>         :bass changes at the end of its pass
+[mel: g8 a b c] ~ | -|>    at the next bar line instead
 :mel hush                   silence :mel, keeping its place; again to undo
 :bass solo                  only :bass sounds; again to undo
 3 <- 12 + 3 -|>               voice 3, an octave up, at its boundary
@@ -262,7 +262,7 @@ under it, and a word you define can make a voice of its own (see the
 settings section below and `doc/md/mu-tutorial.md`, section 16):
 
 ```
-[c d e g] [~] '( 5 + ) :up ->   the loop, a fourth higher, as the voice :up
+[c d e g] ~ '( 5 + ) :up ->   the loop, a fourth higher, as the voice :up
 ```
 
 ## Settings: values a voice looks up

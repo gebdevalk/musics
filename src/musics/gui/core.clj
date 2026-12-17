@@ -717,7 +717,7 @@
                                                               (ui/param-control {:name nm} key value spec)))]
                                                 c))]
                                   c))
-                           [(ui/label {:text "None yet -- in mu: | '( duration/euclid [c e g] pitches zip [~] ) :riff >"})])})
+                           [(ui/label {:text "None yet -- in mu: | '( duration/euclid [c e g] pitches zip ~ ) :riff >"})])})
                       (ui/titled-panel
                         {:title "Assign (prepares the NEXT mint at path, not anything already live)"
                          :children

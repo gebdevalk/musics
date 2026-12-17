@@ -648,12 +648,12 @@ When a *named* seq is played, it becomes a **voice**, and playing it again
 replaces that voice only:
 
 ```
-[bass: C3/4 G2] [~] ->
-[mel: E4/4 f g a] [~] ->
+[bass: C3/4 G2] ~ ->
+[mel: E4/4 f g a] ~ ->
 voices
 ```
 
-The `[~]` in the first line makes the seq repeat, forever, until it is
+The `~` in the first line makes the seq repeat, forever, until it is
 stopped. The second `->` starts a *second* voice; the bass goes on.
 `voices` lists the ones playing. `:bass stop` stops only the bass; `stop`
 stops all.
@@ -755,7 +755,7 @@ To get a MIDI file for your notation program, a DAW or a friend:
 ```
 
 Music that has no end (a looping seq, for instance) refuses; give the
-number of seconds to write: `:song R@ [~] "my-tune.mid" 60 render`.
+number of seconds to write: `:song R@ ~ "my-tune.mid" 60 render`.
 
 ### A saved session
 
@@ -827,7 +827,7 @@ Write, in a file `first-piece.mus`, a piece of eight to sixteen bars with:
 - a **bass** line (cello or acoustic bass) in absolute pitches;
 - **chords** in a keyboard part, written with chord symbols;
 - a **drum** part (kick, snare, hi-hat) that you repeat with `times`, or
-  with `[~]` when you play it;
+  with `~` when you play it;
 - a key, a meter and a tempo given once;
 - one crescendo and one fermata.
 

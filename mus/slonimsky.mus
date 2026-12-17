@@ -27,7 +27,7 @@
 'tune '[60 62 64 65] :=                 // the principal tones: C D E F
 
 // the numbers of a result as notes, a quarter each: ( list -- music )
-: quarters ( $p -- music ) | '[1/4] [~] $p zip $p length take ;
+: quarters ( $p -- music ) | '[1/4] ~ $p zip $p length take ;
 
 // ---- the three single forms: ( tones insertion -- tones' ) --------------------
 // The insertion is tones you chose to lie below (infra), within (inter) or above
