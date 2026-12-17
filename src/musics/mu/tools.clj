@@ -111,19 +111,6 @@
                                       (str/join " " (map #(-> (p/show %) (str/replace #"^\^\{ (?:[^\s:]+: )?" "") (str/replace #" \}$" "")) items))
                                       " }")))))))
 
-(word! "music" "{+}" "( m1 m2 -- m3 )  the parts of the two in one { }: {[a] [b]} {[c] [d]} {+} gives {[a] [b] [c] [d]}; a seq is one part"
-       (fn [s]
-         (need s 2 "{+}")
-         (let [b (peek s) a (peek (pop s))]
-           (doseq [x [a b]]
-             (when-not (or (v/material? x) (mt/leaf? x))
-               (e/mu-error "{+}: joins parallels, a seq being one part -- got" (p/show x))))
-           (let [bs (if (= :PAR (mt/kind b)) (mt/elements b) [b])]
-             (conj (pop (pop s))
-                   (if (= :PAR (mt/kind a))
-                     (mt/reshape a #(concat % bs))
-                     (mt/par-of (cons a bs))))))))
-
 (word! "music" "chord" "( | note... -- chord )  the notes above the nearest | mark, else the whole stack, as one chord: c e g chord, [g] | c e chord"
        (fn [s]
          (let [[below leaves] (e/to-mark s)]

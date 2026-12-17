@@ -71,7 +71,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
 | Action | Words |
 |---|---|
 | **make** | `range` (or `..`: `35 82 ..`, 35 up to 81) `iterate` `scale` |
-| **form** | `cycle` `times` `parts` `%` `?` `~` `[n]` `{n}` `^{n}` `{+}` `unfold` `barred` `measures` `choosing` `alternating` `head` `take` `tail` `take-last` `drop-last` `rotate` `shuffle` `perms` `concat` `flatten` `interleave` `partition` `split-at` `sputter`; `slice` `splice` `within`; `put` `insert` `delete` `cut` |
+| **form** | `cycle` `times` `parts` `%` `?` `~` `[n]` `{n}` `^{n}` `unfold` `barred` `measures` `choosing` `alternating` `head` `take` `tail` `take-last` `drop-last` `rotate` `shuffle` `perms` `concat` `flatten` `interleave` `partition` `split-at` `sputter`; `slice` `splice` `within`; `put` `insert` `delete` `cut` |
 | **value** | `+` `-` `*` `/` `cresc` `dim` `map` `transpose` `inversion` |
 | **selection** | `filter` `remove` `take-while` `drop-while` `distinct` `dedupe` `choose-n` `choose-from` `select`; `mute` |
 | **assemble** | `par` `chord` `zip` `>ctx` `sounds` `with` `delay` `delays`; `times` `volta` `tremolo` `vary`; `grace` `acciaccatura` `appoggiatura` `slashedGrace` `afterGrace`; `walking-bass` (a bass walked under a seq of chords, new each time) |
@@ -487,7 +487,7 @@ the next boundary, a `+` joining instead of replacing (`play`, `play+`,
 | `*`, `/` | duration times, divided by a positive factor, as in the grammar (`c4*1/3`, `R*4`) | `[c d e] 3 /` (triplets), `c4 2 *` |
 | `cresc`, `dim` | crescendo, diminuendo across the material, to a volume 0-100 | `[c d e f] 90 cresc` gives `[!vol:50.0< C4/4 D4/4 E4/4 F4/4 !vol:90]` |
 | `parts` | the whole split into n parts, as equal as can be, the longer first | `[a b c d] 2 parts` gives `[[A3/4 B3] [C4 D4]]` |
-| `concat` | two seqs joined into one, each seq's settings written where it begins | `[a b] [c d] concat` |
+| `concat` | two seqs joined into one, each seq's settings written where it begins; with a parallel, the parts of both in one `{ }` (a seq is one part), the second parallel's own settings written into its parts | `[a b] [c d] concat`, `{[c] [d]} {[e] [f]} concat` |
 | `cut` | a range of the elements cut out: start and end, as `slice` takes them | `[c d e f g] 1 3 cut` gives `[C4/4 F4 G4]` |
 | `head`, `tail` | the first element, and all after it; the first n is `take` | `[c d e f] head` gives `C4/4`, `[c d e f] tail` `[D4/4 E4 F4]`, `[c d e f] 2 take` `[C4/4 D4]` |
 | `%` | the text's `rotate n [ … ]`, one step further each time it plays (`rotating`); data and streams are rotated now. `rotate` rotates music now, wrapping around | `[a b c d] 1 rotate` gives `[B3/4 C4 D4 A3]`, `[c d e] 1 % ~` a new rotation every pass |
@@ -500,7 +500,6 @@ the next boundary, a `+` joining instead of replacing (`play`, `play+`,
 | `alternating` | the alternatives in turn, one each time it plays, the text's `alternate [ … ]`, made as `choosing` makes them | `[c d e g] '([I]) '([R]) alternating ~`: I, R, I, R … |
 | `[2]` `[3]` … | the top n one after another, `[ a b … ]` | `[c d] [e f] [2]` |
 | `{2}` `{3}` … | the top n at once, `{ a b … }` | `[c d] [e f] {2}` |
-| `{+}` | the parts of two parallels in one `{ }` (a seq is one part) | `{[c] [d]} {[e] [f]} {+}` |
 | `times` | the whole played n times, the text's `repeat n [ ]`; data and streams written out n times, printed as their repeat | `[a b] 3 times` gives `repeat 3 [A3/4 B3]`, `'[1 2] 2 times` `'[1 2] 2 times` (its elements `1 2 1 2`) |
 | `->`, `+>`, `-\|>`, `+\|>` | play now, stopping what plays; joining it now; in its place from the next boundary; joining it from the next boundary | `[c d e] ->`, `[e f] +>`, `[g a] \|\| -\|>`, `[e f] \| +\|>` |
 | `stop` | stop (and forget a waiting `-\|>`); Alt+. at the prompt, mid-typing | `stop` |

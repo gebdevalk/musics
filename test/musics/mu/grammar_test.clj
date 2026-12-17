@@ -39,7 +39,7 @@
         "or with + and a letter")
     (is (= [[:SignedInt "+5"]] (items "+5")) "+ and a digit stays a number")
     (is (= [[:Word "music/[I]"]] (items "music/[I]")) "ns/symbol word")
-    (doseq [w ["->" "->+" "+>" "+|>" "-|>" "-|>+" "%" "?" "~" "{+}" "[M]" "[I]" "[RI]" "*" "+" "-" "/" "," "." ".s" ".." "<>" "<-" "->" "<<-" "<" ">" ">>" ">>+" ">+" "<<" "1+" "1-" "2dup" "2drop" "-rot" "<=" ">=" "=" "R!" "R@" "!" "@"]]
+    (doseq [w ["->" "->+" "+>" "+|>" "-|>" "-|>+" "%" "?" "~" "[M]" "[I]" "[RI]" "*" "+" "-" "/" "," "." ".s" ".." "<>" "<-" "->" "<<-" "<" ">" ">>" ">>+" ">+" "<<" "1+" "1-" "2dup" "2drop" "-rot" "<=" ">=" "=" "R!" "R@" "!" "@"]]
       (is (= [[:Word w]] (items w)) w))))
 
 (deftest an-empty-line-and-the-measures-word

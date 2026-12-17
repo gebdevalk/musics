@@ -248,7 +248,7 @@
   (testing "seq, together and beside are the signs only"
     (doseq [[w in] [["seq" "[c] [d] 2 seq"] ["together" "[c] [d] 2 together"] ["beside" "{[c] [d]} [e] beside"]]]
       (is (re-find (re-pattern (str "unknown word: " w " -- it is now written")) (top in)) w))
-    (is (= "{[C4/4] [D4] [E4]}" (top "{[c] [d]} [e] {+}")) "{+} joins a parallel and a seq"))
+    (is (= "{[C4/4] [D4] [E4]}" (top "{[c] [d]} [e] concat")) "concat joins a parallel and a seq"))
   (is (= (top "[c d] :st R! R@") (top "[c d] :st store fetch")) "store, fetch"))
 
 (deftest the-retrograde-plays-backwards
@@ -364,9 +364,9 @@
   (is (= "[[C4/4 D4] [E4 F4]]" (top "[c d] [e f] [2]")) "[2] the top two, one after another")
   (is (= "[[C4/4] [D4] [E4]]" (top "[c] [d] [e] [3]")))
   (is (re-find #"\[1\]: takes 2 or more" (top "[c] [1]")))
-  (is (= "{[C4/4] [D4] [E4] [F4]}" (top "{[c] [d]} {[e] [f]} {+}")) "{+} joins the parts of two parallels")
-  (is (= "{[C4/4 D4] [E4] [F4]}" (top "[c d] {[e] [f]} {+}")) "a seq is one part")
-  (is (= "{!ff [C4/4] [D4] [E4] [F4]}" (top "{!ff [c] [d]} {[e] [f]} {+}")) "the first keeps its settings"))
+  (is (= "{[C4/4] [D4] [E4] [F4]}" (top "{[c] [d]} {[e] [f]} concat")) "concat joins the parts of two parallels")
+  (is (= "{[C4/4 D4] [E4] [F4]}" (top "[c d] {[e] [f]} concat")) "a seq is one part")
+  (is (= "{!ff [C4/4] [D4] [E4] [F4]}" (top "{!ff [c] [d]} {[e] [f]} concat")) "the first keeps its settings"))
 
 (deftest repeats-written-out-and-barred
   (is (= "[[C4/4 D4] [E4] [C4 D4] [F4]]" (top "[c4 d] 2 times [e] [f] volta unfold")) "unfold writes the passes out")
@@ -1081,3 +1081,12 @@
   (is (= "'['[1 2] ~]" (top "'['[1 2] ~]")) "a looping list inside data")
   (doseq [s ["[c4 ~]" "[c4 ~ c]" "{[c] ~}" "'[1 ~]"]]
     (is (re-find #"a tie is written against its note" (top s)) s)))
+
+(deftest concat-takes-a-parallels-settings-along
+  (is (= "{[C4/4] [!ff E4] [!ff F4]}" (top "{[c]} {!ff [e] [f]} concat")))
+  (is (= "{[C4/4] [!pp !ff E4 | F4]}" (top "{[c]} {!pp [!ff e | f]} concat")) "the part's own setting wins, its bar stays")
+  (is (= "{[C4/4] [!ff repeat 2 [E4]]}" (top "{[c]} {!ff repeat 2 [e]} concat")))
+  (letfn [(sounds [t] (let [x (peek (:ok (e/eval-input t)))]
+                        (sort (for [e (mt/events x) :when (= :note (:kind e))] [(first (:pitches e)) (:velocity e)]))))]
+    (is (= (sounds "{!ff [e] [f]}") (remove #(= 60 (first %)) (sounds "{[c]} {!ff [e] [f]} concat")))
+        "as loud as in the parallel they came from")))

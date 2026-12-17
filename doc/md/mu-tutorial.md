@@ -240,7 +240,6 @@ it leaves mu running, and `gui` opens it again.
 | `{2}` `{3}` … | `( a … -- parallel )` | the top n at once |
 | `par` | `( \| … -- parallel )` | everything above a `\|` mark side by side: `\| [c d] [e f] par` |
 | `concat` | `( a b -- seq )` | two seqs joined into one |
-| `{+}` | `( a b -- parallel )` | the parts of two parallels in one |
 | `head`, `tail` | `( x -- elem )`, `( x -- x' )` | the first element (`head`) and all after it (`tail`); `take` is the first n |
 | `chord` | `( \| notes -- chord )` | the notes above the nearest `\|` mark, else the whole stack, as a chord |
 | `spread` or `**` | `( x -- a b … )` | the other way round: x's elements on the stack, a seq's notes or a parallel's parts |
@@ -254,8 +253,8 @@ The pairs differ in what they take and what they make of it:
   parallel of the two seqs.
 - `[n]` and `{n}` take **the top n**, `[2]`, `[3]`, … and `{2}`, `{3}`,
   …, each staying an element (a part) of its own.
-- `concat` and `{+}` **join** the top two: `concat` two seqs into one flat
-  seq, `{+}` the parts of two parallels into one `{ }` (a seq counts
+- `concat` **joins** the top two: two seqs into one flat seq, or, when
+  one is a parallel, the parts of both into one `{ }` (a seq counts
   as one part).
 
 `[ ]` makes or acts on a seq, `{ }` makes or acts on a parallel.
@@ -264,11 +263,11 @@ The pairs differ in what they take and what they make of it:
 ( c d e )               → [C4/4 D4 E4]
 ( [c d] [e f] )         → [[C4/4 D4] [E4 F4]]       two seqs, one after the other
 [c d] [e f] [2]         → [[C4/4 D4] [E4 F4]]       the same, counted
-[c d] [e f] concat         → [C4/4 D4 E4 F4]           one seq of four notes
+[c d] [e f] concat      → [C4/4 D4 E4 F4]           one seq of four notes
 | [c d] [e f] [g a] par → {[C4/4 D4] [E4 F4] [G4 A4]}
 [c d] [e f] {2}         → {[C4/4 D4] [E4 F4]}
 [c] [e] [g] {3}         → {[C4/4] [E4] [G4]}
-{[c] [d]} {[e] [f]} {+} → {[C4/4] [D4] [E4] [F4]}
+{[c] [d]} {[e] [f]} concat → {[C4/4] [D4] [E4] [F4]}
 [c d e f] head          → C4/4                      the head, one element
 [c d e f] tail          → [D4/4 E4 F4]              the tail
 [c d e f] 2 take        → [C4/4 D4]
@@ -1351,7 +1350,6 @@ c4 '[0 40 73] sounds audition
 | `[2]` `[3]` … `[n]`, `n seq` | `( a … -- seq )` |
 | `{2}` `{3}` … `{n}` | `( a … -- parallel )` |
 | `**` `spread` | `( x -- a b … )` |
-| `{+}` | `( a b -- parallel )` |
 | `unfold` | `( x -- seq )` |
 | `[M]` `mirror`, `[R]` `retrograde`, `[I]` `inversion`, `[RI]` `retrograde-inversion` | `( x -- x )` |
 | `barred`, `measures` | `( x -- seq )` |

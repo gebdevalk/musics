@@ -310,11 +310,46 @@
       (mt/from-items a (into sa sb))
       (each a #(core/concat % (mt/elements b))))))
 
+(defn- preceded
+  "part, a voice of a parallel, with the instructions written at its
+   start; anything but a plain seq is put in one first."
+  [part instructions]
+  (let [shown (p/show part)
+        [_ name body] (re-matches #"(?s)\[([^\s:\[\]]+: )?(.*)\]" shown)]
+    (mt/read-text (str "[" name (str/join " " instructions) " " (or body shown) "]"))))
+
+(defn- voices-of
+  "The parts b brings into a { }: its own if it is a parallel, its
+   settings written into each, as they are left behind with it."
+  [b]
+  (if (= :PAR (mt/kind b))
+    (let [ins   (for [[tag v] (mt/items b) :when (= :ins tag)] v)
+          parts (mt/elements b)]
+      (if (seq ins) (core/map #(preceded % ins) parts) parts))
+    [b]))
+
+(defn- side-by-side
+  "The parts of a and b in one { }, a seq being one part; a parallel a
+   keeps its settings, which reach the parts that join it."
+  [a b]
+  (doseq [x [a b]]
+    (when-not (or (v/material? x) (mt/leaf? x))
+      (fail "a parallel joins parallels and seqs, got" (p/show x))))
+  (let [bs (voices-of b)]
+    (if (= :PAR (mt/kind a))
+      (mt/reshape a #(core/concat % bs))
+      (mt/par-of (cons a bs)))))
+
 (defn concat
   "a followed by b, one seq, as the text of both written together:
-   [!mf c d] [!pp e f] concat gives [!mf c d !pp e f]"
+   [!mf c d] [!pp e f] concat gives [!mf c d !pp e f]. With a parallel,
+   the parts of both in one { }, a seq being one part: {[a] [b]} {[c] [d]}
+   concat gives {[a] [b] [c] [d]}, the second parallel's settings written
+   into its parts"
   [a b]
-  (joined a b))
+  (if (some #(and (v/material? %) (= :PAR (mt/kind %))) [a b])
+    (side-by-side a b)
+    (joined a b)))
 
 (defn flatten
   "x with the seqs inside it opened into it, one level: a b [2] flatten is a
