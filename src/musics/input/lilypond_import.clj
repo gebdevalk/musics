@@ -572,6 +572,11 @@
     (set! *last-duration* [*last-duration*]))
   (str "r" (or dur' "")))
 
+(def ^:private held-rests
+  "How many times a rest under this mark is written: a fermata on a note plays it that many
+   times as long, and a rest has no mark of its own in musics text."
+  {"\\fermata" 2, "\\longfermata" 3, "\\verylongfermata" 4})
+
 (defn- parse-note-head
   "Pull [emitted-text remaining] off the front of a note-chunk string,
    converting the pitch and any duration/dots along with it. Returns nil
@@ -758,7 +763,7 @@
    A rest (head starting with \"r\" -- 'r' is reserved for Rest and never
    a real relative-mode pitch letter, see PitchLetterRel in musics.ebnf)
    drops any accumulated Articulation/NoteSuffix/Tie rather than gluing
-   them on: our grammar's Rest rule is just 'r' Duration, with none of a
+   them on (a fermata writes the rest again, see held-rests): our grammar's Rest rule is just 'r' Duration, with none of a
    Note's own trailing slots (musics.ebnf) -- unlike LilyPond, which
    allows e.g. a fermata glued straight onto a rest (`r4\\fermata`, a
    real, confirmed case: the final bar of bwv-988-v12.ly's own soprano
@@ -770,9 +775,11 @@
   [tok relative?]
   (when-let [[head rest-str] (parse-note-head tok relative?)]
     (loop [s rest-str articulation nil suffixes [] tie nil tokens []]
-      (let [finish #(conj tokens (if (str/starts-with? head "r")
-                                    head
-                                    (str head articulation (apply str suffixes) tie)))]
+      (let [finish #(if (str/starts-with? head "r")
+                      ;; held by a fermata: the rest again, so this voice waits as
+                      ;; long as the ones that hold a note
+                      (into tokens (repeat (or (some held-rests suffixes) 1) head))
+                      (conj tokens (str head articulation (apply str suffixes) tie)))]
         (if (empty? s)
           (finish)
           (if-let [[kind text rest-str'] (peel-suffix s)]
