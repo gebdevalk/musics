@@ -110,16 +110,46 @@
 
 (defn- pitches-of [x] (vec (mapcat :pitches (mt/leaves x))))
 
-(defn- invert-around
-  "x mirrored through d/invert around (axis pitches), unchanged when it
-   has no pitch."
-  [axis x]
-  (let [ps (pitches-of x)]
-    (if (seq ps) (mt/map-leaves (d/invert (axis ps)) x) x)))
+(defn- number-data?
+  "Is x a data list or stream, rather than music?"
+  [x]
+  (let [x (mt/streamed x)]
+    (and (sequential? x)
+         (not (v/material? x))
+         (not-any? #(or (mt/leaf? %) (v/material? %)) (take 1 (remove nil? x))))))
 
-(def ^:private on-mean
-  "The rounded mean, musics.algo.common.reshape/invert's axis."
-  #(Math/round (double (/ (reduce + %) (count %)))))
+(defn- invert-numbers
+  "The data x with each number mirrored around (axis numbers), a chord's
+   list (and any list inside) number by number, a nil (a rest's pitch)
+   left; anything else is refused."
+  [word axis x]
+  (let [numbers (fn numbers [e] (cond (number? e) [e] (sequential? e) (mapcat numbers e)))
+        sample  (mt/streamed x)
+        all     (mapcat numbers sample)
+        ps      (axis (if (mt/endless? sample) (mt/endless all) all))
+        flip    (fn flip [e]
+                  (cond (nil? e)        nil
+                        (number? e)     (- (* 2 ps) e)
+                        (sequential? e) (apply list (map flip e))
+                        :else (e/mu-error (str word ":") "needs numbers or music, got" (p/show e))))]
+    (mt/reshape x (fn [els] (if (mt/endless? sample) (map flip els) (doall (map flip els)))))))
+
+(defn- invert-around
+  "x mirrored around (axis pitches): music through d/invert, unchanged
+   when it has no pitch; data number by number. axis gives nil for none."
+  [word axis x]
+  (if (number-data? x)
+    (invert-numbers word axis x)
+    (if-let [a (axis (pitches-of x))]
+      (mt/map-leaves (d/invert a) x)
+      x)))
+
+(defn- on-mean
+  "The rounded mean, musics.algo.common.reshape/invert's axis; nil for
+   no pitches. An endless stream has none."
+  [ps]
+  (let [ps (seq (mt/finite! "[M]" ps))]
+    (when ps (Math/round (double (/ (reduce + ps) (count ps)))))))
 
 (defn- read-notes
   "f of every note of x, as a stream: a repeat or a loop around it kept
@@ -225,7 +255,7 @@
    which stays; I5 is [I] 5 +."
   {:mu {:names ["[I]"]}}
   [x]
-  (invert-around first x))
+  (invert-around "[I]" first x))
 
 (defn retrograde-inversion
   "x inverted around the first note, then backwards (the retrograde inversion)."
@@ -237,7 +267,7 @@
   "x inverted around the mean pitch, keeping the register: M for mirror."
   {:mu {:names ["[M]"]}}
   [x]
-  (invert-around on-mean x))
+  (invert-around "[M]" on-mean x))
 
 ;; -- forms -----------------------------------------------------------------
 

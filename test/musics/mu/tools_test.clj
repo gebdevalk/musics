@@ -1068,3 +1068,14 @@
     (is (= (top (str "[" kind " c16 d4]")) (top (str "c16 d4 " kind))) kind))
   (is (= (top "[afterGrace d4 c16]") (top "d4 c16 afterGrace")) "afterGrace: the main note first")
   (is (re-find #"needs two notes" (top "[c d] c4 grace"))))
+
+(deftest the-inversions-work-on-numbers
+  (is (= "'[60 58 56]" (top "'[60 62 64] [I]")) "around the first number")
+  (is (= "'[64 62 60]" (top "'[60 62 64] [M]")) "around the rounded mean")
+  (is (= "'[56 58 60]" (top "'[60 62 64] [RI]")))
+  (is (= "'[60 nil 56]" (top "[c r e] pitches [I]")) "a rest's nil stays")
+  (is (= "'['[60 56 53] 58]" (top "[<c e g> d] pitches [I]")) "a chord number by number")
+  (is (= "'[1 0 1 0 1]" (top "'[1 2] [~] [I] 5 take")) "a stream, lazily")
+  (is (= "'[]" (top "'[] [M]")))
+  (is (re-find #"needs all of a stream" (top "'[1 2] [~] [M]")) "an endless one has no mean")
+  (is (re-find #"^\[I\]: needs numbers or music" (top "'[:a :b] [I]")) "not left as they are"))
