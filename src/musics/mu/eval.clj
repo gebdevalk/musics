@@ -426,7 +426,6 @@
                 (conj stack (v/->Settings pairs)))
     :Word (run-word stack (node-name node))
     :Retrograde (run-word stack "[R]")
-    :Measures   (run-word stack "[[]]")
     :Parallels  (run-word (conj stack (parse-long (second node))) "{n}")
     :Lines      (run-word (conj stack (parse-long (second node))) "[n]")
     :Contexts   (run-word (conj stack (parse-long (second node))) "^{n}")
@@ -587,17 +586,24 @@
         (when (and (< start (count text)) (#{\[ \{} (.charAt ^String text start)))
           (word (inc start))))))
 
+(defn- loose-tie?
+  "Did reading stop at a ~ standing apart, inside brackets?"
+  [text i]
+  (boolean (and (re-find #"^~" (subs text (min (count text) i)))
+                (re-find #"(\s|\*/)$" (subs text 0 (min (count text) i))))))
+
 (defn- parse-error
   "The message for text that can't be read: a word inside a literal gets
    a hint, anything else instaparse's report."
   [text failure]
-  (if-let [[w i] (word-at text (:index failure))]
+  (if-let [[w i] (when-not (loose-tie? text (:index failure))
+                   (word-at text (:index failure)))]
     (let [before (subs text 0 i)
           line   (inc (count (filter #{\newline} before)))
           column (- i (or (str/last-index-of before "\n") -1))]
       (str w " is a word (line " line ", column " column "), and words don't run"
            " inside a literal: [ … ] is musics text, read before anything runs.\n"
-           "Gather on the stack instead: ( [a b] [?] [c d] [?] )  (| … par for { })"))
+           "Gather on the stack instead: ( [a b] ? [c d] ? )  (| … par for { })"))
     (let [{:keys [line column reason]} failure
           src      (nth (str/split-lines (str text "\n")) (max 0 (dec (or line 1))) "")
           literals (distinct (for [r reason :when (and (= :string (:tag r)) (string? (:expecting r)))] (:expecting r)))
@@ -608,6 +614,8 @@
            (when (and (seq shown) (not (re-find #"\{\s*[^\s\[\]{}]+$" (subs text 0 (min (count text) (:index failure))))))
              (str "\nexpected " (str/join " " (map #(str "`" % "`") shown)) (when (> (count literals) 12) " …")
                   ", or more music or a word"))
+           (when (loose-tie? text (:index failure))
+             "\na tie is written against its note: c4~ ; the loop ~ stands outside brackets: [c d] ~")
            (when (re-find #"\[\s*-?\d+(?:[\s,]+-?\d+)*\s*\]" text)
              "\nnumbers in a list are data: '[1 2 3]")
            (let [i     (min (count text) (:index failure))

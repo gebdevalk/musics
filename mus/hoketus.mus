@@ -92,7 +92,7 @@
 // the list, at volume v
 : drum-pass ( $hits $rotation $drum $volume -- notes )
   | $hits \steps p/euclid $rotation rotate 1/16 b/pul>evnt  \melody \steps take
-  :volume ones $volume *  zip  $drum [~] as-drums ;
+  :volume ones $volume *  zip  $drum ~ as-drums ;
 
 // the staccato chord of the piano, n times in a pass
 : chord-pass ( $hits $rotation $volume -- notes )

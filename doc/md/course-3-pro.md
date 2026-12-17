@@ -84,17 +84,17 @@ Read it as you would a recipe book: pick one, change one number.
 
 ### Looping what you made
 
-A result is music like any other, so the level 2 words apply: `[~]` loops
+A result is music like any other, so the level 2 words apply: `~` loops
 it, `->` plays it.
 
 ```mu
 clear
-3 8 pattern/euclid 1/16 bridge/pulses->durations '[60 64 67] zip [~]
+3 8 pattern/euclid 1/16 bridge/pulses->durations '[60 64 67] zip ~
 → repeat ~ [C4/8. E4 G4/8]
 ```
 
 ```
-3 8 pattern/euclid 1/16 bridge/pulses->durations '[60 64 67] zip [~] ->
+3 8 pattern/euclid 1/16 bridge/pulses->durations '[60 64 67] zip ~ ->
 ```
 
 The pitches `60 64 67` ran out after three notes and started again: a list
@@ -117,10 +117,10 @@ clear
 7 12 pattern/euclid 1/16 bridge/pulses->durations '[60] zip
 → [C4/8 C4/16 C4/8 C4 C4/16 C4/8 C4]
 clear
-5 8 pattern/euclid 1/16 bridge/pulses->durations '[60 62 64 67 69] zip [~]
+5 8 pattern/euclid 1/16 bridge/pulses->durations '[60 62 64 67 69] zip ~
 → repeat ~ [C4/8 D4/16 E4/8 G4/16 A4/8]
 clear
-5 8 pattern/euclid 1/16 bridge/pulses->durations '[60 67] zip [~]
+5 8 pattern/euclid 1/16 bridge/pulses->durations '[60 67] zip ~
 → repeat ~ [C4/8 G4/16 C4/8 G4/16 C4/8]
 ```
 
@@ -479,7 +479,7 @@ while a voice runs, never at the prompt; there, read a key with `T@@`.
 The simplest live voice changes music you already have:
 
 ```
-[c d e g] [~] '( 5 + ) :up ->        the loop, a fourth higher
+[c d e g] ~ '( 5 + ) :up ->        the loop, a fourth higher
 '( 7 + ) :up retree                  now a fifth, from the next note
 ```
 
@@ -543,7 +543,7 @@ clear
 ```
 
 For 2, make each with its own density and its own octave
-(`'[48]`, `'[60]`, `'[72]`), put them in `{3}` and `[~]`.
+(`'[48]`, `'[60]`, `'[72]`), put them in `{3}` and `~`.
 
 </details>
 
@@ -562,11 +562,11 @@ clear
 ```
 
 ```
-[F3/1:7 | b&:7 | c:7 | f:7] dup walking-bass {2} [~] ->
+[F3/1:7 | b&:7 | c:7 | f:7] dup walking-bass {2} ~ ->
 ```
 
 `dup` keeps the chords, `walking-bass` makes a bass from the copy,
-`{2}` plays the two together, and `[~]` loops them. A number before
+`{2}` plays the two together, and `~` loops them. A number before
 `walking-bass` says how many choruses to walk.
 
 ### Species counterpoint
@@ -630,7 +630,7 @@ A piece lives in three files, which you can keep together in a folder:
 |---|---|
 | `piece.mus` | the written parts, and any word definitions |
 | `piece.edn` | a session: everything stored, your words and bindings, the tctx |
-| `piece.mid` | what you rendered (a loop needs the seconds: `x [~] "piece.mid" 90 render`) |
+| `piece.mid` | what you rendered (a loop needs the seconds: `x ~ "piece.mid" 90 render`) |
 
 Nothing of what *plays* is saved: a performance is not a document. The
 voices' positions are not kept, but their settings are, in the tctx. If you

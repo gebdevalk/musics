@@ -233,7 +233,7 @@ Hardware DAC → speakers
 
 ```
 [verse: c4 d e f] "verse.mid" render      a part, written as it would play
-[c d e] [~] "loop.mid" 30 render          endless music: the first 30 seconds
+[c d e] ~ "loop.mid" 30 render          endless music: the first 30 seconds
 ```
 
 `aplaymidi -p 128:0 verse.mid` plays the file through Fluidsynth, outside

@@ -66,7 +66,7 @@
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"plays nothing live" (run ":plain settings"))))
 
 (deftest a-recipe-that-fails-is-refused-when-played
-  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"needs" (run "[c d] [~] '( zip zip ) :bad ->")))
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"needs" (run "[c d] ~ '( zip zip ) :bad ->")))
   (is (nil? (engine/voice-at :bad)) "nothing plays"))
 
 (deftest a-recipe-must-leave-music

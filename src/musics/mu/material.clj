@@ -99,7 +99,7 @@
   "A child of material x as the value it stands for."
   [x data? k]
   (cond (and (not data?) (or (keyword? k) (inline? k))) (node-value (:repo x) (:base x) k)
-        (= :LOOP (:type k)) (repeated (apply list (:items k)) :infinite) ; '[60 62] [~]
+        (= :LOOP (:type k)) (repeated (apply list (:items k)) :infinite) ; '[60 62] ~
         :else k))
 
 (defn elements
@@ -496,7 +496,7 @@
 
 (defn repeated
   "body's elements n times (:infinite: endlessly) as a stream that
-   remembers body, so it prints as body n times (body [~])."
+   remembers body, so it prints as body n times (body ~)."
   [body n]
   (let [els  (vec (elements body))
         part (select-keys (meta body) [:mu/part])]
@@ -727,7 +727,7 @@
 
 (defn voice-name
   "The voice a value plays as: its own name ([bass: c d] is :bass), a
-   repeat's or loop's that of the seq it repeats ([bass: c d] [~]); nil
+   repeat's or loop's that of the seq it repeats ([bass: c d] ~); nil
    when it has none -- then the engine gives it an id (:TA …)."
   [mat]
   (let [named #(let [id (:id %)] (when (and (keyword? id) (not (p/auto-id? id))) id))]
@@ -943,7 +943,7 @@
   [x]
   (cond
     (repetition? x) (do (when (= :infinite (second (repeat-parts x)))
-                          (e/mu-error "[!]: an endless repeat can't be written out"))
+                          (e/mu-error "unfold: an endless repeat can't be written out"))
                         (passes x (fn [_ body] (written-out body))))
     (= :SEQ (kind x))
     (let [cs (children-of x)]
@@ -1479,7 +1479,7 @@
 (defn- bundle-of
   "The parts as a bundle, columns in rank order, each as it is -- they
    cycle on their own once durations join them; a loop stays a loop
-   ('[60 62] [~]); an endless stream that isn't one is taken to the
+   ('[60 62] ~); an endless stream that isn't one is taken to the
    longest finite part's length."
   [ps]
   (let [fin  (remove #(or (:endless %) (:loop %)) ps)
@@ -1490,7 +1490,7 @@
         n    (when (seq fin) (apply max (map (comp count vec :els) fin)))
         col  (fn [els] (str "'[" (str/join " " (map p/show els)) "]"))]
     (read-text (str "'[" (str/join " " (for [{:keys [part els loop endless]} (sort-by (comp rank :part) ps)]
-                                         (str part " " (cond loop    (str (col els) " [~]")
+                                         (str part " " (cond loop    (str (col els) " ~")
                                                              endless (col (take n els))
                                                              :else   (col els)))))
                     "]"))))

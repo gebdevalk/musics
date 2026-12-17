@@ -84,7 +84,7 @@ is a name, `name:` an id. `!` is only ever an instruction (`!mf`).
   grouped as one element, with no name (see the table in section 2).
 - **Words don't run inside a literal**: a literal is musics text, read
   before anything runs. A known word inside one is an error that names
-  it and shows the way: `( [a b] [?] [c d] [?] )`.
+  it and shows the way: `( [a b] ? [c d] ? )`.
 
 ## 4. Instructions and contexts
 

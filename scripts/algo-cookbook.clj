@@ -153,7 +153,7 @@
 
    {:title "Play what the settings give"
     :text "`:euclid T@@` is a seq like any other, so a play word takes it. Shown, not run. A voice that reads the settings as it plays is recipe 55."
-    :lines [[:play ":euclid T@@ [~] ->"]
+    :lines [[:play ":euclid T@@ ~ ->"]
             [:play "stop"]]}
 
    {:group "Isorhythm and durations"}
@@ -161,7 +161,7 @@
    {:title "Isorhythm: a 5-note color against a 3-value talea"
     :text "Two loops of different lengths zipped line up after their least common multiple, here 15 notes. The color, the talea and the length are settings."
     :lines ["'[1/4 1/8 1/8] :talea T! '[60 62 64 65 67] :color T! 15 :notes T!"
-            "'( :talea [~] :color [~] zip :notes take ) :isorhythm T!"
+            "'( :talea ~ :color ~ zip :notes take ) :isorhythm T!"
             ":isorhythm T@@"]}
 
    {:title "Stretch the durations, transpose the pitches"
@@ -455,7 +455,7 @@
 
    {:title "A transform: reshape any voice's own notes"
     :text "A quotation under a play word runs on the music under it, note by note. Shown, not run."
-    :lines [[:play "[c d e g] [~] '( 5 + ) :up ->"]
+    :lines [[:play "[c d e g] ~ '( 5 + ) :up ->"]
             [:play "'( 7 + ) :up retree"]]}
 
    {:group "Material"}

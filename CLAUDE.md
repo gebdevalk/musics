@@ -236,8 +236,8 @@ word in `doc/md/mu-words.md` and mu's own `words`/`help`/`see`/`about`): a stack
 REPL in which musics text is first-class. A literal (`[ ]` a `:SEQ`, `{ }` a `:PAR`, `'[ ]` data) is
 a value that does not enter the repo (`musics.mu.value`; all literals of one input are read
 together so durations and relative pitch carry over); `R!` stores, `R@` fetches, `->` plays one
-without storing it. A bare symbol acts on each element, the same symbol in brackets on the whole
-seq (`+` transposes every note, `[*]` repeats). Words are plain Clojure functions, one namespace
+without storing it. A bare symbol acts on each element, a bracketed sign on the whole
+seq (`+` transposes every note, `[R]` turns the seq backwards). Words are plain Clojure functions, one namespace
 per mu namespace (`musics.kernel`, `.compare`, `.arith`, `.tool`, `.music`, `.play`, `.rate`,
 `.soundfont`), registered by `musics.mu.library` under their name (a trailing `!` left off) and
 run by `musics.mu.eval`, which takes their arguments from the stack and names an error by the

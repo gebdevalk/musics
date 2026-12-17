@@ -120,7 +120,7 @@
 // a drum from the list, a sixteenth long, when the pulse is a hit, else a rest
 : thump ( $onset $threshold $divisor $rotation $louder $drum -- leaf )
   | ( $onset 0 pulse-at $threshold $divisor $rotation hit? bit ) 1/16 b/pul>evnt 1 take
-    '[60] :volume $louder loudness zip $drum [~] as-drums ;
+    '[60] :volume $louder loudness zip $drum ~ as-drums ;
 
 // the staccato chord of the piano, a sixteenth long, when the pulse is a hit
 : stab ( $onset $threshold $divisor $rotation $louder -- leaf )

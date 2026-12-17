@@ -54,7 +54,7 @@
 | `:bass <- 5 + -\|>` | fetch what a voice plays, change it, put it back at the boundary |
 | `->` `+>` `stop` | forget a staged `-\|>` (one waits at a time for each voice it replaces) |
 | `x :bass ->` `x ^{ !mf } ->` | a voice's id on top: the voice to play as; a context on top: played under it |
-| `[~]` | loop |
+| `~` | loop |
 | `stop` `:bass stop` | stop all, or one voice |
 | `pause` `resume` | pause (again: resume), Alt+. and Alt+, |
 | `1/8 later` | before a play word: start delay of a voice that is a function of onset |
@@ -70,14 +70,14 @@
 |---|---|
 | `+` `-` | transpose |
 | `[R]` `[I]` `[RI]` `[M]` | retrograde, inversion, both, mirror |
-| `[*]` `times` | n times |
-| `[+]` `concat` | join |
+| `times` | n times |
+| `concat` | join |
 | `[2]` `[3]` / `{2}` `{3}` | top n one after another / side by side |
 | `^{2}` `^{3}` | top n contexts in one: `^{ !mf } ^{ !tempo:90 } ^{2}` is `^{ !mf !tempo:90 }` |
-| `[?]` `[%]` | shuffle, rotate as it plays |
+| `?` `%` | shuffle, rotate as it plays |
 | `shuffle` `rotate` `perms` | shuffle, rotate now; `perms` every order of 2 to 6 elements, music as a seq of groups, a list as a list of lists |
 | `par` `chord` `zip` `>ctx` `with` `delay` `vary` | assemble: parts at once, notes from streams, a context from columns, one setting, a rest in front, a change each pass |
-| `put` `!` `insert` `delete` `_` `cut` `[_]` `@` | edit and read by index |
+| `put` `!` `insert` `delete` `_` `cut` `@` | edit and read by index |
 
 ## Asking
 

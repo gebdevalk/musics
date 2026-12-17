@@ -44,7 +44,7 @@ Stack effects:
 | `pick` | `( xn … x0 n -- xn … x0 xn )` | copy the n-th item to the top |
 | `roll` | `( xn xn-1 … x0 n -- xn-1 … x0 xn )` | move the n-th item to the top, the top being 0: `1 roll` is `swap`, `2 roll` is `rot` |
 | `depth` | `( -- n )` | the number of items (what `mu<n>` shows) |
-| `spread` or `**` | `( x -- a b … )` | x's elements on the stack: a seq's notes (no bar lines or jump marks), a parallel's parts, data's values (`[c d e] 2 [/] spread`) |
+| `spread` or `**` | `( x -- a b … )` | x's elements on the stack: a seq's notes (no bar lines or jump marks), a parallel's parts, data's values (`[c d e] 2 parts spread`) |
 | `.s` | `( -- )` | show the stack, one item a line, top first, numbered as `pick` counts (`0> …`) |
 | `.` | `( a -- )` | print the top and discard it |
 
@@ -71,7 +71,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
 | Action | Words |
 |---|---|
 | **make** | `range` (or `..`: `35 82 ..`, 35 up to 81) `iterate` `scale` |
-| **form** | `cycle` `[*]` `[/]` `[+]` `[%]` `[?]` `[~]` `[n]` `{n}` `^{n}` `{+}` `[!]` `[||]` `[|]` `[\]` `[H]` `[T]` `take` `tail` `take-last` `drop-last` `rotate` `shuffle` `perms` `concat` `flatten` `interleave` `partition` `split-at` `sputter`; `slice` `splice` `within`; `put` `insert` `delete` `cut` |
+| **form** | `cycle` `times` `parts` `%` `?` `~` `[n]` `{n}` `^{n}` `{+}` `unfold` `barred` `measures` `choosing` `alternating` `head` `take` `tail` `take-last` `drop-last` `rotate` `shuffle` `perms` `concat` `flatten` `interleave` `partition` `split-at` `sputter`; `slice` `splice` `within`; `put` `insert` `delete` `cut` |
 | **value** | `+` `-` `*` `/` `cresc` `dim` `map` `transpose` `inversion` |
 | **selection** | `filter` `remove` `take-while` `drop-while` `distinct` `dedupe` `choose-n` `choose-from` `select`; `mute` |
 | **assemble** | `par` `chord` `zip` `>ctx` `sounds` `with` `delay` `delays`; `times` `volta` `tremolo` `vary`; `grace` `acciaccatura` `appoggiatura` `slashedGrace` `afterGrace`; `walking-bass` (a bass walked under a seq of chords, new each time) |
@@ -98,9 +98,9 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   changed where it came from, its length free to change.
 - **One element at a time**: `put` (`!`) replaces the element at n,
   `insert` puts one before n (n = the count appends), `delete` (`_`)
-  drops it, and `cut` (`[_]`) drops a range like `slice`'s:
+  drops it, and `cut` drops a range like `slice`'s:
   `[c d e] 1 g !` gives `[c g e]`, `[c d e] 1 g insert` `[c g d e]`,
-  `[c d e] 1 _` `[c e]`, `[c d e f g] 1 3 [_]` `[c f g]`; `@` is `nth`.
+  `[c d e] 1 _` `[c e]`, `[c d e f g] 1 3 cut` `[c f g]`; `@` is `nth`.
   `5 variable five` is Forth's variable, starting with a value (the name is
   read as `see` reads it): `five` pushes the place, `five @` reads it and
   `3 five !` stores. A second name for the place is a plain definition,
@@ -129,7 +129,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   are real and of no duration (the engine signals a `|` to the conductor),
   but a word counts and fetches notes, seqs and parallels only: `[c d | e f]
   length` is `4`, `2 @` is `E4`. A word that selects, inserts, splits or
-  reorders (`take` `slice` `partition` `[/]` `insert` `filter` `rotate`
+  reorders (`take` `slice` `partition` `parts` `insert` `filter` `rotate`
   `shuffle` `retrograde` …) gives its result without them, since they would
   sit where they mean nothing; a word that only changes each note (`+` `*`
   `with`) or repeats the whole seq (`times`) keeps the seq as written.
@@ -137,9 +137,9 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
 - **`[]` is the empty seq**, mu's own (musics text needs an element
   in its `[ ]`, so `[c [] d]` is not read). It is where a seq is built
   up from (`[] x concat`), what `delete` leaves of a one-note seq, and
-  `x 1 3 [] splice` is `x 1 3 [_]`. `[[]]` stays the measures word. An
-  endless loop of nothing (`[] [~]`) is refused.
-- **`concat`** (`[+]`) joins two seqs into one, as the text of both
+  `x 1 3 [] splice` is `x 1 3 cut`. An
+  endless loop of nothing (`[] ~`) is refused.
+- **`concat`** joins two seqs into one, as the text of both
   written together: the second seq's settings are written where it
   begins, so `[!mf c d] [!pp e f] concat` is `[!mf C4/4 D4 !pp E4 F4]`
   and nothing is lost. Settings carry on, as they do in text: a seq
@@ -156,7 +156,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   `durations`, `volumes`, `articulations`, `instruments`) that gives
   every note's as a stream -- one half product of the seq; a chord's
   pitches stay a list, a rest's nil. A repeat or loop around the seq
-  stays around the values (`[c d e] [~] pitches` is `'[60 62 64] [~]`,
+  stays around the values (`[c d e] ~ pitches` is `'[60 62 64] ~`,
   `[c d] 3 times pitches` `'[60 62] 3 times`); one inside it is written
   out, and a loop inside refused.
   `zip` puts durations and pitches back together, so `x durations x
@@ -263,7 +263,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   contexts into `^{ !mf !tempo:90 }` (each instruction keeps its own `@time`, an id is dropped). n is 2 or more, written as a digit string.
 - **`perms` gives every order**: `[b c d] perms` is the six groups `( b c d ) ( b d c ) ( c b d ) ( c d b ) ( d b c ) ( d c b )`, the written
   order first and each note keeping its own length, as a seq; a list gives a list of lists. Two to six elements (720 orders): more are refused.
-  `perms :tri R!! drop` stores them, and `shuffle`, `[?]`, `take` or `[R]` then act on the groups as units.
+  `perms :tri R!! drop` stores them, and `shuffle`, `?`, `take` or `[R]` then act on the groups as units.
 - **Delaying**: `delay` puts a rest of d whole notes in front of a seq,
   d any rational (`[c d] 1/4 delay` is `[r4 C4 D4]`, `1/3 delay` a rest
   as a tuplet), its own settings staying first; a note becomes a seq.
@@ -275,7 +275,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   with its longest part. `delay` refuses a parallel and `delays` a seq,
   each pointing at the other.
 - **By time and by bar**: `duration` is a seq's length in whole notes as
-  written (a note's is its own) (jumps not followed; `[!]` first writes them out; a `{ }` is
+  written (a note's is its own) (jumps not followed; `unfold` first writes them out; a `{ }` is
   its longest part): `[c4 d4 e2] duration` is `1`. `at` is the note, rest
   or drum sounding t whole notes in, a note sounding until the next
   starts: `[c4 d4 e2] 3/8 at` is `D4/4`, `1/2 at` or `0.5 at` `E4/2`; it
@@ -347,7 +347,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   once durations join them, as loose parts do, so zipping a bundle later
   gives what zipping its parts now gives (a color against a talea). A
   loop stays a loop, written as a looped stream is: `'[:pitch '[60 62]
-  [~] :volume '[90 80 70]]`. An endless stream that isn't a loop is
+  ~ :volume '[90 80 70]]`. An endless stream that isn't a loop is
   taken to the longest finite part's length, and refused with nothing
   finite beside it. `| :pitch '[60 62 64] :volume '[90 70] zip` is `'[:pitch
   '[60 62 64] :volume '[90 70]]`. A bundle is data, so it reads back as it prints, and `zip` takes it
@@ -362,7 +362,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
 
   ```
   | :duration '[1/1 ./. 2/1] :volume '[50 70 90] >ctx    → ^{ !volume:50 !volume:70@1 !volume:90@2 }
-  | :duration '[1/4] [~] 50.0 4.0 walk/walk 8 pull :volume swap >ctx   a walk's volumes, one each quarter
+  | :duration '[1/4] ~ 50.0 4.0 walk/walk 8 pull :volume swap >ctx   a walk's volumes, one each quarter
   [c4 d e f] | :duration '[1/2] :volume '[30 90] :curve '[:lin] >ctx with
   ```
 
@@ -383,7 +383,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   text and postfix on the stack: `transpose c d [ c e g ]` is
   `[c e g] c d transpose`, `retrograde [ c d e ]` is `[c d e] [R]`,
   and `repeat 3 [a b] volta [[c] [d]]` is
-  `[a b] 3 times [c] [d] volta`. `times` (`[*]`) gives one
+  `[a b] 3 times [c] [d] volta`. `times` gives one
   repeat played n times, counting the plays as the text and LilyPond
   do (it prints, and reads back, as the text). `volta` takes the endings above
   the nearest repeat on the stack -- the repeat is the mark -- and gives
@@ -417,7 +417,7 @@ By algo space's tool actions (`doc/md/algo-space.md`, section 0):
   `stop` forget it.
 - **Named music is a voice**: music with a name of its own plays as the
   voice of that name -- `[bass: c d e] ->` is the voice `:bass`, and so
-  is `[bass: c d] [~] ->`, a loop of it. Playing named music replaces
+  is `[bass: c d] ~ ->`, a loop of it. Playing named music replaces
   only its own voice (or adds it), the others going on: `[bass: g a] ->`
   now, `[bass: g a] -|>` at the end of `:bass`'s own pass (a bar line,
   `x | -|>`, is the next one of any voice). A name is one voice, so `+>`
@@ -471,13 +471,12 @@ are Forth's too: `dup drop swap over rot -rot nip tuck pick roll 2dup 2drop`,
 and `1+` `1-` (a number, a list, or a semitone for music).
 
 A bare symbol acts on each element (`[c d] 2 +` transposes every
-note); the same symbol in brackets acts on the whole seq (`[a b] 3
-[*]` plays the seq three times, `[c d e] [R]` reverses it). Every bracketed word
+note); a bracketed sign acts on the whole seq (`[c d e]
+[R]` reverses it). Every bracketed word
 is a symbol, and has a named twin, a name Clojure could carry too:
 `[R]` `retrograde`, `[I]` `inversion`, `[RI]` `retrograde-inversion`,
-`[~]` `cycle`, `[!]` `unfold`, `[||]` `barred`, `[|]` `choosing`, `[\]` `alternating`, `[[]]`
-`measures`, `[*]` `times`, `[/]` `parts`, `[+]` `concat`, `!` `put`, `_` `delete`, `[_]` `cut`, `@` `nth`,
-`[H]` `head`, `[T]` `tail`, `[%]` `rotating` (as it plays; `rotate` now), `[M]` `mirror`, `[?]` `shuffling` (as it plays; `shuffle` now), and on each element `+` `-` `*` `/`. Playback, which acts on
+`~` `cycle`, `!` `put`, `_` `delete`, `@` `nth`,
+`%` `rotating` (as it plays; `rotate` now), `[M]` `mirror`, `?` `shuffling` (as it plays; `shuffle` now), and on each element `+` `-` `*` `/`. Playback, which acts on
 what plays rather than on a seq, is written with `->`: `->` now, `-|>` at
 the next boundary, a `+` joining instead of replacing (`play`, `play+`,
 `play-next`, `play-next+`); `stop` and `pause` stop and pause it.
@@ -487,26 +486,26 @@ the next boundary, a `+` joining instead of replacing (`play`, `play+`,
 | `+`, `-` | transposition up, down, by whole semitones, the key with it (`!K:` at the start of the seq: its own moved, else the one it is in; not for whole octaves) | `c4 2 +` gives `D4/4`; `[c d] 2 +` `[!K:D.major D4/4 E4]`; `[c d e] 12 -` an octave down |
 | `*`, `/` | duration times, divided by a positive factor, as in the grammar (`c4*1/3`, `R*4`) | `[c d e] 3 /` (triplets), `c4 2 *` |
 | `cresc`, `dim` | crescendo, diminuendo across the material, to a volume 0-100 | `[c d e f] 90 cresc` gives `[!vol:50.0< C4/4 D4/4 E4/4 F4/4 !vol:90]` |
-| `[/]` | the whole split into n parts, as equal as can be, the longer first | `[a b c d] 2 [/]` gives `[[A3/4 B3] [C4 D4]]` |
-| `[+]` | two seqs joined into one (`concat`), each seq's settings written where it begins | `[a b] [c d] [+]` |
-| `[_]` | a range of the elements cut out (`cut`): start and end, as `slice` takes them | `[c d e f g] 1 3 [_]` gives `[C4/4 F4 G4]` |
-| `[H]`, `[T]` | the head, the first element, and the tail, all after it (`head`, `tail`); the first n is `take` | `[c d e f] [H]` gives `C4/4`, `[c d e f] [T]` `[D4/4 E4 F4]`, `[c d e f] 2 take` `[C4/4 D4]` |
-| `[%]` | the text's `rotate n [ … ]`, one step further each time it plays (`rotating`); data and streams are rotated now. `rotate` rotates music now, wrapping around | `[a b c d] 1 rotate` gives `[B3/4 C4 D4 A3]`, `[c d e] 1 [%] [~]` a new rotation every pass |
-| `[?]` | the whole in a new random order each time it plays, the text's `shuffle [ … ]` (data shuffled now, as `shuffle`) | `[a b c d] [?] [~]` gives `repeat ~ [shuffle [A3/4 B3 C4 D4]]`: every pass shuffled |
-| `[~]` | the whole endlessly, `repeat ~ [ … ]`: a loop, played until `stop` | `[c d] [~] ->`, `[c d] [~] \|\| +\|>` |
-| `[!]` | the whole written out as it plays: repeats as their passes, jumps and `./.` followed | `[c4 $ d e DS f] [!]` gives `[C4/4 D4 E4 D4 E4 F4]` |
-| `[[]]` | the whole split by its meter into its measures, each a seq of its own, cut and tied as `[\|\|]` does; a setting carries on as it did, a ramp ends at its measure | `[c2 d2 e2] [[]]` gives `[[C4/2 D4] [E4]]` |
-| `[\|\|]` | the whole barred by its meter (its own `!Meter:`, else the defaults'): a `\|` every bar, a note or drum across one cut and tied | `[c2. d2] [\|\|]` gives `[C4/2. D4/4~ \| D4]` |
-| `[\|]` | one of the alternatives each time it plays, the text's `choose [ … ]` (`choosing`): the quotations on top applied to the whole, or without them its own elements; data of weights on top, one each, weighs them (`choose 3,1 [ … ]`) | `[c d e g] '( [I] ) '( [R] ) [\|] [~]`: every pass the inversion or the retrograde |
-| `[\]` | the alternatives in turn, one each time it plays, the text's `alternate [ … ]` (`alternating`), made as `[\|]` makes them | `[c d e g] '([I]) '([R]) [\] [~]`: I, R, I, R … |
+| `parts` | the whole split into n parts, as equal as can be, the longer first | `[a b c d] 2 parts` gives `[[A3/4 B3] [C4 D4]]` |
+| `concat` | two seqs joined into one, each seq's settings written where it begins | `[a b] [c d] concat` |
+| `cut` | a range of the elements cut out: start and end, as `slice` takes them | `[c d e f g] 1 3 cut` gives `[C4/4 F4 G4]` |
+| `head`, `tail` | the first element, and all after it; the first n is `take` | `[c d e f] head` gives `C4/4`, `[c d e f] tail` `[D4/4 E4 F4]`, `[c d e f] 2 take` `[C4/4 D4]` |
+| `%` | the text's `rotate n [ … ]`, one step further each time it plays (`rotating`); data and streams are rotated now. `rotate` rotates music now, wrapping around | `[a b c d] 1 rotate` gives `[B3/4 C4 D4 A3]`, `[c d e] 1 % ~` a new rotation every pass |
+| `?` | the whole in a new random order each time it plays, the text's `shuffle [ … ]` (data shuffled now, as `shuffle`) | `[a b c d] ? ~` gives `repeat ~ [shuffle [A3/4 B3 C4 D4]]`: every pass shuffled |
+| `~` | the whole endlessly, `repeat ~ [ … ]`: a loop, played until `stop` | `[c d] ~ ->`, `[c d] ~ \|\| +\|>` |
+| `unfold` | the whole written out as it plays: repeats as their passes, jumps and `./.` followed | `[c4 $ d e DS f] unfold` gives `[C4/4 D4 E4 D4 E4 F4]` |
+| `measures` | the whole split by its meter into its measures, each a seq of its own, cut and tied as `barred` does; a setting carries on as it did, a ramp ends at its measure | `[c2 d2 e2] measures` gives `[[C4/2 D4] [E4]]` |
+| `barred` | the whole barred by its meter (its own `!Meter:`, else the defaults'): a `\|` every bar, a note or drum across one cut and tied | `[c2. d2] barred` gives `[C4/2. D4/4~ \| D4]` |
+| `choosing` | one of the alternatives each time it plays, the text's `choose [ … ]` : the quotations on top applied to the whole, or without them its own elements; data of weights on top, one each, weighs them (`choose 3,1 [ … ]`) | `[c d e g] '( [I] ) '( [R] ) choosing ~`: every pass the inversion or the retrograde |
+| `alternating` | the alternatives in turn, one each time it plays, the text's `alternate [ … ]`, made as `choosing` makes them | `[c d e g] '([I]) '([R]) alternating ~`: I, R, I, R … |
 | `[2]` `[3]` … | the top n one after another, `[ a b … ]` | `[c d] [e f] [2]` |
 | `{2}` `{3}` … | the top n at once, `{ a b … }` | `[c d] [e f] {2}` |
 | `{+}` | the parts of two parallels in one `{ }` (a seq is one part) | `{[c] [d]} {[e] [f]} {+}` |
-| `[*]` | the whole played n times (`times`), the text's `repeat n [ ]`; data and streams written out n times, printed as their repeat | `[a b] 3 [*]` gives `repeat 3 [A3/4 B3]`, `'[1 2] 2 [*]` `'[1 2] 2 times` (its elements `1 2 1 2`) |
+| `times` | the whole played n times, the text's `repeat n [ ]`; data and streams written out n times, printed as their repeat | `[a b] 3 times` gives `repeat 3 [A3/4 B3]`, `'[1 2] 2 times` `'[1 2] 2 times` (its elements `1 2 1 2`) |
 | `->`, `+>`, `-\|>`, `+\|>` | play now, stopping what plays; joining it now; in its place from the next boundary; joining it from the next boundary | `[c d e] ->`, `[e f] +>`, `[g a] \|\| -\|>`, `[e f] \| +\|>` |
 | `stop` | stop (and forget a waiting `-\|>`); Alt+. at the prompt, mid-typing | `stop` |
 | `pause` | pause what plays; again, resume it; Alt+, at the prompt | `pause` |
-| `sounds` | a copy of a note, chord or drum per number (0-127): a drum's key, a note's instrument | `x8 35 82 range sounds` (the drum set), `c4 0 128 range sounds` (every instrument), `x4 '[36 38 42 46] sounds [~]` |
+| `sounds` | a copy of a note, chord or drum per number (0-127): a drum's key, a note's instrument | `x8 35 82 range sounds` (the drum set), `c4 0 128 range sounds` (every instrument), `x4 '[36 38 42 46] sounds ~` |
 | `D.major` | a key: a tonic (`#` sharp, `&` flat) and a scale, as `!key:` writes it; without the scale, `D` is the note | `B&.minor`, `f#.dorian`, `D.slendro` (a Scala file is a scale too) |
 | `with` | a seq played in a key (as `^{ !key:… } with`) | `[c d e f g] G.major with` plays `f#` |
 | `scale` | a key's scale, one octave up from its tonic in octave 4 | `D.major scale` gives `[D4/4 E4 F#4 G4 A4 B4 C#5]` |
@@ -554,11 +553,11 @@ the next boundary, a `+` joining instead of replacing (`play`, `play+`,
   above).
 - **Access**: `head`, `last`, `nth` (from 0) and `length` (how many elements; `duration` is how long) take a seq,
   data or a stream (`head` and `nth` an endless one too).
-- **Repeating**: `times` (`[*]`) plays n times, one repeat
-  (`vary` varying its passes); `[!]` writes the
+- **Repeating**: `times` plays n times, one repeat
+  (`vary` varying its passes); `unfold` writes the
   passes out as seqs, each of which a quotation can change on its own
-  (`[a c d e] 3 [*] [!] '( shuffle ) map`: three different shuffles);
-  `[~]`/`cycle` loops, and a loop is taken from like a stream (`[c d]
+  (`[a c d e] 3 times unfold '( shuffle ) map`: three different shuffles);
+  `~`/`cycle` loops, and a loop is taken from like a stream (`[c d]
   cycle 5 take`); `iterate` applies a quotation
   again and again (`c4 '( 2 + ) iterate 4 take`, or on numbers `1 '( 2 + ) iterate 4 take`), `each` and `map` work
   per element.
@@ -589,7 +588,7 @@ above the prompt. The keys are three neighbours, unshifted to rate
 A drum pattern (`musics.pattern`) is music of its own kind: a grid of cells, one row for each drum,
 time along the row. A cell is a sixteenth note (16 in a measure of 4/4). It is written as a literal,
 `X{ … }`, as a parallel is `{ … }`; one row is `X[ … ]`, as a seq is `[ … ]`. A pattern is stored
-(`R!`), named, used by id, repeated (`2 times`, `[~]`) and played like any music, **once**.
+(`R!`), named, used by id, repeated (`2 times`, `~`) and played like any music, **once**.
 
 ```
 X{ 4/4  kick x...x...x...x...  snare ....x.......x...  hhc x.x.x.x.x.x.x.x. }

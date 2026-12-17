@@ -217,7 +217,7 @@
       (is (= 3 (:column f)))
       (is (expects? f "[a-zA-Z][a-zA-Z0-9_]*") "expected Name after !")))
 
-  (testing "Bare bang without name ([!] alone is mu's word)"
+  (testing "Bare bang without name is refused"
     (let [f (get-failure "[c4 !]")]
       (is (= 6 (:column f)))
       (is (expects? f "[a-zA-Z][a-zA-Z0-9_]*") "expected Name after !")))

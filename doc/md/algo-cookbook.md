@@ -243,7 +243,7 @@ mu> :euclid T@@
 `:euclid T@@` is a seq like any other, so a play word takes it. Shown, not run. A voice that reads the settings as it plays is recipe 55.
 
 ```
-mu> :euclid T@@ [~] ->
+mu> :euclid T@@ ~ ->
 mu> stop
 ```
 
@@ -256,7 +256,7 @@ Two loops of different lengths zipped line up after their least common multiple,
 ```
 mu> '[1/4 1/8 1/8] :talea T! '[60 62 64 65 67] :color T! 15 :notes T!
 
-mu> '( :talea [~] :color [~] zip :notes take ) :isorhythm T!
+mu> '( :talea ~ :color ~ zip :notes take ) :isorhythm T!
 
 mu> :isorhythm T@@
 [C4/4 D4/8 E4 F4/4 G4/8 C4 D4/4 E4/8 F4 G4/4 C4/8 D4 E4/4 F4/8 G4]
@@ -868,7 +868,7 @@ mu> stop
 A quotation under a play word runs on the music under it, note by note. Shown, not run.
 
 ```
-mu> [c d e g] [~] '( 5 + ) :up ->
+mu> [c d e g] ~ '( 5 + ) :up ->
 mu> '( 7 + ) :up retree
 ```
 

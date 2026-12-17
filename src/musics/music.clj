@@ -74,7 +74,7 @@
   (cond
     (mt/repetition? x)
     (let [[t n body alt] (mt/repeat-parts x)]
-      (when alt (e/mu-error "[R]: a repeat with volta endings can't be played backwards -- write it out first with [!]"))
+      (when alt (e/mu-error "[R]: a repeat with volta endings can't be played backwards -- write it out first with unfold"))
       (when t (e/mu-error "[R]: a tremolo can't be played backwards"))
       (mt/repetition (retrograde body) n []))
     (= :SEQ (mt/kind x)) (retrograde x)
@@ -98,11 +98,11 @@
    retrograde (nested seqs, parallels' parts and repeats' bodies too),
    ties turned round, what its own instructions change written into the
    notes; a seq with jumps ($ DS DC Fine Coda ./.) is refused -- write
-   it out first ([!]). Exactly [R]: [ R ] is a seq with a bar's rest."
+   it out first (unfold). Exactly [R]: [ R ] is a seq with a bar's rest."
   {:mu {:names ["[R]"]}}
   [x]
   (when (and (v/material? x) (not (mt/repetition? x)) (some d/jump? (:children (v/node x))))
-    (e/mu-error "[R]: a seq with jumps can't be played backwards -- write it out first with [!]"))
+    (e/mu-error "[R]: a seq with jumps can't be played backwards -- write it out first with unfold"))
   (cond
     (mt/repetition? x)                 (backwards x)
     (or (mt/leaf? x) (v/material? x))  (mt/reshape (bake x) #(tie-backwards (mt/finite! "[R]" %)))
@@ -153,7 +153,7 @@
 
 (defn- read-notes
   "f of every note of x, as a stream: a repeat or a loop around it kept
-   (a loop's notes as a loop of their values, printed as '[ … ] [~]), a
+   (a loop's notes as a loop of their values, printed as '[ … ] ~), a
    repeat with endings written out."
   [word f rests? x]
   (if-let [[body n] (mt/repeat-of x)]
@@ -272,26 +272,24 @@
 ;; -- forms -----------------------------------------------------------------
 
 (defn cycle
-  "x endlessly, repeat ~ [ x ]: [c d] [~] -> plays until stop; data or a
+  "x endlessly, repeat ~ [ x ]: [c d] ~ -> plays until stop; data or a
    stream gives its elements as an endless stream; take from either."
-  {:mu {:names ["[~]"]}}
+  {:mu {:names ["~"]}}
   [x]
   (when (and (mt/music? x) (empty? (mt/elements x))) (fail "an empty seq loops without end"))
   (if (mt/music? x)
     (mt/repetition x :infinite [])
-    (mt/repeated (mt/finite! "[~]" x) :infinite)))
+    (mt/repeated (mt/finite! "~" x) :infinite)))
 
 (defn unfold
   "x written out as it plays: repeats as their passes, jumps and ./. followed."
-  {:mu {:names ["[!]"]}}
   [x]
   (mt/written-out x))
 
 (defn measures
   "x split by its meter into its measures, each a seq of its own:
-   [c2 d2 e2] [[]] gives [[C4/2 D4] [E4]], a note across a bar line cut
+   [c2 d2 e2] measures gives [[C4/2 D4] [E4]], a note across a bar line cut
    and tied as [|] does."
-  {:mu {:names ["[[]]"]}}
   [x]
   (mt/measures x))
 
@@ -572,7 +570,6 @@
 
 (defn barred
   "x barred by its meter: a | every bar, a note across one cut and tied."
-  {:mu {:names ["[||]"]}}
   [x]
   (mt/barred x))
 
@@ -622,7 +619,7 @@
 (defn times
   "x played n times, as the text's repeat n [ x ]; data and streams
    written out n times."
-  {:mu {:ns "tool" :names ["[*]"]}}
+  {:mu {:ns "tool"}}
   [x n]
   (when-not (and (integer? n) (not (neg? n))) (fail "needs a whole number on top, got" (p/show n)))
   (times-of "times" x n))
@@ -683,7 +680,7 @@
   [line] (mt/as-part :pitch (each-note "pitches" note-pitch true line)))
 (defn duration
   "How long it is, in whole notes: a note's; a seq's as written (jumps not
-   followed, [!] first writes them out), a { } its longest part: [c4 d4 e2]
+   followed, unfold first writes them out), a { } its longest part: [c4 d4 e2]
    duration gives 1. durations gives every note's."
   {:mu {:names ["dur"]}}
   [x]

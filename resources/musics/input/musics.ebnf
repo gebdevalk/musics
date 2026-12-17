@@ -173,10 +173,10 @@ Cells           = #'[.x>^|-]+'
 <ExtendedDataElement> = Atom | Primitive | Keyword | Name
 <DataElement>         = Atom | Primitive | Nil | Idem | DataLoop | Data | Keyword
 (* nil (no value: a rest's pitch), a list inside data ('[60 64], a
-   chord's pitches), a loop of one ('[60 62] [~], a bundle's column that
+   chord's pitches), a loop of one ('[60 62] ~, a bundle's column that
    repeats) and a keyword (:accent, :Sea), so a stream of values reads
    back as it prints *)
-DataLoop              = Data ws? <'[~]'>
+DataLoop              = Data ws? <'~'>
 (* ./. inside data: idem, the value before once more ('[1/1 ./. 2/1]),
    as in a line it is the bar before *)
 Idem                  = <'./.'>

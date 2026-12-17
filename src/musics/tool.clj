@@ -199,7 +199,6 @@
 
 (defn head
   "The first element: [c d e f] head gives C4/4 (n take is the first n)"
-  {:mu {:names ["[H]"]}}
   [x]
   (let [els (mt/elements x)]
     (when (empty? els) (fail "nothing in" (p/show x)))
@@ -208,21 +207,20 @@
 (defn tail
   "x without its first element: [c d e f] tail gives [d e f] (split-at cuts
    at any n)"
-  {:mu {:names ["[T]"]}}
   [x]
   (each x (partial core/drop 1)))
 
 (defn rotate
-  "x rotated by n, wrapping around, now ([%] rotates music anew as it plays)"
+  "x rotated by n, wrapping around, now (% rotates music anew as it plays)"
   [x n]
   (each x (fn [xs] (let [v (vec (mt/finite! "rotate" xs)) k (if (seq v) (mod (count! n) (core/count v)) 0)]
                      (core/concat (core/drop k v) (core/take k v))))))
 
 (defn rotating
   "Music: rotate n [ x ], rotated n places further each time it plays, as
-   written the first time ([c d e] 1 [%] [~] rotates every pass); data or a
+   written the first time ([c d e] 1 % ~ rotates every pass); data or a
    stream: rotated now, as rotate"
-  {:mu {:names ["[%]"]}}
+  {:mu {:names ["%"]}}
   [x n]
   (if (mt/music? x)
     (let [k (count! n) m (mt/as-line x)]
@@ -272,24 +270,23 @@
 
 (defn parts
   "x split into n parts as equal as can be, the longer first:
-   [a b c d] 2 [/] gives [[a b] [c d]]"
-  {:mu {:names ["[/]"]}}
+   [a b c d] 2 parts gives [[a b] [c d]]"
   [x n]
-  (let [xs (vec (mt/finite! "[/]" (mt/elements x))) k (core/count xs)]
+  (let [xs (vec (mt/finite! "parts" (mt/elements x))) k (core/count xs)]
     (when-not (<= 1 (count! n) k) (fail "can't split" k "elements into" n "parts"))
     (let [sizes (core/map #(+ (quot k n) (if (< % (rem k n)) 1 0)) (core/range n))]
       (grouped x (core/map (fn [from size] (subvec xs from (+ from size))) (reductions + 0 sizes) sizes)))))
 
 (defn shuffle
-  "x in a random order, now ([?] orders music anew as it plays)"
+  "x in a random order, now (? orders music anew as it plays)"
   [x]
   (each x (comp random/shuffle #(mt/finite! "shuffle" %))))
 
 (defn shuffling
   "Music: shuffle [ x ], in a new random order each time it plays
-   ([c d e] [?] [~] loops, shuffled every pass); data or a stream:
+   ([c d e] ? ~ loops, shuffled every pass); data or a stream:
    shuffled now, as shuffle"
-  {:mu {:names ["[?]"]}}
+  {:mu {:names ["?"]}}
   [x]
   (if (mt/music? x)
     ;; without its own name: shuffle [name: …] would define a name that may be stored already
@@ -316,7 +313,6 @@
 (defn concat
   "a followed by b, one seq, as the text of both written together:
    [!mf c d] [!pp e f] concat gives [!mf c d !pp e f]"
-  {:mu {:names ["[+]"]}}
   [a b]
   (joined a b))
 
@@ -411,8 +407,7 @@
 
 (defn cut
   "x without the elements from start up to end, its instructions staying:
-   [c d e f g] 1 3 [_] gives [c f g]"
-  {:mu {:names ["[_]"]}}
+   [c d e f g] 1 3 cut gives [c f g]"
   [x start end]
   (let [els (span "cut" x start end true)
         slots (or (mt/items x) (mapv (fn [e] [:el e]) els))

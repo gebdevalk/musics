@@ -183,7 +183,7 @@ instead of replacing it.
 
 ```
 [c d e f g] ->
-[c d e f g] [~] ->        loop it until stop
+[c d e f g] ~ ->        loop it until stop
 [e f g a b] -|>           takes over at the end of the current pass
 ```
 
@@ -191,9 +191,9 @@ Music with a name plays as a voice of that name, and playing it again
 replaces only that voice, the others going on:
 
 ```
-[bass: c2 g] [~] ->           the voice :bass
-[mel: e8 f g a] [~] ->        a second voice, :mel; :bass goes on
-[bass: f2 c] [~] -|>          :bass changes at the end of its pass
+[bass: c2 g] ~ ->           the voice :bass
+[mel: e8 f g a] ~ ->        a second voice, :mel; :bass goes on
+[bass: f2 c] ~ -|>          :bass changes at the end of its pass
 :mel hush                    silence :mel, keeping its place
 :mel hush                    and back
 ```
@@ -239,9 +239,9 @@ it leaves mu running, and `gui` opens it again.
 | `( … )` | `( -- seq )` | what runs inside, gathered into one seq (or a data list, for numbers) |
 | `{2}` `{3}` … | `( a … -- parallel )` | the top n at once |
 | `par` | `( \| … -- parallel )` | everything above a `\|` mark side by side: `\| [c d] [e f] par` |
-| `[+]` or `concat` | `( a b -- seq )` | two seqs joined into one |
+| `concat` | `( a b -- seq )` | two seqs joined into one |
 | `{+}` | `( a b -- parallel )` | the parts of two parallels in one |
-| `[H]` or `head`, `[T]` or `tail` | `( x -- elem )`, `( x -- x' )` | the first element (`head`) and all after it (`tail`); `take` is the first n |
+| `head`, `tail` | `( x -- elem )`, `( x -- x' )` | the first element (`head`) and all after it (`tail`); `take` is the first n |
 | `chord` | `( \| notes -- chord )` | the notes above the nearest `\|` mark, else the whole stack, as a chord |
 | `spread` or `**` | `( x -- a b … )` | the other way round: x's elements on the stack, a seq's notes or a parallel's parts |
 
@@ -254,7 +254,7 @@ The pairs differ in what they take and what they make of it:
   parallel of the two seqs.
 - `[n]` and `{n}` take **the top n**, `[2]`, `[3]`, … and `{2}`, `{3}`,
   …, each staying an element (a part) of its own.
-- `[+]` and `{+}` **join** the top two: `[+]` two seqs into one flat
+- `concat` and `{+}` **join** the top two: `concat` two seqs into one flat
   seq, `{+}` the parts of two parallels into one `{ }` (a seq counts
   as one part).
 
@@ -264,13 +264,13 @@ The pairs differ in what they take and what they make of it:
 ( c d e )               → [C4/4 D4 E4]
 ( [c d] [e f] )         → [[C4/4 D4] [E4 F4]]       two seqs, one after the other
 [c d] [e f] [2]         → [[C4/4 D4] [E4 F4]]       the same, counted
-[c d] [e f] [+]         → [C4/4 D4 E4 F4]           one seq of four notes
+[c d] [e f] concat         → [C4/4 D4 E4 F4]           one seq of four notes
 | [c d] [e f] [g a] par → {[C4/4 D4] [E4 F4] [G4 A4]}
 [c d] [e f] {2}         → {[C4/4 D4] [E4 F4]}
 [c] [e] [g] {3}         → {[C4/4] [E4] [G4]}
 {[c] [d]} {[e] [f]} {+} → {[C4/4] [D4] [E4] [F4]}
-[c d e f] [H]           → C4/4                      the head, one element
-[c d e f] [T]           → [D4/4 E4 F4]              the tail
+[c d e f] head          → C4/4                      the head, one element
+[c d e f] tail          → [D4/4 E4 F4]              the tail
 [c d e f] 2 take        → [C4/4 D4]
 c e g chord             → <C4 E4 G4>4
 [c d | e] spread        → C4/4 D4/4 E4/4            three notes, the bar line left out
@@ -378,17 +378,17 @@ plays C♯ and `f` F♯ in D major.
 |---|---|---|
 | `*` | `( x f -- x )` | every duration times f; `*` also multiplies numbers and the numbers of a list |
 | `/` | `( x f -- x )` | every duration divided by f: `3 /` fits three notes in the time of one; `/` also divides numbers, exactly (`1 4 /` is `1/4`) |
-| `[\|\|]` or `barred` | `( x -- seq )` | barred by its meter: a bar line every bar, a note across one cut and tied |
-| `[[]]` or `measures` | `( x -- seq )` | split by its meter into its measures, each a seq of its own |
+| `barred` or `barred` | `( x -- seq )` | barred by its meter: a bar line every bar, a note across one cut and tied |
+| `measures` | `( x -- seq )` | split by its meter into its measures, each a seq of its own |
 
 ```
 [c d e] 2 *                       → [C4/2 D4 E4]
 [c d e] 1/2 *                     → [C4/8 D4 E4]
 [c d e] 3 /                       → [3:1[C4/4 D4 E4]]
-[c2 d2 e2] [||]                   → [C4/2 D4 | E4]
-[!Meter:3/4 c2 d4 e2 f4] [||]      → [!Meter:3/4 C4/2 D4/4 | E4/2 F4/4]
-[!Meter:3/4 c2 d2 e2] [||]         → [!Meter:3/4 C4/2 D4/4~ | D4 E4/2]
-[!Meter:3/4 c2 d2 e2] [[]]        → [!Meter:3/4 [C4/2 D4/4~] [D4 E4/2]]
+[c2 d2 e2] barred                   → [C4/2 D4 | E4]
+[!Meter:3/4 c2 d4 e2 f4] barred      → [!Meter:3/4 C4/2 D4/4 | E4/2 F4/4]
+[!Meter:3/4 c2 d2 e2] barred         → [!Meter:3/4 C4/2 D4/4~ | D4 E4/2]
+[!Meter:3/4 c2 d2 e2] measures        → [!Meter:3/4 [C4/2 D4/4~] [D4 E4/2]]
 ```
 
 A meter is `!M:` (also `!Meter:`, `!meter:`): a fraction (`!M:6/8`), additive
@@ -399,15 +399,15 @@ in sixteenths. The grouping is what the accents and the groove hear
 (section 7).
 
 ```
-[!M:6/8 c4. d8 e f g4.] [||]             → [!M:6/8 C4/4. D4/8 E4 F4 | G4/4.]
-[!M:223 c4. d e f g a b c] [||]          → [!M:223 C4/4. D4 E4 F4 | G4 A4 B4 C5]
-[!M:"7/8(2+2+3)" c4 d e8 f g a b] [||]   → [!M:"7/8(2+2+3)" C4/4 D4 E4/8 F4 G4 | A4 B4]
+[!M:6/8 c4. d8 e f g4.] barred             → [!M:6/8 C4/4. D4/8 E4 F4 | G4/4.]
+[!M:223 c4. d e f g a b c] barred          → [!M:223 C4/4. D4 E4 F4 | G4 A4 B4 C5]
+[!M:"7/8(2+2+3)" c4 d e8 f g a b] barred   → [!M:"7/8(2+2+3)" C4/4 D4 E4/8 F4 G4 | A4 B4]
 ```
 
-In the `[||]` example the `d2` doesn't fit in what is left of the first bar
-(a quarter), so `[||]` cuts it at the bar line: a quarter, tied (`~`),
+In the `barred` example the `d2` doesn't fit in what is left of the first bar
+(a quarter), so `barred` cuts it at the bar line: a quarter, tied (`~`),
 and a quarter in the next bar. It still sounds as one half note.
-`[[]]` cuts the same way but makes each measure a seq of its own,
+`measures` cuts the same way but makes each measure a seq of its own,
 ready for a word that works per measure (`'( [R] ) map` reverses each
 bar). A setting such as `!ff` still carries on into the measures after
 it; a ramp (`!vol<`) ends with its measure.
@@ -489,10 +489,10 @@ its bars, as written, so a swung part stays in step with a straight one.
 | `!accentDepth:0..1` | how much the accent weighs (0.5) |
 
 ```
-[!shuffle c8 d e f g a b c] [~] ->
-[!laidBack c16 d e f g a b c d e f g a b c d] [~] ->
-[!M:223 !accent:metric c8 c c c c c c c c c c c] [~] ->
-[!M:232 !accent:metric c8 c c c c c c c c c c c] [~] -|>
+[!shuffle c8 d e f g a b c] ~ ->
+[!laidBack c16 d e f g a b c d e f g a b c d] ~ ->
+[!M:223 !accent:metric c8 c c c c c c c c c c c] ~ ->
+[!M:232 !accent:metric c8 c c c c c c c c c c c] ~ -|>
 ```
 
 The last two are the same twelve eighths: `223` is heard as four
@@ -502,27 +502,27 @@ groups of three, `232` as six groups of two.
 
 | Word | Stack | Does |
 |---|---|---|
-| `times` or `[*]` | `( x n -- repeat )` | played n times, as the text's `repeat n [ x ]` and LilyPond's |
-| `[~]` or `cycle` | `( x -- loop )` | endlessly; data or a stream as an endless stream, printed `'[1 2] [~]` |
-| `[?]` or `shuffling` | `( x -- x )` | shuffled as it plays: a new order each time, so each pass of a repeat |
+| `times` | `( x n -- repeat )` | played n times, as the text's `repeat n [ x ]` and LilyPond's |
+| `~` or `cycle` | `( x -- loop )` | endlessly; data or a stream as an endless stream, printed `'[1 2] ~` |
+| `?` or `shuffling` | `( x -- x )` | shuffled as it plays: a new order each time, so each pass of a repeat |
 | `rotating` | `( x n -- x )` | rotated n places further each time it plays |
-| `[\|]` or `choosing` | `( x q … -- x )` | one of the alternatives each time it plays: the quotations applied to x, or x's own elements |
-| `[\]` or `alternating` | `( x q … -- x )` | the alternatives in turn, one each time it plays |
+| `choosing` | `( x q … -- x )` | one of the alternatives each time it plays: the quotations applied to x, or x's own elements |
+| `alternating` | `( x q … -- x )` | the alternatives in turn, one each time it plays |
 
 ```
-[c d e g] '( [I] ) '( [R] ) [|] [~]   → repeat ~ [choose [[C4/4 A#3 G#3 F3] [G4 E4 D4 C4]]]
+[c d e g] '( [I] ) '( [R] ) choosing ~   → repeat ~ [choose [[C4/4 A#3 G#3 F3] [G4 E4 D4 C4]]]
 ```
 
 Each pass of that loop plays the inversion or the retrograde, picked at
 random: the text's `choose [ … ]`, which plays one of its elements each
-time it is entered. `[\]` takes them in turn instead -- I, R, I, R --
+time it is entered. `alternating` takes them in turn instead -- I, R, I, R --
 the text's `alternate [ … ]`. Weights go on top, one per alternative:
-`[[c d] [e f]] '[3 1] [|]` gives `choose 3,1 [ … ]`, the first three
+`[[c d] [e f]] '[3 1] choosing` gives `choose 3,1 [ … ]`, the first three
 times as often as the second.
 
 | `volta` | `( repeat ending … -- repeat )` | endings above a repeat, one after each pass |
 | `vary` | `( repeat q … -- seq )` | each pass changed by a quotation, one for all or one a pass |
-| `[!]` or `unfold` | `( x -- seq )` | written out as it plays |
+| `unfold` | `( x -- seq )` | written out as it plays |
 
 The number is how often it plays: `3 times` plays three times, as
 `repeat 3 [ ]` does in the text and in LilyPond.
@@ -532,30 +532,30 @@ The number is how often it plays: `3 times` plays three times, as
 [c d] 3 times                                → repeat 3 [C4/4 D4]
 [a b c d] 2 times [c2 b a] [a4] volta        → repeat 2 [A3/4 B3 C4 D4] volta [[C4/2 B3 A3] [A3/4]]
 [c d] 3 times '( ) '( 12 + ) '( [R] ) vary   → [[C4/4 D4] [C5 D5] [D4 C4]]
-[c d] 2 times [!]                            → [[C4/4 D4] [C4 D4]]
+[c d] 2 times unfold                            → [[C4/4 D4] [C4 D4]]
 [c d] cycle 5 take                           → [C4/4 D4 C4 D4 C4]
-[c d e f] [?] [~]                            → repeat ~ [shuffle [C4/4 D4 E4 F4]]   a new order every pass
+[c d e f] ? ~                            → repeat ~ [shuffle [C4/4 D4 E4 F4]]   a new order every pass
 ```
 
-`[?]` makes the text's `shuffle [ … ]`: the order is decided each time
+`?` makes the text's `shuffle [ … ]`: the order is decided each time
 it plays, so a loop of it never plays the same way twice in a row
 (`shuffle` shuffles once, now).
 
 `vary` runs its first quotation on the first pass, the second on the
 second, and so on.
 
-`[!]` writes music out **as it plays**: repeats become their passes,
+`unfold` writes music out **as it plays**: repeats become their passes,
 endings follow the pass they belong to, jumps are taken. What you get
 is a plain seq with nothing left to follow:
 
 ```
-[c d] 2 times [e] [f] volta [!]          → [[C4/4 D4] [E4] [C4 D4] [F4]]
-[c $ d DS e] [!]                         → [C4/4 D4 D4 E4]       back to the segno $ once
-[c d | ./. | e] [!]                      → [C4/4 D4 | C4 D4 | E4]  ./. is the bar before, again
+[c d] 2 times [e] [f] volta unfold          → [[C4/4 D4] [E4] [C4 D4] [F4]]
+[c $ d DS e] unfold                         → [C4/4 D4 D4 E4]       back to the segno $ once
+[c d | ./. | e] unfold                      → [C4/4 D4 | C4 D4 | E4]  ./. is the bar before, again
 ```
 
 Use it to see what a repeat or a jump actually plays, or before a word
-that should work on every note as heard (a `[||]`, a `mute`).
+that should work on every note as heard (a `barred`, a `mute`).
 
 ## 9. Reading notes
 
@@ -801,13 +801,13 @@ between changes just that half of the seq:
 The second keeps the melody and plays the rhythm backwards. (`dup`
 copies the seq; `swap` brings the original back on top.)
 
-A loop stays a loop: `[c d e] [~] pitches` is `'[60 62 64] [~]`. Two
+A loop stays a loop: `[c d e] ~ pitches` is `'[60 62 64] ~`. Two
 loops of different lengths zip into one long loop, the notes they take
 to line up again -- three durations against four pitches drift through
 twelve notes:
 
 ```
-[c8 d4 e8] [~] durations [c d g a] [~] pitches zip
+[c8 d4 e8] ~ durations [c d g a] ~ pitches zip
     → repeat ~ [C4/8 D4/4 G4/8 A4 C4/4 D4/8 G4 A4/4 C4/8 D4 G4/4 A4/8]
 ```
 
@@ -870,13 +870,13 @@ several steps.
 ### One element at a time
 
 `!` puts a value at an index, `insert` puts it before one, `_` drops one,
-`[_]` drops a range, and `@` reads one:
+`cut` drops a range, and `@` reads one:
 
 ```
 [c d e] 1 g !                           → [C4/4 G4 E4]
 [c d e] 1 g insert                      → [C4/4 G4 D4 E4]
 [c d e] 1 _                             → [C4/4 E4]
-[c d e f g] 1 3 [_]                     → [C4/4 F4 G4]
+[c d e f g] 1 3 cut                     → [C4/4 F4 G4]
 [c d e] 1 @                             → D4/4
 ```
 
@@ -1084,13 +1084,13 @@ word's inputs, taken off the stack by the `$` in its stack effect:
 ```
 : isorhythm ( $talea $color $n -- seq ) $talea cycle $n take $color cycle $n take zip ;
 
-'[/4 /8 /8] [c d e f g] pitches 15 isorhythm [||]
+'[/4 /8 /8] [c d e f g] pitches 15 isorhythm barred
 → [C4/4 D4/8 E4 F4/4 G4/8 C4 | D4/4 E4/8 F4 G4/4 C4/8 D4 | E4/4 F4/8 G4]
 
 '[/4. /8 /4 /4] [c e g b d'] pitches 20 isorhythm ->
 ```
 
-Barring it with `[||]` shows the shift: each bar starts on another note
+Barring it with `barred` shows the shift: each bar starts on another note
 of the color. The result is an ordinary seq, so everything above
 applies: `5 +`, `[R]`, `'( … ) mute`, `1 4 '( [R] ) within`.
 
@@ -1168,7 +1168,7 @@ loop with the chords.
 ```
 [blues: !M:4/4 repeat 2 [ F3/1:7 | b&:7 | f:7 | c2:m7 f:7 | b&1:7 | b:d7 | f:7 | d:7 | g:m7 | c:7 ] volta [ [ f,2:7 d:7 | g:m7 c:7 ] [ f,1:7 | f:7 ] ] ]
 dup 1 walking-bass {2} ->          once through, the end held
-[F3/1:7 | b&:7 | c:7 | f:7] dup walking-bass {2} [~] ->    an ostinato, looped
+[F3/1:7 | b&:7 | c:7 | f:7] dup walking-bass {2} ~ ->    an ostinato, looped
 ```
 
 `dup` keeps the chords, `walking-bass` makes the bass from the copy,
@@ -1181,7 +1181,7 @@ voice reaches the next of what it gives now:
 
 ```
 | '( [c d e] ) :riff ->           from nothing: the quotation's own seq, again and again
-[c d e g] [~] '( 5 + ) :up ->     the music under it, changed: the loop a fourth higher
+[c d e g] ~ '( 5 + ) :up ->     the music under it, changed: the loop a fourth higher
 '( 7 + ) :up retree               … now a fifth, from the next note
 ```
 
@@ -1352,11 +1352,11 @@ c4 '[0 40 73] sounds audition
 | `{2}` `{3}` … `{n}` | `( a … -- parallel )` |
 | `**` `spread` | `( x -- a b … )` |
 | `{+}` | `( a b -- parallel )` |
-| `[!]` `unfold` | `( x -- seq )` |
+| `unfold` | `( x -- seq )` |
 | `[M]` `mirror`, `[R]` `retrograde`, `[I]` `inversion`, `[RI]` `retrograde-inversion` | `( x -- x )` |
-| `[\|\|]` `barred`, `[[]]` `measures` | `( x -- seq )` |
-| `[~]` `cycle` | `( x -- loop )` |
-| `[*]` `times` | `( x n -- repeat )` |
+| `barred`, `measures` | `( x -- seq )` |
+| `~` `cycle` | `( x -- loop )` |
+| `times` | `( x n -- repeat )` |
 | `+` `-` `*` `/` | `( x n -- x )` |
 | `cresc` `dim` | `( x volume -- x )` |
 | `pitch` `duration` `volume` `articulation` `instrument` `drum` | `( note -- value )` |

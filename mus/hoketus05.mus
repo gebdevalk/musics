@@ -43,7 +43,7 @@
 // turned rotation places, else a rest; louder on the strong pulses of the bar
 : thump ( $onset $hits $rotation $drum -- leaf )
   | ( $hits :steps T@ p/euclid $rotation rotate  $onset 0 pulse-at @ 1 = bit ) 1/16 b/pul>evnt 1 take
-    '[60] :volume $onset 0 pulse-at accent one zip $drum [~] as-drums ;
+    '[60] :volume $onset 0 pulse-at accent one zip $drum ~ as-drums ;
 
 100 :tempo T!
 0.6 :swing T!                      // the long note's share of a pair of sixteenths (0.5 straight, 2/3 triplet feel)

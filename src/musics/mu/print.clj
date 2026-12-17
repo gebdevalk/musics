@@ -6,7 +6,7 @@
    written among them (the walker keeps each one's text); everything
    else prints as Clojure prints it. A stream prints as a seq (leaves)
    or as data (anything else); one made by repeating prints as what it
-   repeats ('[60 62] [~], '[60 62] 3 times), another endless one shows
+   repeats ('[60 62] ~, '[60 62] 3 times), another endless one shows
    its first 16 elements and an ellipsis."
   (:require [clojure.string :as str]
             [musics.common.music-elements :as el]
@@ -57,8 +57,8 @@
     :string   (pr-str x)
     (cond (keyword? x)    (if (= data-type :name) (name x) (str x))
           (nil? x)        "nil"
-          (= :LOOP (:type x)) (str (data-element nil (:items x)) " [~]")
-          (:mu/repeat (meta x)) (str (data-element nil (first (:mu/repeat (meta x)))) " [~]")
+          (= :LOOP (:type x)) (str (data-element nil (:items x)) " ~")
+          (:mu/repeat (meta x)) (str (data-element nil (first (:mu/repeat (meta x)))) " ~")
           (sequential? x) (str "'[" (str/join " " (map #(data-element nil %) x)) "]")
           :else           (or (float-text x) (str x)))))
 
@@ -225,7 +225,7 @@
     (v/pcset? x)          (v/pcset-text x)
     (v/ref? x)            (:label x)
     (:mu/repeat (meta x)) (let [[body n] (:mu/repeat (meta x))]
-                            (str (show body) " " (if (= n :infinite) "[~]" (str n " times"))))
+                            (str (show body) " " (if (= n :infinite) "~" (str n " times"))))
     (v/material? x)  (show-node (:repo x) (v/node x))
     (fn? x)          "#fn"
     (v/quotation? x) (:source x)

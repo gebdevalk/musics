@@ -46,7 +46,7 @@ gervill                                  connect Java's synthesizer
 clear                                    empty the stack (R! left :verse on it)
 'rhythmic.pattern 'p reqalgo             make an algorithm's words available
 'bridge reqalgo                          and the bridges that turn its numbers into music
-3 8 p/euclid 1/8 bridge/pulses->durations '[60 64 67] [~] zip [~] ->
+3 8 p/euclid 1/8 bridge/pulses->durations '[60 64 67] ~ zip ~ ->
                                          a Euclidean rhythm on three pitches, looped
 stop                                     silence
 help                                     mu in a few lines
