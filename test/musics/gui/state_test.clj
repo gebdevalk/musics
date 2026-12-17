@@ -111,3 +111,14 @@
             (swap! gs/*state update-in [:watched :ROOT] dissoc :zoom :zoom-level)))
         (finally (reset! gs/*state saved))))))
 
+
+(deftest the-state-window-can-be-closed-and-shown-again
+  (let [before @gs/*state]
+    (try
+      (gs/open-state!)
+      (is (:state-open? @gs/*state))
+      (gs/close-state!)
+      (is (not (:state-open? @gs/*state)))
+      (gs/open-state!)
+      (is (:state-open? @gs/*state))
+      (finally (reset! gs/*state before)))))

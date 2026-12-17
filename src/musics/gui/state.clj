@@ -240,6 +240,8 @@
          ;; (its values are cheap to keep around), this only toggles
          ;; that window's own visibility.
          :root-open? false
+         ;; The state window itself: closing it only hides it, launch! shows it again.
+         :state-open? false
          ;; {[id key] {:x :y :keys [key …]}}: the small editor windows open on a key of a watched id, where they
          ;; were asked for (screen coordinates). musics.gui.core mounts one window for each.
          :popups {}
@@ -481,6 +483,17 @@
 (defn unwatch!
   [id]
   (swap! *state #(-> % (update :watched dissoc id) (drop-popups id)))
+  nil)
+
+(defn open-state!
+  "Show the state window."
+  []
+  (swap! *state assoc :state-open? true)
+  nil)
+
+(defn close-state!
+  []
+  (swap! *state assoc :state-open? false)
   nil)
 
 (defn open-root!
