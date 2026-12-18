@@ -39,7 +39,7 @@
 | `T!` `T@` `T@@` `T_` | store, fetch, fetch and run, erase a setting in the tctx (key a keyword); `T!` with a quotation `'( … )` stores a setting computed from others, `T@` gives the quotation, `T@@` its value; inside a voice a keyword argument of a word (`:steps 2 *`) is the setting's value |
 | `@{ :onsets 3 :half '( :onsets 2 / ) }` `:tctx R!` `:tctx R@` | write a whole tctx (keyword keys; a quotation is a computed key), make it the session's, read it back |
 | `@{ :steps 3 5@4 }` `3< 9@4` `3@2<4:9` | a key that changes while the voice plays: 3 from the start, 5 from four whole notes on (whole notes from the voice's start); `<` `>` after a number glides to the next point |
-| `load` `render` `save-session` `restore-session` | files |
+| `load` `render` `save-session` `restore-session` | files (`load` leaves the id of the last part it stored) |
 | `structure` | print a file's groups drawn as brackets with name, lines and size, and what looks wrong in them (an unclosed bracket, a movement with other parts than its neighbours), without parsing it |
 
 ## Playing

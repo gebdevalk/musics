@@ -4,7 +4,7 @@
    kernel namespace by musics.mu.library. The words of the stack itself
    (dup, swap, pick, …), of quotations (call, if, each, …), binding (:=)
    and printing the stack stay stack words in musics.mu.kernel."
-  (:refer-clojure :exclude [min max mod abs int float])
+  (:refer-clojure :exclude [min max mod abs int float load])
   (:require [clojure.core :as core]
             [clojure.java.io :as io]
             [clojure.string :as str]
@@ -331,17 +331,20 @@
       ("gmn" "guido")   (guido/guido-text->mus-text src)
       src)))
 
-(defn load!
+(defn load
   "Read a file into the repo: musics text (.mus), or LilyPond (.ly), ABC
-   (.abc) or GUIDO (.gmn) converted to it"
+   (.abc) or GUIDO (.gmn) converted to it. Prints what it stored and leaves
+   the id of the last part written, the top-level one of a piece that
+   puts its parts together at the end: \"piece.mus\" load :piece R@ …"
   [file]
   (let [path (name-of file)]
     (when-not (.exists (java.io.File. ^String path)) (fail "no such file:" path))
     ;; resolved, since musics.mu.store loads this ns
     (if-let [{:keys [ids]} (with-bindings {(requiring-resolve 'musics.mu.eval/*origin*) path}
                              ((requiring-resolve 'musics.mu.store/read!) (file-text path)))]
-      (println "stored" (str/join " " (map pr-str ids)))
-      (fail "the file didn't parse:" path))))
+      (do (println "stored" (str/join " " (map pr-str ids)))
+          (if (seq ids) (last ids) :mu/nothing))
+      (fail "reading the file failed, see the error above:" path))))
 
 (defn structure!
   "Print the structure of a file's musics text, or of text given as it is, and what looks wrong in it --

@@ -234,7 +234,9 @@
   (let [f (java.io.File/createTempFile "mu-test" ".mus")]
     (spit f "[loaded: c4 d e]")
     (is (str/includes? (out (pr-str (.getPath f)) " load") ":loaded"))
-    (is (repo/current :loaded) "load stores what the file says")))
+    (is (repo/current :loaded) "load stores what the file says")
+    (spit f "[one: c4] [two: d4 e]")
+    (is (= [:two] (:ok (run (str (pr-str (.getPath f)) " load")))) "and leaves the id of the last part")))
 
 (defn- temp-file [ext text]
   (doto (java.io.File/createTempFile "mu-test" ext) (spit text) (.deleteOnExit)))

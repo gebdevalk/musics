@@ -1924,3 +1924,11 @@ a | b a | b\breve | a
     ]
   }
 ]
+
+: arrange ( -- choir )
+  :MissalHommeArme R@ pivot spread
+  3 roll ^{ !i:oboe } with
+  3 roll ^{ !i:viola } with
+  3 roll ^{ !i:trombone } with
+  3 roll ^{ !i:cello } with
+  {4} ;
