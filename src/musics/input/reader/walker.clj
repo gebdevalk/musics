@@ -2088,9 +2088,13 @@
    node, the id it produced: its container's, a bare leaf's wrapper's,
    or an unnamed definition's (a ^{ } context). Returns walk's result
    plus :ids, one per node, in order: each literal of a mu input
-   becomes a value of its own."
+   becomes a value of its own. The walk starts from a :ROOT with no
+   children: what a literal is written against is the music before it in
+   this input, not what an earlier input stored (a stored piece's length
+   was summed again for every leaf, 14 times the work on a second load)."
   [nodes input session]
-  (loop [st (initial-state input session) remaining (seq nodes) ids []]
+  (loop [st (-> (initial-state input session) (update-in [:stack 0 :children] empty))
+         remaining (seq nodes) ids []]
     (if-let [node (first remaining)]
       (let [n-kids (count (:children (peek (:stack st))))
             known  (set (keys (:repo st)))
