@@ -222,3 +222,10 @@
   (is (= "r1*3 r1*3" (re-find #"r1\*3.*r1\*3" (li/ly-text->mus-text "{ R1*3\\fermata c'1 }")))
       "the rest is written again, as long as a note under a fermata plays")
   (is (= 1 (count (re-seq #"r2" (li/ly-text->mus-text "{ r2 c'1 }")))) "a plain rest once"))
+
+(deftest a-variable-s-name-is-its-seq-s-id
+  (let [mus (li/ly-text->mus-text "v = { c'1 } \\score { \\new Staff { \\v } }")]
+    (is (str/includes? mus "'v\n[ v:\n") "the id beside its bracket")
+    (with-fresh-session
+      (store/read! mus)
+      (is (some? (repo/lookup :v)) "stored under the variable's name"))))

@@ -1898,8 +1898,11 @@
            (str/join "\n" (flush-line))
            (let [t (first tokens)]
              (cond
+               ;; a seq's id stays beside its bracket: [ name:
                (contains? #{"[" "{" "("} t)
-               (recur (rest tokens) (inc depth) 0 (conj (flush-line) (str (ind depth) t)) [])
+               (let [id (some->> (second tokens) (re-matches #"[^\s\[\]{}\"\\!]+:"))]
+                 (recur (drop (if id 2 1) tokens) (inc depth) 0
+                        (conj (flush-line) (str (ind depth) t (when id (str " " id)))) []))
 
                (contains? #{"]" "}" ")"} t)
                (let [depth' (max 0 (dec depth))]
@@ -1914,6 +1917,17 @@
 ;; ============================================================
 ;; Top-level driver
 ;; ============================================================
+
+(defn- name-references
+  "Give a seq holding only a variable's reference that variable's name as
+   its id ([ \\v ] -> [ v: \\v ]). A reference splices the notes and not
+   the variable's own seq, so this is what stores the part under the name."
+  [text vars]
+  (str/replace text #"\[\s*\\([^\s\[\]{}\\]+)\s*\]"
+               (fn [[whole name]]
+                 (if (contains? vars name)
+                   (str "[ " name ": \\" name " ]")
+                   whole))))
 
 (defn ly-text->mus-text
   "Convert LilyPond source text to musics DSL surface text (best effort).
@@ -1940,7 +1954,8 @@
    of its Elements is exactly the same shape every !tempo:/!key:/... in
    this file already is.
    Every collected LilyPond variable is re-emitted as its own mu binding
-   ('name [ … ] :=), ahead of the main content, in original definition order (same
+   ('name [ name: … ] :=, the seq's id being
+   the variable's name, so each is a part of that name once stored), ahead of the main content, in original definition order (same
    ordering constraint
    LilyPond's own source already satisfied, since a variable must be
    defined before it's referenced in both formats) -- a \\name reference
@@ -1977,7 +1992,7 @@
         [bodies usable]      (compute-usable-vars raw-vars var-order)
         var-order (filter usable var-order)
         vars      (select-keys raw-vars var-order)
-        var-defs  (map (fn [name] (str "'" name " [ " (get bodies name) " ] :=")) var-order)]
+        var-defs  (map (fn [name] (str "'" name " [ " name ": " (get bodies name) " ] :=")) var-order)]
     ;; Fresh *last-duration*/*last-ref* for the main top-level content --
     ;; a separate walk unit from each variable's own body (which gets its
     ;; own fresh binding in compute-usable-vars above), but ONE shared
@@ -2002,7 +2017,7 @@
                (str (str/join "\n" var-defs)
                     (when (seq var-defs) "\n")
                     "[ !acc:explicit\n"
-                    (str/join "\n" (remove str/blank? out))
+                    (name-references (str/join "\n" (remove str/blank? out)) vars)
                     "\n]")))
         (let [tok  (first tokens)
               more (rest tokens)
