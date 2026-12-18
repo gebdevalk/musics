@@ -76,7 +76,7 @@ tier 1 is text, parsed once by instaparse into permanent content; tier
 performance choice rather than the music itself. That's why `:algo`
 tagging (a wall-algorithm assignment) only ever exists on the tier-3
 side, deliberately never reachable from `.mus` text — see "Wall:
-per-voice playback algorithms" below.
+per-voice playback algorithms" in the musics-internals skill.
 
 ## Documentation conventions
 
@@ -286,7 +286,7 @@ different way:
   (`:repo`), inherited by every branch it forks. **Committing never
   moves it.** A brand-new voice always starts from whatever's current,
   automatically — but an already-running voice keeps its snapshot until
-  `(schedule-tx! id phase)` (see below) moves it at a chosen boundary.
+  `(schedule-tx! id phase)` (see "Conductor" in the musics-internals skill) moves it at a chosen boundary.
   This is deliberate: it's what lets you prepare an edit mid-performance
   without it glitching whatever's currently sounding — and, since the
   snapshot is per-voice, without one part's cutover glitching a
