@@ -167,24 +167,40 @@
 
 ;; -- the report ---------------------------------------------------------------
 
-(defn- label [g]
-  (str (name (:kind g)) (when (:id g) (str " " (:id g)))))
+(defn- shown-kids [g] (filter #(#{:seq :par} (:kind %)) (:children g)))
 
-(defn- tree-lines [starts g depth max-depth]
-  (let [[l1] (position starts (:start g))
-        [l2] (position starts (dec (:end g)))
-        kids (filter #(#{:seq :par} (:kind %)) (:children g))
-        head (str (apply str (repeat (* 2 depth) " ")) (label g)
-                  "  lines " l1 "-" l2 ", " (format "%,d" (size g)) " chars"
-                  (when (seq kids) (str ", " (count kids) " inside")))]
-    (cons head
-          (when (< depth max-depth)
-            (mapcat #(tree-lines starts % (inc depth) max-depth) kids)))))
+(defn- brackets [g] (if (= :par (:kind g)) ["{" "}"] ["[" "]"]))
+
+(def ^:private ^:dynamic *starts* nil)
+
+(defn- datum
+  "What a group is called, where it is and how big: KyrieS 6-58, 1,290
+   (its lines, then its characters)."
+  [g]
+  (let [[l1] (position *starts* (:start g))
+        [l2] (position *starts* (dec (:end g)))]
+    (str (when (:id g) (str (:id g) " ")) (if (= l1 l2) l1 (str l1 "-" l2)) ", " (format "%,d" (size g)))))
+
+(defn- outline-lines
+  "A group drawn as its brackets with its data inside: on one line when
+   nothing nested is shown, else its own name opening, each nested group
+   on a line of its own, then the closing bracket."
+  [g depth max-depth]
+  (let [[open close] (brackets g)
+        kids (when (< depth max-depth) (shown-kids g))
+        pad (apply str (repeat (* 2 depth) " "))]
+    (cond
+      (empty? kids) [(str pad open (datum g) close)]
+      (every? #(empty? (when (< (inc depth) max-depth) (shown-kids %))) kids)
+      [(str pad open (datum g) " " (str/join " " (map #(str (first (brackets %)) (datum %) (second (brackets %))) kids)) close)]
+      :else (concat [(str pad open (datum g))]
+                    (mapcat #(outline-lines % (inc depth) max-depth) kids)
+                    [(str pad close)]))))
 
 (defn report
-  "The structure and the problems of text, as lines to print. Groups are
-   listed down to max-depth levels (3 by default), a run of more than 40
-   siblings cut short."
+  "The structure and the problems of text, as lines to print: the groups
+   drawn as their brackets with name and size inside, down to max-depth
+   levels (3 by default), a run of more than 40 at the top cut short."
   ([text] (report text 3))
   ([text max-depth]
    (let [{:keys [length lines groups problems line-starts]} (scan text)
@@ -198,6 +214,6 @@
               (for [{:keys [line column message severity]} problems]
                 (str "  line " line ", column " column ": " message
                      (when (= :warning severity) "  (a warning)")))))
-      ["structure:"]
-      (mapcat #(tree-lines starts % 1 max-depth) shown)
+      ["structure (name, lines, characters):"]
+      (binding [*starts* starts] (doall (mapcat #(outline-lines % 0 max-depth) shown)))
       (when (> (count groups) 40) [(str "  … and " (- (count groups) 40) " more at the top")])))))
