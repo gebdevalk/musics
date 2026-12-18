@@ -41,3 +41,16 @@
   `(with-fresh-registries
      (repo/commit-node! :ROOT (get (:repo (flat/empty-session)) :ROOT))
      ~@body))
+
+(defn wait-until
+  "Wait, checking every 10 ms, until (pred) is true; true then, false after
+   ms (5 seconds by default). For a test of something that happens on another
+   thread: wait for the thing itself, never for a fixed time that a busy
+   machine can overrun."
+  ([pred] (wait-until pred 5000))
+  ([pred ms]
+   (let [deadline (+ (System/currentTimeMillis) ms)]
+     (loop []
+       (cond (pred) true
+             (>= (System/currentTimeMillis) deadline) false
+             :else (do (Thread/sleep 10) (recur)))))))

@@ -18,7 +18,7 @@
             [musics.mu.print :as p]
             [musics.mu.value :as v]
             [musics.repo :as repo]
-            [musics.test-support :refer [with-fresh-registries]]))
+            [musics.test-support :refer [wait-until with-fresh-registries]]))
 
 (defn- fresh
   "A fresh registry with a :ROOT and a mu state with only the words of
@@ -354,16 +354,16 @@
         (run "[!tempo:240 c16 d | e f | g a] ->")
           (run "[b16 c] | -|>")
           (is (= [[:mark 1] :enter] (first (keys (conductor/scheduled)))) "waits for the next |")
-          (Thread/sleep 300)
+          (wait-until #(empty? (conductor/scheduled)))
           (is (empty? (conductor/scheduled)) "taken at the bar line")
           (run "[!tempo:240 c16 d | e f | g a b c d e f g] ->")
           (run "[c16 d] | -|>+")
-          (Thread/sleep 300)
+          (wait-until #(empty? (conductor/scheduled)))
           (is (empty? (conductor/scheduled)) "-|>+ is taken at the bar line too")
           (is (= 2 (count @(:voices eng))) "and joins: the first voice goes on")
           (run "[!tempo:240 c16 d | e f | g a b c d e f g] ->")
           (run "[c16 d] | +|>")
-          (Thread/sleep 300)
+          (wait-until #(empty? (conductor/scheduled)))
           (is (empty? (conductor/scheduled)) "+|> is -|>+ under its new name")
           (run "[c d] -|>")
           (run "stop")
@@ -491,7 +491,7 @@
           (run "[mel: !tempo:60 e1 f1] ->")
           (run "[bass: !tempo:240 g16 a] ~ -|>")
           (is (= "[bass: !tempo:240 C4/16 D4]" (re-find #"\[bass: [^\]]*\]" (p/show (mt/playing :bass)))) "not yet")
-          (Thread/sleep 400)
+          (wait-until #(= "[bass: !tempo:240 G3/16 A3]" (re-find #"\[bass: [^\]]*\]" (p/show (mt/playing :bass)))))
           (is (= "[bass: !tempo:240 G3/16 A3]" (re-find #"\[bass: [^\]]*\]" (p/show (mt/playing :bass)))) "changed at the end of its pass")
           (is (contains? (mt/live-voices) :mel) ":mel plays on")
           (finally (mt/stop-all!)))))))
