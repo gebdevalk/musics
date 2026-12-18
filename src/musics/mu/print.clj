@@ -184,8 +184,6 @@
   false)
 (def ^:dynamic *indent* "")
 
-(declare show-node)
-
 (defn- show-par
   "{ … } : on one line, or with *lines* one part to a line, indented, when
    it holds a part of that kind or is longer than 60 characters."

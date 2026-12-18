@@ -53,8 +53,12 @@
     (let [{:keys [ids]} (store/read! "'[ /4 /8 /8 /4 ]")
           eng (engine/engine nil (repo/registry) :ROOT)]
       (binding [engine/*engine* eng]
-        (let [track (engine/play (first ids))]
-          (Thread/sleep 100)
+        (let [track    (engine/play (first ids))
+              deadline (+ (System/currentTimeMillis) 5000)]
+          ;; the sender thread may start late on a busy machine: wait for the
+          ;; voice to end rather than for a fixed time
+          (while (and (get @(:voices eng) [track]) (< (System/currentTimeMillis) deadline))
+            (Thread/sleep 20))
           (is (nil? (get @(:voices eng) [track]))
               "the voice already finished -- zero recognizable content, zero
                duration, nothing left running"))))))
