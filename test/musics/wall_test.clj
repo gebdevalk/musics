@@ -1,7 +1,7 @@
 (ns ^:engine musics.wall-test
   "musics.wall: the name -> wall fn registry the engine reads per node."
   (:require [clojure.test :refer [deftest is]]
-            [musics.test-support :refer [with-fresh-registries]]
+            [musics.test-support :refer [wait-until with-fresh-registries]]
             [musics.mu.store :as store]
             [musics.repo :as repo]
             [musics.wall :as wall]
@@ -53,12 +53,10 @@
     (let [{:keys [ids]} (store/read! "'[ /4 /8 /8 /4 ]")
           eng (engine/engine nil (repo/registry) :ROOT)]
       (binding [engine/*engine* eng]
-        (let [track    (engine/play (first ids))
-              deadline (+ (System/currentTimeMillis) 5000)]
+        (let [track (engine/play (first ids))]
           ;; the sender thread may start late on a busy machine: wait for the
           ;; voice to end rather than for a fixed time
-          (while (and (get @(:voices eng) [track]) (< (System/currentTimeMillis) deadline))
-            (Thread/sleep 20))
+          (wait-until #(nil? (get @(:voices eng) [track])))
           (is (nil? (get @(:voices eng) [track]))
               "the voice already finished -- zero recognizable content, zero
                duration, nothing left running"))))))

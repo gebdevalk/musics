@@ -13,7 +13,7 @@
             [musics.mu.live :as live]
             [musics.mu.tools]
             [musics.repo :as repo]
-            [musics.test-support :refer [with-fresh-registries]]))
+            [musics.test-support :refer [wait-until with-fresh-registries]]))
 
 (defn- fresh [t]
   (let [saved @e/state]
@@ -62,7 +62,7 @@
       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
         (let [r (e/eval-input "| :duration '[1] :Tempo '[1] 240 * >ctx  'tvoice swap :t ->")]
           (is (nil? (:error r)) (str (:error r))))
-        (Thread/sleep 1300)
+        (wait-until #(>= (count @sent) 8))
         (engine/stop!)))
     (is (= [[:on 60] [:off 60] [:on 65] [:off 65] [:on 71] [:off 71] [:on 60] [:off 60]] (take 8 @sent))
         "each note struck once, held through its tied rests, released at the end of the last: three notes a pass, then the pass goes round")))

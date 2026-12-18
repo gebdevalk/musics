@@ -1,6 +1,6 @@
 (ns ^:engine musics.engine-test
   (:require [clojure.test :refer [deftest is use-fixtures]]
-            [musics.test-support :refer [with-fresh-registries with-fresh-session]]
+            [musics.test-support :refer [wait-until with-fresh-registries with-fresh-session]]
             [musics.repo :as repo]
             [musics.conductor :as conductor]
             [musics.engine :as engine]
@@ -233,9 +233,9 @@
       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
         (engine/schedule-tx! :verse :exit)
         (engine/play :loop)
-        (Thread/sleep 50)
+        (wait-until #(seq @sent))
         (repo/commit-node! :verse (one-note :verse 67 1/4))
-        (Thread/sleep 700)
+        (wait-until #(>= (count @sent) 3))
         (engine/stop!)))
     (is (= 60 (first @sent)))
     (is (= #{67} (set (rest @sent))) "every pass after the first plays the new :verse")))
@@ -250,7 +250,7 @@
                   engine/send-midi-off! (fn [_ _])]
       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
         (engine/play :l)
-        (Thread/sleep 400)
+        (wait-until #(>= (count @sent) 6))
         (engine/stop!)))
     (let [[first-note second-note] (partition 3 @sent)]
       (is (= [40 73 0] (map second first-note)) "one note-on per instrument, in order")
@@ -269,7 +269,7 @@
                    engine/send-midi-off! (fn [_ _])]
        (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
          (engine/play :l)
-         (Thread/sleep 300)
+         (wait-until #(>= (count @sent) 3))
          (engine/stop!)))
      (is (= [[40 [60]] [73 [60]] [0 [62]]] @sent)))))
 
@@ -283,7 +283,7 @@
                    engine/send-midi-off! (fn [_ _])]
        (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
          (engine/play :l)
-         (Thread/sleep 400)
+         (wait-until #(>= (count @sent) 4))
          (engine/stop!)))
      (let [[chord later] [(take 3 @sent) (drop 3 @sent)]]
        (is (= [[60] [64] [67]] (map second chord)) "the keys, one group a bend")
@@ -304,7 +304,7 @@
                    live/bend-to (fn [_ ch v _] (swap! sent conj [:bend ch v]))]
        (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
          (engine/play :j)
-         (Thread/sleep 400)
+         (wait-until #(>= (count @sent) 5))
          (engine/stop!)))
      (is (= [[:tune 1 -13.69] [:on 1 60] [:on 1 64] [:on 1 67] [:on 1 60]] @sent)
          "one message before the chord, whole keys, nothing bent, nothing sent again"))))
@@ -1318,7 +1318,7 @@
                   engine/send-midi-off! (fn [fs ev] (when (= fs ::fs) (doseq [p (:pitches ev)] (swap! sent conj [:off p]))))]
       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
         (engine/play :l)
-        (Thread/sleep 800)
+        (wait-until #(>= (count @sent) 4))
         (engine/stop!)))
     (is (= [[:on 60] [:off 60] [:on 62] [:off 62]] @sent)
         "struck once, released after the last tied note; nothing between"))))
@@ -1334,14 +1334,15 @@
                   engine/send-midi-off! (fn [fs ev] (when (= fs ::fs) (doseq [p (:pitches ev)] (swap! sent conj [:off p]))))]
       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
         (engine/play [tie hold hold end gap (d/pitched nil nil 1/8 [62] nil nil [] false)] )
-        (Thread/sleep 1500)
+        (wait-until #(>= (count @sent) 4))
         (engine/stop!)))
     (is (= [[:on 60] [:off 60] [:on 62] [:off 62]] @sent)
         "struck once, held through two tied rests, released by the next rest; a plain rest is silence"))))
 
 (defn- live-notes
-  "[[:on channel pitch ms] ...] as text plays live for ms: what reaches the synth."
-  [text ids for-ms]
+  "[[:on channel pitch ms] ...] as text plays live until n notes have gone
+   to the synth: what reaches it."
+  [text ids n]
   (with-out-str (store/read! text))
   (let [sent (atom [])
         t0   (System/nanoTime)
@@ -1352,14 +1353,14 @@
                   live/control-change (fn [& _])]
       (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
         (engine/play ids)
-        (Thread/sleep for-ms)
+        (wait-until #(>= (count @sent) n))
         (engine/stop!)))
     @sent))
 
 (deftest a-unison-on-a-shared-channel-is-released-by-its-last-note
   (with-redefs [channels/empty-pool (assoc channels/empty-pool :free [1])]
    (with-fresh-session
-   (let [sent (live-notes "[short: !tempo:240 c4] [long: !tempo:240 c1]" #{:short :long} 1300)]
+   (let [sent (live-notes "[short: !tempo:240 c4] [long: !tempo:240 c1]" #{:short :long} 3)]
      (is (= [:on :on :off] (map first sent)) "one note-off for the two")
      (is (< 700 (nth (last sent) 3)) "when the long note ends")))))
 
@@ -1367,13 +1368,13 @@
   (with-redefs [channels/empty-pool (assoc channels/empty-pool :free [1])]
    (with-fresh-session
    (with-out-str (store/read! "[a: !tempo:60 c1] [b: !tempo:60 c1]"))
-   (let [offs (atom 0)]
-     (with-redefs [live/note-on (fn [& _]) live/note-off (fn [& _] (swap! offs inc))
+   (let [offs (atom 0) ons (atom 0)]
+     (with-redefs [live/note-on (fn [& _] (swap! ons inc)) live/note-off (fn [& _] (swap! offs inc))
                    live/program-change (fn [& _]) live/control-change (fn [& _])]
        (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
          (let [a (engine/play :a)]
            (engine/play-add :b)
-           (Thread/sleep 300)
+           (wait-until #(>= @ons 2))
            (engine/play-change a)
            (is (zero? @offs) "b still holds the key")
            (engine/stop!)
@@ -1381,7 +1382,7 @@
 
 (deftest a-tied-note-is-released-where-its-tie-ends
   (with-fresh-session
-   (let [sent (live-notes "[t: !tempo:240 c4~ c~ c r4]" :t 1100)]
+   (let [sent (live-notes "[t: !tempo:240 c4~ c~ c r4]" :t 2)]
      (is (= [:on :off] (map first sent)) "one note through the chain")
      (is (< 600 (nth (last sent) 3) 900) "after the third note"))))
 
@@ -1395,7 +1396,7 @@
                    live/control-change (fn [_ _ n v] (when (= n 11) (swap! sent conj [:x v])))]
        (binding [engine/*engine* (engine/engine ::fs (repo/registry) :ROOT)]
          (engine/play :w)
-         (Thread/sleep 700)
+         (wait-until #(= [:off] (last @sent)))
          (engine/stop!)))
      (is (= [:x 64] (first @sent)) "set before the note")
      (is (= [:on] (second @sent)))
