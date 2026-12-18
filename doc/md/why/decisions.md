@@ -4374,3 +4374,23 @@ on a violin above all. The note slid from is tied into it and the bend stays whe
 bracket sign fewer. A tie stays glued to its note (`c4~`); a `~` standing apart is read only
 outside brackets, where it is the loop, and in `repeat ~`, so it can't slip into a seq. The one
 catch: `c4 ~` at the top level loops the note. The older entries keep the old spelling.
+
+## 2026-12-17: `pivot`, and `!` for settings
+
+A piece written as sections of parts can only be addressed by section. `pivot` turns it, so `@`
+picks a line, and `!` writes settings into each named part of what it is given. The named parts are
+the cells: settings live in them, so nothing has to move when the grid is turned, and there is no
+matrix type, no row or column context and no new text. The price is that one setting can't span a
+line (a crescendo over three sections is written part by part), and the last write wins rather than
+a line over a section. `with` stays as the default that a part's own setting beats.
+
+## 2026-12-17: why parsing a large file is slow, and the heap limit
+
+Parsing the Josquin mass (44,000 characters) allocates 12.6 GB, about 0.7 MB for every note, and
+under ZGC's 8 GB limit the collector falls behind: 18-24 s, against 6-7 s with G1 or the parallel
+collector (which allocate 8 GB, ZGC having no compressed pointers). The top-level rule (`MuItem`, 30
+alternatives) is not the cause: each alternative costs the same, and all together about a quarter
+more. The heap may now grow to half the memory; a whole load is steadier (38 s at best, 49-53 s
+before) but not faster at best. G1 loads in about half the time but pauses, which a sender thread
+a lookahead ahead of the clock can't take, so ZGC stays. The lasting fix is a grammar that
+allocates less for a note; the rules responsible are not yet found.

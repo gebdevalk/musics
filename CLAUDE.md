@@ -135,7 +135,8 @@ than working around it.
 
 Leiningen project (`project.clj`), Clojure 1.12, on JDK 25: `:jvm-opts`
 runs generational ZGC (no GC pauses holding up the sender thread),
-compact object headers (JDK 25 only — JDK 21 refuses to start) and
+compact object headers (JDK 25 only — JDK 21 refuses to start), a heap of
+up to half the memory (parsing a large file needs it) and
 native access for JavaFX, which is pinned to 25.0.4 over cljfx's own
 17.0.2. Dependencies:
 `instaparse` (parsing), `org.clojure/core.async` (MIDI input),

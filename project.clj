@@ -30,9 +30,12 @@
   ;; pauses, so a collection doesn't hold up the engine's sender thread and
   ;; make notes late. Compact object headers (JDK 25): 8-byte headers, less
   ;; heap for Clojure's many small objects. Both need JDK 25 as written;
-  ;; on JDK 21 drop the second and add -XX:+ZGenerational. JavaFX loads
+  ;; on JDK 21 drop the second and add -XX:+ZGenerational. The heap may grow to
+  ;; half the machine's memory (Java's own limit is a quarter): parsing a large
+  ;; file allocates gigabytes, and ZGC falls behind near the limit. JavaFX loads
   ;; native libraries: allowed, rather than warned about on every (gui).
   :jvm-opts ["-XX:+UseZGC" "-XX:+UseCompactObjectHeaders"
+             "-XX:MaxRAMPercentage=50"
              "--enable-native-access=ALL-UNNAMED"
              ;; Gervill's latency (musics.midi.gervill)
              "--add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED"]
