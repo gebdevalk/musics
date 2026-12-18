@@ -548,3 +548,7 @@
     (rc/seed! 7)
     (is (= (compose/voice-seed [:TA]) (compose/voice-seed [:TA])))
     (is (not= (compose/voice-seed [:TA]) (compose/voice-seed [:TB])))))
+
+(deftest instruments-in-a-list-go-by-number-or-name
+  (parse! "[n: !i:violin,flute c4 c4\\i:40,cello d4\\i:flute,violin]")
+  (is (= [[40 73] [40 42] [73 40]] (map :program (notes (ev/events (repo/registry) :n))))))

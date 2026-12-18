@@ -430,12 +430,13 @@ Invalidate    = <'!/'> Name
    transposition, bend, micro-timing, ...) -- an explicit '+' is accepted
    too, purely for symmetry with '-' when an author wants to write it
    explicitly (e.g. alternating panning values, !pan:-1.0/!pan:+1.0). *)
-<Value> = TempoMark | Ratio | SignedFloat | SignedInt | IntList | StringLit | QualifiedName | StructValue
+<Value> = TempoMark | Ratio | SignedFloat | SignedInt | InstrumentList | StringLit | QualifiedName | StructValue
 
-(* !i:40,73,0 -- several instruments at once, each note played by all
+(* !i:40,73,0 or !i:violin,flute,cello -- several instruments at once, each note played by all
    of them, each on its own channel; only !instrument: (and a note's
    \i:40,73) takes a list. *)
-IntList = SignedInt (<','> SignedInt)+
+InstrumentList = Instrument (<','> Instrument)+
+<Instrument> = SignedInt | Name
 
 (* A tempo marking, LilyPond-style: note-value = BPM, e.g. !tempo:4=120
    (quarter note = 120bpm) or !tempo:3/8=120 (dotted quarter = 120bpm --
@@ -649,8 +650,8 @@ Dynamic  = <#'\\'> DynamicMark
 (* A Modifier is a per-note override of a context key (c4\vol:90,
    c4\pan:-1.0, c4\i:40): its value reads as an Assignment's does, so
    signed numbers and ratios too, and a list of instruments
-   (c4\i:40,73). *)
-<ModValue>   = Ratio | SignedFloat | SignedInt | IntList | StringLit | Name
+   (c4\i:40,73, c4\i:violin,flute). *)
+<ModValue>   = Ratio | SignedFloat | SignedInt | InstrumentList | StringLit | Name
 
 (* A swell (c1\swell): the note grows and fades while it sounds, its !Expression: rising from
    half to full and back. A per-note mark, kept in the leaf's :overrides. *)
