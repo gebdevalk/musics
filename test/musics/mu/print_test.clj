@@ -59,3 +59,15 @@
             b  (read1 s)]
         (is (= s (p/show b)) (str "prints the same after reading back: " s))
         (is (= (content a) (content b)) (str "same content: " s))))))
+
+(deftest a-long-parallel-is-shown-one-part-to-a-line
+  (let [par "{[a: c4 d e f g a b c d e f] [b: c4 d e f g a b c d e f] [c: c4 d e f g a b c d e f]}"
+        x   (read1 par)
+        one (p/show x)
+        lines (clojure.string/split-lines (p/show-display x))]
+    (is (not (clojure.string/includes? one "\n")) "show stays on one line: it is text that is read again")
+    (is (= ["{" "}"] [(first lines) (last lines)]))
+    (is (= 5 (count lines)) "a line for each part, inside the braces")
+    (is (every? #(clojure.string/starts-with? % "  [") (subvec (vec lines) 1 4)))
+    (is (= "{[C4/4] [D4]}" (p/show-display (read1 "{[c4] [d4]}"))) "a short one stays on one line")
+    (is (= (content x) (content (read1 (p/show-display x)))) "and it reads back")))

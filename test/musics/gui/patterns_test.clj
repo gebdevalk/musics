@@ -58,7 +58,7 @@
       (is (= "X{ guis: 4/4 db1 x............... sna ....>........... }\n" (slurp f)))
       (let [before (repo/current :guis)]
         (repo/forget! :guis)
-        ((requiring-resolve 'musics.kernel/load!) (.getPath f))
+        ((requiring-resolve 'musics.kernel/load) (.getPath f))
         (is (= (:children before) (:children (repo/current :guis)))))
       (finally (.delete f)))))
 
