@@ -613,7 +613,7 @@
    Referenced at beat 4: tempo point added at t=4 in current context."
   [state ref-ctx]
   (let [current-ctx (flat/current-context state)
-        t           (d/written-duration (:repo state) (peek (:stack state)))]
+        t           (flat/written-duration state (peek (:stack state)))]
     (flat/replay-context! current-ctx ref-ctx t)
     state))
 
@@ -638,7 +638,7 @@
                              (when line (str " (line " line ", column " column ")")))
                         {:var name :line line :column column}))))
     (let [target-ctx (flat/current-context state)
-          t          (d/written-duration (:repo state) (peek (:stack state)))
+          t          (flat/written-duration state (peek (:stack state)))
           state'     (reduce flat/append-child state (:children entry))]
       (flat/replay-context! target-ctx (:context entry) t)
       state')))
@@ -1060,7 +1060,7 @@
   "Accumulated duration of the current container on the stack.
    Used as the time coordinate for ctx-append calls."
   [state]
-  (d/written-duration (:repo state) (peek (:stack state))))
+  (flat/written-duration state (peek (:stack state))))
 
 (defn- at-time
   "The time an instruction's @ gives it (@4, @3/8: whole notes from its
@@ -1837,7 +1837,7 @@
    stack plays transposed by it."
   [s2 interval]
   (let [ctx-chain (keep :context (rseq (:stack s2)))
-        t         (d/written-duration (:repo s2) (peek (:stack s2)))
+        t         (flat/written-duration s2 (peek (:stack s2)))
         ks        (el/transpose-key (key-for-mode ctx-chain t) interval)]
     (transpose-leaf interval (respell-fn ks))))
 
@@ -1927,7 +1927,7 @@
             s1         (flat/push-container state :TRANSPOSE)
             s2         (walk-children s1 (rest scope-node))
             ctx-chain  (keep :context (rseq (:stack s2)))
-            t          (d/written-duration (:repo s2) (peek (:stack s2)))
+            t          (flat/written-duration s2 (peek (:stack s2)))
             ks         (el/transpose-key (key-for-mode ctx-chain t) interval)]
         (-> s2
             ;; every note at any depth -- nested seqs, referenced parts (as
@@ -1985,7 +1985,7 @@
         [repo' grace' main']   (borrow-grace-duration (:repo built) grace-part main-part)
         grace''                ((grace-tag (or grace-type "grace")) grace')
         new-children           (if after? [main' grace''] [grace'' main'])]
-    (-> built
+    (-> (flat/invalidate-durations! built)
         (assoc :repo repo')
         (flat/set-children! new-children)
         flat/pop-container)))
