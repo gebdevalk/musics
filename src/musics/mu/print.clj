@@ -100,13 +100,13 @@
 (defn- tuplet-of [x]
   (when (and (map? x) (#{:PITCHED :REST :DRUM :LEAF} (:type x))) (lp/tuplet-factor x)))
 
-(defn- show-children
-  "A container's children as text; consecutive notes whose length is no
-   note value, sharing a tuplet factor, as one tuplet, 3:2[C4/8 D4 E4].
-   Eager, run by run, so durations are written in reading order."
+(defn- child-texts
+  "A container's children as a vector of texts; consecutive notes whose
+   length is no note value, sharing a tuplet factor, as one tuplet,
+   3:2[C4/8 D4 E4]. Eager, run by run, so durations are written in
+   reading order."
   [repo node]
-  (str/join " "
-            (into [] (mapcat (fn [run]
+  (into [] (mapcat (fn [run]
                                (if-let [f (tuplet-of (first run))]
                                  [(str (lp/tuplet-count f) "["
                                        (str/join " " (mapv #(leaf-text (assoc % :duration (/ (rationalize (:duration %)) f) :ratio nil)) run))
@@ -115,7 +115,9 @@
                                                           (str k)
                                                           (show-node repo (if (keyword? k) (get repo k) k)))))
                                        run))))
-                  (partition-by tuplet-of (:children node)))))
+                  (partition-by tuplet-of (:children node))))
+
+(defn- show-children [repo node] (str/join " " (child-texts repo node)))
 
 (defn- track-cells
   "A track's cells as written, a | between the measures of pattern p."
@@ -176,6 +178,28 @@
   [repo node]
   (some #(let [k (if (keyword? %) (get repo %) %)] (#{:PITCHED :DRUM} (:type k))) (:children node)))
 
+(def ^:dynamic *lines*
+  "True when a parallel too long for a line is written one part to a line
+   (show-display, for a person to read)."
+  false)
+(def ^:dynamic *indent* "")
+
+(declare show-node)
+
+(defn- show-par
+  "{ … } : on one line, or with *lines* one part to a line, indented, when
+   it holds a part of that kind or is longer than 60 characters."
+  [repo node]
+  (let [pad   *indent*
+        texts (binding [*indent* (if *lines* (str pad "  ") pad)] (child-texts repo node))
+        one   (str "{" (id-prefix node) (str/join " " texts) "}")]
+    (if (and *lines* (>= (count texts) 2)
+             (or (> (count one) 60) (some #(str/includes? % "\n") texts)))
+      (str "{" (id-prefix node) "\n"
+           (str/join "\n" (map #(str pad "  " %) texts))
+           "\n" pad "}")
+      one)))
+
 (defn- show-node [repo node]
   (cond
     (nil? node)        nil
@@ -191,7 +215,7 @@
     (d/track? node)    (track-text node)
     (d/container? node)
     (case (:type node)
-      :PAR     (or (written-before node) (str "{" (id-prefix node) (show-children repo node) "}"))
+      :PAR     (or (written-before node) (show-par repo node))
       :GROUP   (str "( " (show-children repo node) " )")
       :CONTEXT (str "^{ " (id-prefix node) (show-children repo node) " }")
       :DATA    (let [t (:data-type node)]
@@ -255,4 +279,4 @@
   "show for a person to read: a floating point value with two decimals (0.5234 is 0.52,
    1.0 is 1.00), everything else as show writes it. Not for text that is read again."
   [x]
-  (binding [*decimals* 2] (show x)))
+  (binding [*decimals* 2 *lines* true *indent* ""] (show x)))
