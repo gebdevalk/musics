@@ -86,18 +86,18 @@
   (let [s (structure/scan text)
         groups (when (:balanced? s) (structure/carve s *part-size*))]
     (when (>= (count groups) 2)
-      (let [skeleton (insta/parse parser (skeleton-text text groups))]
-        (when-not (insta/failure? skeleton)
-          (let [base (spaced text)
-                done (->> groups
+      (let [skeleton (future (insta/parse parser (skeleton-text text groups)))
+            base     (spaced text)
+            done     (->> groups
                           (pmap (fn [g]
                                   (let [t (insta/parse parser (blanked text base (:start g) (:end g)))]
                                     (when (and (not (insta/failure? t)) (= 2 (count t))
                                                (= :Sequence (first (second t))))
                                       [(:start g) {:group g :tree (second t)}]))))
-                          doall)]
-            (when (every? some? done)
-              (fill skeleton (into {} done)))))))))
+                          doall)
+            skeleton @skeleton]
+        (when (and (not (insta/failure? skeleton)) (every? some? done))
+          (fill skeleton (into {} done)))))))
 
 (defn parse
   "The parse tree of one input, or an instaparse failure. An empty seq,

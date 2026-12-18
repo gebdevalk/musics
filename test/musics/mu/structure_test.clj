@@ -40,8 +40,8 @@
 (deftest report-lists-problems-and-groups
   (let [out (str/join "\n" (st/report "[ a: c4 ]\n[ b: d4 ] }"))]
     (is (str/includes? out "1 problem:"))
-    (is (str/includes? out "seq a"))
-    (is (str/includes? out "seq b"))))
+    (is (str/includes? out "[a 1, 9]"))
+    (is (str/includes? out "[b 2, 9]"))))
 
 (deftest carve-takes-the-innermost-large-sequences
   (let [text (str "[ { [a: " (apply str (repeat 30 "c4 ")) "] [b: " (apply str (repeat 30 "d4 ")) "] } ]")
