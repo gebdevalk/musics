@@ -38,7 +38,7 @@ it, just passes it through.
     ...)` fires on whichever voice reaches its own bar 8 *first*, not "the
     piece's bar 8" as a single notion.
   - **`:mark`** — a voice hitting an author-placed `BarLine` (`|`/`||`/
-    `|||`/`||||`, see Grammar below) — `:id` a `[:mark count n]` vector,
+    `|||`/`||||`, see `resources/musics/CLAUDE.md`) — `:id` a `[:mark count n]` vector,
     `count` the pipe-count (1-4) and `n` that voice's own running count of
     markers *at that same strength*; `(schedule! [:mark count] :enter …)`
     waits for the next mark of that strength, whatever its `n`. Zero duration on its own; purely an
@@ -122,7 +122,7 @@ as silent content does.
 A `Form` is a bare keyword (a repo reference), `[Form+]` (sequential —
 conceptually mirrors `Sequence` in `musics.ebnf`, same
 sequential-vs-parallel grouping, its own separate spelling — see "Shape
-of the system" above), `#{Form+}` (parallel — the everyday spelling)
+of the system" in the root CLAUDE.md), `#{Form+}` (parallel — the everyday spelling)
 or `(par Form+)` (parallel too, for the one shape a set can't hold: the
 same Form more than once, e.g. `(par :s1 :s1)` — see
 `musics.compose/par`), or `[Form :algo Name]` (exactly one Form,
@@ -131,10 +131,8 @@ collection type alone is the tag — vector always `:seq`, set (or
 `par`) always `:par`, no guessing (see `doc/md/why/decisions.md`'s Wave 6
 entry for why). This is Clojure data, a separate vocabulary from
 `musics.ebnf`'s own text brackets (`[ ]` sequential, `{ }` parallel —
-see "Grammar" below); the two once shared one spelling, and `#{ }`
-was a text-grammar bracket for a while, but the text grammar has since
-moved on while the play args kept `#{}` (see `doc/md/why/decisions.md`'s Wave
-6/7 and 2026-09-19 entries).
+see `resources/musics/CLAUDE.md`); why the two differ is in
+`doc/md/why/decisions.md` (Wave 6/7 and 2026-09-19 entries).
 `musics.compose/sq`'s own `{:parallel? bool}` seq
 metadata is untouched by this and still wins FIRST in `form-tag+items` —
 sq's output is always a plain vector, never a set, so without that
@@ -153,11 +151,8 @@ ones, so `(play [:loud :verse])` plays `:loud`'s settings over
 doc/md/why/decisions.md, 2026-10-15). mu's play words with a context on
 top (`x ^{ !mf } ->`) build the same `[ctx x]` form.
 `tagged-form?`/`split-tag` recognize `[Form :algo Name]` by FIXED SHAPE
-(a vector, exactly 3 elements, `:algo` at index 1) — replacing an
-earlier `[:algo name]`-marker-scanned-for-anywhere-in-args scheme
-(`algo-marker?`/`extract-algo`) now that tagging is part of the Form
-grammar itself, recursive at every level, rather than a special
-top-level-only marker. A tag's algorithm always reaches the exact same
+(a vector, exactly 3 elements, `:algo` at index 1): tagging is part of
+the Form grammar itself, recursive at every level. A tag's algorithm always reaches the exact same
 `:algo` field/`apply-wall` every voice already goes through, no
 separate one-shot/direct-apply path — in one of two temporal patterns:
 **permanent**, for a voice being freshly minted/forked right here
@@ -183,9 +178,8 @@ other material).
 an OPTIONAL trailing `:algo Name`.** `(play Form)` or `(play Form :algo
 Name)` — both `musics.engine` fns (`play-connected`/`play-add-connected`
 connect first, as the GUI does),
-neither accepting several top-level forms implicitly sequenced anymore
-(`(play :verse1 :verse2)` is now `(play [:verse1 :verse2])`, matching
-the same one-Form discipline every nested level already has —
+each taking exactly one top-level Form (several are sequenced as
+`(play [:verse1 :verse2])`, the same one-Form discipline every nested level has —
 `split-call-args` parses the call's own `& args` against this same
 `:algo`-at-a-fixed-position discipline `tagged-form?` uses one level
 down). `mint!` recursively starts a real, addressable top-level
@@ -428,8 +422,8 @@ counterpoint after Jeppesen's *Kontrapunkt* against a given cantus
 prius factus (whole notes): with 3–4 voices the top added part in the
 kind, the others in 1st species (`:kinds` per voice), in a church mode
 (or major/minor) taken from the cantus' final. Notes carry their
-diatonic step (`counterpoint/intervals.clj`), so intervals keep their
-quality; the hard rules (`counterpoint/rules.clj`, `violations`) prune
+diatonic step (`counterpoint/jeppesen/intervals.clj`), so intervals keep their
+quality; the hard rules (`counterpoint/jeppesen/rules.clj`, `violations`) prune
 a depth-first core.logic search bar by bar, dissonances judged as
 figures (passing, lower neighbour, cambiata, suspension); soft rules
 pick the best of several short searches, run in parallel (one per
@@ -637,7 +631,7 @@ drops since it only ever fed a relative reference point).
 
 The generated text's `!tempo:`/`!instrument:` header has to sit INSIDE
 the `[ ]` Sequence, not before it — a bare top-level instruction is
-refused (see "Grammar" below).
+refused (see `resources/musics/CLAUDE.md`).
 
 The GUI's "Record MIDI" panel (`musics/gui/*`) wraps this: Start/
 Stop buttons, an instrument field, an editable text area showing the
@@ -882,12 +876,7 @@ it ranks the groups' starts first, among themselves as a group of k
 pulses is, then the rest by their place in their own group
 (`additive-ranks`), and `metric-weights` (the accents', the groove's)
 follows it -- so `musics.common.music-elements` requires
-`musics.algo.rhythmic.indispensability` rather than keeping a second copy of the
-algorithm itself — the earlier standalone `musics/algo/` port of this same theory
-(`psi`/`psi-fractions`, from pymusics' `indispensability.py`) turned out to
-skip the base-table substitution step entirely, agreeing with this
-implementation only for factors 2/3 and silently diverging for 5/7; it was
-removed in favor of this one rather than kept alongside it. Bar-length
+`musics.algo.rhythmic.indispensability`, the one copy of the algorithm. Bar-length
 itself (for `musics.conductor`'s `:bar` signals) only needs `num`/`den`, not
 indispensability — the two are independent consumers of the same `Meter`.
 

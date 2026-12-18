@@ -240,11 +240,26 @@
 
 ;; -- places ---------------------------------------------------------------
 
-(word! "kernel" "!" "( x n y -- x' ) or ( y ref -- )  put y at n, or store y in a reference (a place made by variable: 3 five !)"
+(defn- context? [x] (and (v/material? x) (= :CONTEXT (:type (v/node x)))))
+
+(defn- merge?
+  "Settings ^{ } on top of music, not of a number or path to put them at."
+  [s]
+  (let [x (peek (pop s))]
+    (and (context? (peek s))
+         (or (mt/leaf? x) (and (mt/music? x) (not (context? x)))))))
+
+(word! "kernel" "!" "( x n y -- x' ) or ( y ref -- ) or ( x ctx -- x' )  put y at n, store y in a reference (a place made by variable: 3 five !), or write the settings of ctx into each named part of x (into x when it has none), replacing the same ones: [c d] ^{ !i:oboe } !"
        (fn [s]
          (need s 2 "!")
-         (if (v/ref? (peek s))
+         (cond
+           (v/ref? (peek s))
            (do (v/ref-set! (peek s) (peek (pop s))) (pop (pop s)))
+
+           (merge? s)
+           (conj (pop (pop s)) (mt/write-settings (peek (pop s)) (peek s)))
+
+           :else
            (do (need s 3 "!")
                (let [[x n y] (take-last 3 s)]
                  (conj (pop (pop (pop s))) ((requiring-resolve 'musics.tool/put) x n y)))))))
@@ -252,7 +267,6 @@
 
 ;; -- playback -------------------------------------------------------------
 
-(defn- context? [x] (and (v/material? x) (= :CONTEXT (:type (v/node x)))))
 
 (defn- target-of
   "[voice-id stack]: a voice's id (:bass) or index (1 the lowest) on top

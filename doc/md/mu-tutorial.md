@@ -940,7 +940,8 @@ key or an instruction after `!` (`!swingU` to `!swingUnit:`, `!mo` to
 key's tonic (`!K:F.ma` to `!K:F.major`), a stored part after `:` (`:blu`
 to `:blues`) and a word (`walk` to `walking-bass`, `pattern/eu` to
 `pattern/euclid`, once required), each listed with its stack effect; a list plays
-several at once. A drum is `x` with its key or name; a bare `x`
+several at once, each by number or name, commas without spaces
+(`!i:violin,flute`, `c4\i:40,cello`). A drum is `x` with its key or name; a bare `x`
 repeats the last one. `!kit:` picks the drum kit: `standard`, `room`,
 `power`, `electronic`, `tr808`, `jazz`, `brush`, `orchestra`, `sfx`
 (what you get depends on the soundfont).

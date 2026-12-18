@@ -3,7 +3,8 @@
    from elements (by printing them and reading the text back, which
    printing's isomorphism makes safe), storing, fetching and playing.
    Shared by the kernel and the tools."
-  (:require [clojure.string :as str]
+  (:require [clojure.set]
+            [clojure.string :as str]
             [musics.domain :as d]
             [musics.compose :as compose]
             [musics.conductor :as conductor]
@@ -1610,3 +1611,171 @@
                        mark (when (and c (number? v) (number? nxt)) (str (if (< nxt v) ">" "<") c))]
                    (str (instruction-text k v) mark (at (times i)))))]
     (read-text (str "^{ " (str/join " " instrs) " }"))))
+
+;; -- the grid: parts side by side in sections one after another ----------------
+
+(defn- setting-keys
+  "The context keys an instruction writes, under their canonical names."
+  [{:keys [type key const]}]
+  (cond (and (= :assignment type) (not= :override key)) #{(ck/canonical-key key)}
+        const (set (map (comp ck/canonical-key first) (partition 2 (data/instruction-context const))))))
+
+(defn- named-cells
+  "The innermost named seqs and parallels x holds, itself among them."
+  [repo id]
+  (let [named? (fn [k] (let [n (get repo k)]
+                         (and (not= k :ROOT) (#{:SEQ :PAR} (:type n)) (not (p/auto-id? k)))))]
+    (filter (fn [k] (and (named? k) (not-any? named? (disj (v/reachable repo k) k))))
+            (v/reachable repo id))))
+
+(defn- context-with
+  "A new context: ctx's envelopes, each key of add's taking add's points at
+   the start in place of its own there. ctx itself is left alone."
+  [ctx add]
+  (let [new (c/context)]
+    (reset! (:envelopes-atom new)
+            (reduce-kv (fn [envs k env]
+                         (let [later (some->> (get envs k) :points-atom deref (filter (comp pos? key)))]
+                           (assoc envs k (if (seq later)
+                                           (c/->Envelope (atom (into @(:points-atom env) later)))
+                                           env))))
+                       @(:envelopes-atom ctx)
+                       @(:envelopes-atom add)))
+    (assoc new :duration (:duration ctx))))
+
+(defn- relinked
+  "child with the context old, in its leaves' chains, replaced by new."
+  [child old new]
+  (cond
+    (not (map? child)) child
+    (:ctx-chain child) (update child :ctx-chain
+                               (partial mapv (fn [[ctx pos]]
+                                               [(if (identical? (:envelopes-atom ctx) (:envelopes-atom old)) new ctx) pos])))
+    :else (cond-> child
+            (:children child) (update :children (partial mapv #(relinked % old new)))
+            (:source child)   (update :source relinked old new))))
+
+(defn- settings-written
+  "repo with ctx's instructions written at the start of the node id, each
+   replacing what is written there for the same setting."
+  [repo id ctx]
+  (let [node      (get repo id)
+        instructions (:children ctx)
+        written   (into #{} (mapcat setting-keys) instructions)
+        head      (take-while (some-fn instruction? marker?) (:children node))
+        replaced? (fn [i] (let [ks (setting-keys i)] (and (seq ks) (every? written ks))))
+        old       (:context node)
+        new       (context-with old (:context ctx))]
+    (reduce (fn [repo k]
+              (let [n  (get repo k)
+                    n' (update n :children (partial mapv #(relinked % old new)))]
+                (assoc repo k (if (= k id)
+                                (assoc n' :context new
+                                       :children (vec (concat instructions (remove replaced? head)
+                                                              (drop (count head) (:children n')))))
+                                n'))))
+            repo
+            (remove #{:ROOT} (v/reachable repo id)))))
+
+(defn write-settings
+  "x with ctx's instructions written into each named part it holds (the
+   innermost ones), or into x itself when it holds none; a setting a part
+   already has at its start is replaced, one written further on stays."
+  [x ctx]
+  (let [x     (if (leaf? x) (line [x]) x)
+        cells (named-cells (:repo x) (:id x))]
+    (assoc x :repo (reduce #(settings-written %1 %2 (v/node ctx))
+                           (:repo x)
+                           (if (seq cells) cells [(:id x)])))))
+
+(defn- container
+  "A node of type holding children under context, its length and pitch
+   statistics stamped."
+  [repo type id context children]
+  (let [node {:type type :id id :children (vec children) :context context}
+        repo (assoc repo id node)]
+    (-> node
+        (d/set-container-duration (d/duration repo node))
+        (d/set-container-pitch-stats (d/pitch-stats repo node)))))
+
+(defn- cells-of
+  "The children of the node that are its elements, as it holds them."
+  [node]
+  (remove (some-fn instruction? marker?) (:children node)))
+
+(defn- child-length [repo cell]
+  (if (keyword? cell) (d/duration repo (get repo cell)) (d/duration repo cell)))
+
+(defn pivoted
+  "x, sections one after another ([ {a b} {c d} ]) or lines side by side
+   ({ [a c] [b d] }), turned into the other: the parts themselves are held,
+   not copied. A section or line with another number of parts than most
+   have is left out, and said."
+  [x]
+  (let [k     (kind x)
+        other ({:SEQ :PAR :PAR :SEQ} k)
+        repo  (:repo x)
+        node  (when other (v/node x))
+        rows  (when other (vec (for [c (cells-of node)] (if (keyword? c) (get repo c) c))))]
+    (when-not (and (seq rows) (every? #(= other (:type %)) rows))
+      (e/mu-error "pivot: needs parallels one after another, [ { } { } ], or seqs side by side, { [ ] [ ] }, got" (p/show x)))
+    (let [sections? (= :SEQ k)
+          cells     (mapv (comp vec cells-of) rows)
+          sizes     (frequencies (map count cells))
+          width     (apply max-key sizes (reverse (map count cells)))
+          kept      (vec (for [[i row cs] (map vector (range) rows cells)
+                               :when (or (= width (count cs))
+                                         (println "pivot: left out"
+                                                  (if (p/auto-id? (:id row)) (str "number " i) (name (:id row)))
+                                                  "-" (count cs) "parts, not" width))]
+                           [row cs]))
+          ;; a setting every line starts with is the whole's: pivot gives it
+          ;; to each line, and takes it back here
+          texts     (fn [row] (set (map :raw (filter instruction? (:children row)))))
+          common    (if sections? #{} (apply clojure.set/intersection (map (comp texts first) kept)))
+          shared    (when (seq common)
+                      (filter #(and (instruction? %) (common (:raw %))) (:children (ffirst kept))))
+          taken     (atom (set (keys repo)))
+          add       (fn [repo type context children]
+                      (let [id (fresh-id type @taken)]
+                        (swap! taken conj id)
+                        [(assoc repo id (container repo type id context children)) id]))
+          ;; a part moved from its section or line takes that one's settings,
+          ;; and a part of a section the rest up to the section's length, in a
+          ;; seq around it
+          [repo grid]
+          (reduce (fn [[repo grid] [row cs]]
+                    (let [settings (remove (comp common :raw) (filter instruction? (:children row)))
+                          lengths  (when sections? (mapv (partial child-length repo) cs))
+                          longest  (when sections? (apply max lengths))
+                          [repo ids]
+                          (reduce (fn [[repo ids] [j cell]]
+                                    (let [short (if sections? (- longest (nth lengths j)) 0)]
+                                      (if (or (seq settings) (pos? short))
+                                        (let [r (when (pos? short)
+                                                  (first (cells-of (v/node (read-text (str "[r1*" short "]"))))))
+                                              [repo id] (add repo :SEQ (:context row)
+                                                             (concat settings [cell] (when r [r])))]
+                                          [repo (conj ids id)])
+                                        [repo (conj ids cell)])))
+                                  [repo []]
+                                  (map-indexed vector cs))]
+                      [repo (conj grid ids)]))
+                  [repo []]
+                  kept)
+          ;; x's own settings go into the seqs: a { } starting with
+          ;; !acc:explicit can read back as !acc and the id :explicit
+          own       (concat (filter instruction? (:children node)) shared)
+          [repo groups]
+          (reduce (fn [[repo ids] parts]
+                    (let [[repo id] (add repo (if sections? :SEQ :PAR) (if sections? (:context node) (c/context))
+                                         (concat (when sections? own) parts))]
+                      [repo (conj ids id)]))
+                  [repo []]
+                  (apply map vector grid))
+          context   (cond sections?    (c/context)
+                          (seq shared) (:context (ffirst kept))
+                          :else        (:context node))
+          [repo id] (add repo (if sections? :PAR :SEQ) context
+                         (concat (when-not sections? own) groups))]
+      (as-value (assoc (v/->Material id repo) :base (:base x))))))

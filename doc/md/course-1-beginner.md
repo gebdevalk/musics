@@ -746,6 +746,11 @@ again is the way most people work**. Files from LilyPond (`.ly`), ABC
 (`.abc`) and GUIDO (`.gmn`) load the same way, converted as they are
 read.
 
+`"my-tune.mus" structure` prints the file's groups with their line
+numbers and what looks wrong in them (a bracket never closed, a
+movement with other parts than the rest) in a fraction of a second,
+without reading the music. A large file is read in parts side by side.
+
 ### A MIDI file
 
 To get a MIDI file for your notation program, a DAW or a friend:

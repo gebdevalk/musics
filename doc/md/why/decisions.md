@@ -4374,3 +4374,51 @@ on a violin above all. The note slid from is tied into it and the bend stays whe
 bracket sign fewer. A tie stays glued to its note (`c4~`); a `~` standing apart is read only
 outside brackets, where it is the loop, and in `repeat ~`, so it can't slip into a seq. The one
 catch: `c4 ~` at the top level loops the note. The older entries keep the old spelling.
+
+## 2026-12-17: `pivot`, and `!` for settings
+
+A piece written as sections of parts can only be addressed by section. `pivot` turns it, so `@`
+picks a line, and `!` writes settings into each named part of what it is given. The named parts are
+the cells: settings live in them, so nothing has to move when the grid is turned, and there is no
+matrix type, no row or column context and no new text. The price is that one setting can't span a
+line (a crescendo over three sections is written part by part), and the last write wins rather than
+a line over a section. `with` stays as the default that a part's own setting beats.
+
+## 2026-12-17: why parsing a large file is slow, and the heap limit
+
+Parsing the Josquin mass (44,000 characters) allocates 12.6 GB, about 0.7 MB for every note, and
+under ZGC's 8 GB limit the collector falls behind: 18-24 s, against 6-7 s with G1 or the parallel
+collector (which allocate 8 GB, ZGC having no compressed pointers). The top-level rule (`MuItem`, 30
+alternatives) is not the cause: each alternative costs the same, and all together about a quarter
+more. The heap may now grow to half the memory; a whole load is steadier (38 s at best, 49-53 s
+before) but not faster at best. G1 loads in about half the time but pauses, which a sender thread
+a lookahead ahead of the clock can't take, so ZGC stays. The lasting fix is a grammar that
+allocates less for a note; the rules responsible are not yet found.
+
+## 2026-12-18: the rules responsible for the parse's memory, and parsing a file in parts
+
+Instaparse allocates about 15 KB for every rule it attempts, and for every `?` and `*`, whether the
+attempt fails or not; a bare rule costs about 19 KB a token against our 690 KB a note. A note went
+through some 45 attempts: `Element` tried all of its container, leaf, instruction, command and jump
+rules where the first character allows one, `NoteSuffix*` tried eight alternatives after every note,
+and `Note`, `Chord`, `Rest`, `Drum` were written twice, with and without a duration. First-character
+lookaheads (`&#"..."`, no node in the tree), `Duration?` and an unambiguous `Sep` cut allocation by
+44% (Josquin: 12.6 GB to 7.1 GB, 13.8 s to 9.9 s) and give the same tree (every repo `.mus` file
+and the mass). `:optimize :memory` changes nothing. Comments in `ws` cost another 6%, but removing
+the `Comment` nodes would change the tree. A new alternative needs its own first characters in its
+guard.
+
+`musics.mu.structure` reads brackets, strings and comments only (55 ms on the mass) and gives the
+groups with kinds, ids and lines, and what looks wrong: brackets never closed or wrong, a string
+or comment left open (errors), a movement with other parts than its neighbours (a warning). mu's
+`structure` prints it. `musics.mu.grammar/parse` uses it for a text of 12,000 characters or more:
+every `[ ]` group of 800 characters or more holding no other such group is parsed on its own
+thread, with the rest of the text blanked (newlines kept, so every position is the one in the file),
+and put into the skeleton, parsed with each group replaced by a same-length `[c   ]`. The tree is
+the whole parse's, spans included (tested on every repo file); a text whose brackets don't balance,
+a group that is not a Sequence where it stands (the body of `transpose`), or any failure parses
+whole, so an error still reads as before. Duplicate ids are not a problem to report: a name written
+again beside `\name` is how a part is named where it is used. Not done, deliberately: operating on
+the structure before it is filled in (pivot's padding and `!` need the parts' lengths and first
+instructions, and a placeholder node every reader would have to know), and a background `load`.
+Josquin load: 38 s, then 23 s with the guards, now 18 s including 12.5 s of startup.

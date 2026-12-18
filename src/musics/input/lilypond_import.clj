@@ -572,6 +572,11 @@
     (set! *last-duration* [*last-duration*]))
   (str "r" (or dur' "")))
 
+(def ^:private held-rests
+  "How many times a rest under this mark is written: a fermata on a note plays it that many
+   times as long, and a rest has no mark of its own in musics text."
+  {"\\fermata" 2, "\\longfermata" 3, "\\verylongfermata" 4})
+
 (defn- parse-note-head
   "Pull [emitted-text remaining] off the front of a note-chunk string,
    converting the pitch and any duration/dots along with it. Returns nil
@@ -758,7 +763,7 @@
    A rest (head starting with \"r\" -- 'r' is reserved for Rest and never
    a real relative-mode pitch letter, see PitchLetterRel in musics.ebnf)
    drops any accumulated Articulation/NoteSuffix/Tie rather than gluing
-   them on: our grammar's Rest rule is just 'r' Duration, with none of a
+   them on (a fermata writes the rest again, see held-rests): our grammar's Rest rule is just 'r' Duration, with none of a
    Note's own trailing slots (musics.ebnf) -- unlike LilyPond, which
    allows e.g. a fermata glued straight onto a rest (`r4\\fermata`, a
    real, confirmed case: the final bar of bwv-988-v12.ly's own soprano
@@ -770,9 +775,11 @@
   [tok relative?]
   (when-let [[head rest-str] (parse-note-head tok relative?)]
     (loop [s rest-str articulation nil suffixes [] tie nil tokens []]
-      (let [finish #(conj tokens (if (str/starts-with? head "r")
-                                    head
-                                    (str head articulation (apply str suffixes) tie)))]
+      (let [finish #(if (str/starts-with? head "r")
+                      ;; held by a fermata: the rest again, so this voice waits as
+                      ;; long as the ones that hold a note
+                      (into tokens (repeat (or (some held-rests suffixes) 1) head))
+                      (conj tokens (str head articulation (apply str suffixes) tie)))]
         (if (empty? s)
           (finish)
           (if-let [[kind text rest-str'] (peel-suffix s)]
@@ -1891,8 +1898,11 @@
            (str/join "\n" (flush-line))
            (let [t (first tokens)]
              (cond
+               ;; a seq's id stays beside its bracket: [ name:
                (contains? #{"[" "{" "("} t)
-               (recur (rest tokens) (inc depth) 0 (conj (flush-line) (str (ind depth) t)) [])
+               (let [id (some->> (second tokens) (re-matches #"[^\s\[\]{}\"\\!]+:"))]
+                 (recur (drop (if id 2 1) tokens) (inc depth) 0
+                        (conj (flush-line) (str (ind depth) t (when id (str " " id)))) []))
 
                (contains? #{"]" "}" ")"} t)
                (let [depth' (max 0 (dec depth))]
@@ -1907,6 +1917,17 @@
 ;; ============================================================
 ;; Top-level driver
 ;; ============================================================
+
+(defn- name-references
+  "Give a seq holding only a variable's reference that variable's name as
+   its id ([ \\v ] -> [ v: \\v ]). A reference splices the notes and not
+   the variable's own seq, so this is what stores the part under the name."
+  [text vars]
+  (str/replace text #"\[\s*\\([^\s\[\]{}\\]+)\s*\]"
+               (fn [[whole name]]
+                 (if (contains? vars name)
+                   (str "[ " name ": \\" name " ]")
+                   whole))))
 
 (defn ly-text->mus-text
   "Convert LilyPond source text to musics DSL surface text (best effort).
@@ -1933,7 +1954,8 @@
    of its Elements is exactly the same shape every !tempo:/!key:/... in
    this file already is.
    Every collected LilyPond variable is re-emitted as its own mu binding
-   ('name [ … ] :=), ahead of the main content, in original definition order (same
+   ('name [ name: … ] :=, the seq's id being
+   the variable's name, so each is a part of that name once stored), ahead of the main content, in original definition order (same
    ordering constraint
    LilyPond's own source already satisfied, since a variable must be
    defined before it's referenced in both formats) -- a \\name reference
@@ -1970,7 +1992,7 @@
         [bodies usable]      (compute-usable-vars raw-vars var-order)
         var-order (filter usable var-order)
         vars      (select-keys raw-vars var-order)
-        var-defs  (map (fn [name] (str "'" name " [ " (get bodies name) " ] :=")) var-order)]
+        var-defs  (map (fn [name] (str "'" name " [ " name ": " (get bodies name) " ] :=")) var-order)]
     ;; Fresh *last-duration*/*last-ref* for the main top-level content --
     ;; a separate walk unit from each variable's own body (which gets its
     ;; own fresh binding in compute-usable-vars above), but ONE shared
@@ -1995,7 +2017,7 @@
                (str (str/join "\n" var-defs)
                     (when (seq var-defs) "\n")
                     "[ !acc:explicit\n"
-                    (str/join "\n" (remove str/blank? out))
+                    (name-references (str/join "\n" (remove str/blank? out)) vars)
                     "\n]")))
         (let [tok  (first tokens)
               more (rest tokens)

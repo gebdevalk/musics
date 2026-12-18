@@ -351,16 +351,19 @@
    (for [[_ & sub-children] (find-all-children children :Tremolo)]
      ["tremolo" (some-> (find-child sub-children :Int) second Integer/parseInt)])))
 
+(declare instrument-program!)
+
 (defn- instrument-list
-  "The numbers of an IntList, for ctx-key, which must be :instrument --
-   only an instrument takes a list (prefix: \"!\" or \"\\\" as written)."
-  [ctx-key prefix int-nodes]
-  (let [nums (mapv #(Integer/parseInt (second %)) int-nodes)]
+  "The programs of an InstrumentList, numbers and names, for ctx-key,
+   which must be :instrument -- only an instrument takes a list (prefix:
+   \"!\" or \"\\\" as written)."
+  [ctx-key prefix item-nodes]
+  (let [written (mapv second item-nodes)]
     (when-not (= :instrument ctx-key)
-      (throw (ex-info (str prefix (name ctx-key) ":" (str/join "," nums)
+      (throw (ex-info (str prefix (name ctx-key) ":" (str/join "," written)
                            " -- only an instrument (!i:, \\i:) takes a list")
                       {:key ctx-key})))
-    nums))
+    (mapv (fn [[tag v]] (if (= :Name tag) (instrument-program! v) (Integer/parseInt v))) item-nodes)))
 
 (defn- instrument-program!
   "The program a General MIDI name gives, or a clear error: an
@@ -392,7 +395,7 @@
    and a keyword otherwise, a string as itself (a Meter parsed)."
   [ctx-key [tag v :as node]]
   (case tag
-    :IntList     (instrument-list ctx-key "\\" (rest node))
+    :InstrumentList (instrument-list ctx-key "\\" (rest node))
     :SignedInt   (ck/conform ctx-key (Long/parseLong v))
     :SignedFloat (ck/conform ctx-key (Double/parseDouble v))
     :Ratio       (let [[n d] (str/split v #"/")] (/ (Long/parseLong n) (Long/parseLong d)))
@@ -1284,10 +1287,11 @@
             (c/ctx-append ctx (name ctx-key) t parsed-val ip)
             state')
 
-          :IntList
+          :InstrumentList
           (let [parsed-val (instrument-list ctx-key "!" (rest val-node))
                 obj    {:type :assignment :key (keyword name-val)
-                        :val parsed-val :raw (str "!" name-val ":" (str/join "," parsed-val))}
+                        :val parsed-val
+                        :raw (str "!" name-val ":" (str/join "," (map second (rest val-node))))}
                 state' (flat/append-child state obj)]
             (c/ctx-append ctx (name ctx-key) t parsed-val :fixed)
             state')

@@ -42,8 +42,10 @@ for c in "$here/soundfonts" "$here/../soundfonts"; do
 done
 
 # ZGC: no collection pause holds up the sender thread; compact object
-# headers: less heap for many small objects (both as in project.clj)
+# headers: less heap for many small objects; a heap of up to half the memory,
+# as ZGC falls behind near the limit on a large file (all as in project.clj)
 exec "$java_cmd" -XX:+UseZGC -XX:+UseCompactObjectHeaders \
+  -XX:MaxRAMPercentage=50 \
   --enable-native-access=ALL-UNNAMED \
   --add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED \
   ${sf:+-Dmu.soundfonts="$sf"} ${MU_JAVA_OPTS:-} -jar "$jar" "$@"

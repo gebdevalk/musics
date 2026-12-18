@@ -392,10 +392,11 @@
                 "    Ids: " ids-count)}))
 
 (defn- state-view
-  [{:keys [transport new-id watched playing-ids voice-details hushed theme record browser midi-input]}]
+  [{:keys [state-open? transport new-id watched playing-ids voice-details hushed theme record browser midi-input]}]
   (show-on-top
     {:fx/type :stage
-     :showing true
+     :showing (boolean state-open?)
+     :on-close-request {:event/type :close-state}
      :title "Musics — state"
      ;; the row of panel openers (852 with the theme) and its padding
      :width 870
@@ -1005,6 +1006,7 @@
     :unwatch        (state/unwatch! (:id event))
     :open-root      (state/open-root!)
     :close-root     (state/close-root!)
+    :close-state    (state/close-state!)
     :connect        (state/connect!)
     :play           (state/play!)
     :pause          (state/pause!)
@@ -1170,7 +1172,7 @@
         (swap! popup-renderers dissoc k)))))
 
 (defn launch!
-  "Start the GUI: the state window (always open), watch for
+  "Start the GUI: the state window (shown again if it was closed), watch for
    :open-root/:watch/:unwatch to open/close the root and per-container
    context windows. Idempotent -- calling it again while already
    running just re-renders (and re-themes, if theme differs), it
@@ -1181,6 +1183,7 @@
   ([] (launch! :dark))
   ([theme]
    (state/set-theme! theme)
+   (state/open-state!)
    (fx/mount-renderer state/*state state-renderer)
    (fx/mount-renderer state/*state root-renderer)
    (fx/mount-renderer state/*state editor-renderer)

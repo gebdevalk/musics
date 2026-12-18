@@ -16,6 +16,7 @@
             [musics.midi.file :as midi-file]
             [musics.mu.eval :as e]
             [musics.mu.about :as about]
+            [musics.mu.structure :as structure]
             [musics.mu.live :as live]
             [musics.mu.material :as mt]
             [musics.mu.print :as p]
@@ -341,6 +342,15 @@
                              ((requiring-resolve 'musics.mu.store/read!) (file-text path)))]
       (println "stored" (str/join " " (map pr-str ids)))
       (fail "the file didn't parse:" path))))
+
+(defn structure!
+  "Print the structure of a file's musics text, or of text given as it is, and what looks wrong in it --
+   a bracket never closed, a movement with other parts than its neighbours --
+   without parsing it: \"piece.mus\" structure"
+  [file]
+  (let [path (name-of file)
+        text (if (.exists (java.io.File. ^String path)) (file-text path) path)]
+    (run! println (structure/report text))))
 
 (defn save-session!
   "Save the session to a file: what is stored, mu's words and bindings

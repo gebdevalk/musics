@@ -76,7 +76,11 @@
    MuInput, the one start rule, for a .mus file and mu's input alike.
    ============================================================ *)
 
-<Element> = Part | Instruction | Command | Jump
+(* The &#"..." lookaheads in Element, Part, Leaf and NoteSuffix are first-character guards:
+   instaparse tries every alternative at every position and allocates for each attempt
+   (about 15 KB), so a rule is only tried where its first character allows it. They add no
+   node to the tree. A new alternative needs its own first characters in its guard. *)
+<Element> = Part | &#"!|partial" Instruction | &#"[a-z]{4,}|[0-9]+:" Command | &#"[$DFC.]" Jump
 
 (* Navigation marks, zero duration, written inside a sequence: $ the
    segno, DS (dal segno) and DC (da capo) the jump back to it or to the
@@ -86,8 +90,8 @@
    combine (musics.domain/play-segments). *)
 Jump = '$' | 'DS' | 'DC' | 'Fine' | 'Coda' | './.'
 
-<Part> = Composite | Grouping | Leaf | MidiNote | Reference | VarRef
-<Leaf> = Chord | ChordSymbol | Note | Rest | Drum | MultiRest
+<Part> = &#"[\[{^'SX]" Composite | &'(' Grouping | Leaf | &#"[0-9]" MidiNote | &':' Reference | &#"\\" VarRef
+<Leaf> = &'<' Chord | &#"[A-Ga-gp]" (ChordSymbol | Note) | &'r' Rest | &'x' Drum | &'R' MultiRest
 
 (* Bar / section markers -- pure structural signals for a future conductor,
    no effect on musical timing. Four levels of granularity, finest to
@@ -98,8 +102,8 @@ Jump = '$' | 'DS' | 'DC' | 'Fine' | 'Coda' | './.'
    line. *)
 BarLine = #'\|{1,4}'
 <BarRun> = BarLine (ws? BarLine)*
-<Sep> = ws
-      | ws? BarRun ws?
+<Sep> = ws (BarRun ws?)?
+      | BarRun ws?
 <EdgeBar> = ws? BarRun ws?
 
 (* ── Composites ─────────────────────────────────────────── *)
@@ -430,12 +434,13 @@ Invalidate    = <'!/'> Name
    transposition, bend, micro-timing, ...) -- an explicit '+' is accepted
    too, purely for symmetry with '-' when an author wants to write it
    explicitly (e.g. alternating panning values, !pan:-1.0/!pan:+1.0). *)
-<Value> = TempoMark | Ratio | SignedFloat | SignedInt | IntList | StringLit | QualifiedName | StructValue
+<Value> = TempoMark | Ratio | SignedFloat | SignedInt | InstrumentList | StringLit | QualifiedName | StructValue
 
-(* !i:40,73,0 -- several instruments at once, each note played by all
+(* !i:40,73,0 or !i:violin,flute,cello -- several instruments at once, each note played by all
    of them, each on its own channel; only !instrument: (and a note's
    \i:40,73) takes a list. *)
-IntList = SignedInt (<','> SignedInt)+
+InstrumentList = Instrument (<','> Instrument)+
+<Instrument> = SignedInt | Name
 
 (* A tempo marking, LilyPond-style: note-value = BPM, e.g. !tempo:4=120
    (quarter note = 120bpm) or !tempo:3/8=120 (dotted quarter = 120bpm --
@@ -508,8 +513,7 @@ KeySpec       = #'[A-Ga-g][#&]?(?:\.[a-zA-Z][a-zA-Z0-9_\-]*)*'
 
 (* ── Notes ──────────────────────────────────────────────── *)
 
-Note  = Pitch Duration NoteSuffix* Tie?
-      | Pitch           NoteSuffix* Tie?
+Note  = Pitch Duration? NoteSuffix* Tie?
 
 (* A chord symbol: a note with a ':' quality (F3/1:7, c:m7, B3:d7,
    G:7.9-/B), LilyPond's chordmode spelling as a leaf of its own; a note
@@ -520,8 +524,7 @@ Note  = Pitch Duration NoteSuffix* Tie?
    does (walker/walk-chord-symbol). It can't be read as a tremolo
    instead: a tremolo is 8, 16, 32, 64 or 128 (Tremolo), never a
    quality, so the two never meet. *)
-ChordSymbol = Pitch Duration ChordQuality ChordBass? Articulation? ChordSuffix* Tie?
-            | Pitch          ChordQuality ChordBass? Articulation? ChordSuffix* Tie?
+ChordSymbol = Pitch Duration? ChordQuality ChordBass? Articulation? ChordSuffix* Tie?
 
 (* Split by letter case -- absolute vs. relative resolution
    (leaf-parser/resolve-pitch) already keys off case, and here it's
@@ -649,8 +652,8 @@ Dynamic  = <#'\\'> DynamicMark
 (* A Modifier is a per-note override of a context key (c4\vol:90,
    c4\pan:-1.0, c4\i:40): its value reads as an Assignment's does, so
    signed numbers and ratios too, and a list of instruments
-   (c4\i:40,73). *)
-<ModValue>   = Ratio | SignedFloat | SignedInt | IntList | StringLit | Name
+   (c4\i:40,73, c4\i:violin,flute). *)
+<ModValue>   = Ratio | SignedFloat | SignedInt | InstrumentList | StringLit | Name
 
 (* A swell (c1\swell): the note grows and fades while it sounds, its !Expression: rising from
    half to full and back. A per-note mark, kept in the leaf's :overrides. *)
@@ -670,7 +673,7 @@ Slide = <#'\\'> #'(?:glissando|gliss|port)(?![A-Za-z:])'
    \prallmordent, ... all equally valid), but Tie is pulled out to its
    own dedicated Note/Chord suffix, Tie?, always the very last thing
    after every other tag -- see Note/Chord below. *)
-<NoteSuffix> = Articulation | Modifier | Ornament | Dynamic | Tremolo | SlurMark | Swell | Slide
+<NoteSuffix> = &#"[-\\:()]" (Articulation | Modifier | Ornament | Dynamic | Tremolo | SlurMark | Swell | Slide)
 
 (* Slur, LilyPond-style: attaches directly to the note it starts/ends on
    (c4( d4 e4)), not a separate bracketed instruction -- ( ) means ONLY
@@ -694,8 +697,7 @@ Tie = '~'
 
 (* ── Chord ───────────────────────────────────────────────── *)
 
-Chord = '<' !'<' ChordPitches '>' Duration NoteSuffix* Tie?
-      | '<' !'<' ChordPitches '>'          NoteSuffix* Tie?
+Chord = '<' !'<' ChordPitches '>' Duration? NoteSuffix* Tie?
 
 (* p (PitchLetterRel's own rhythm-only Pulse letter -- see
    musics.input.reader.walker/pulse-letter?) is excluded here, not
@@ -719,8 +721,7 @@ MidiPitch = #'[0-9]{1,3}\.[0-9]+(?:/|(?![0-9.]))'
 
 (* ── Rest ────────────────────────────────────────────────── *)
 
-Rest = 'r' Duration Tie?
-     | 'r' Tie?
+Rest = 'r' Duration? Tie?
 
 (* ── MultiRest ───────────────────────────────────────────── *)
 (* R, LilyPond's own multi-measure rest -- superset of real LilyPond in
@@ -750,8 +751,7 @@ MultiRest = 'R' Duration <'*'> Int
    previous drum again (x8\36 x x); a tie holds a hit through the next
    drum of the same key, which isn't struck (x4\38~ x8). Several keys
    are one stroke layered: x8\36,39 (or x8\kick,clap) sounds both. *)
-Drum    = 'x' Duration DrumMod? Articulation? Modifier* Tie?
-        | 'x'          DrumMod? Articulation? Modifier* Tie?
+Drum    = 'x' Duration? DrumMod? Articulation? Modifier* Tie?
 DrumMod = <#'\\'> DrumKey (<','> DrumKey)*
 <DrumKey> = Int | !(ArticulationName !#'[a-zA-Z0-9_]') Name
 

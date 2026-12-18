@@ -4,7 +4,7 @@ Loaded when working under `resources/musics/`: the grammar files `input/musics.e
 
 ### Multi-measure rests, pickups, and LilyPond pitch languages
 
-Three real LilyPond-superset gaps, closed together in one pass:
+LilyPond-superset features:
 
 - **`R` (multi-measure rest)** — `MultiRest` in `musics.ebnf`, walked by
   `walker/walk-multi-rest`. With an explicit `Duration`
@@ -19,7 +19,7 @@ Three real LilyPond-superset gaps, closed together in one pass:
   a genuine extension with no LilyPond equivalent, motivated by a real,
   confirmed transcription bug: `r1` written to mean "rest one bar" in
   3/8 time is actually ~2.67 bars (a bare whole note), not 1.
-- **`partial <duration>`** — a new `Instruction` alternative
+- **`partial <duration>`** — an `Instruction` alternative
   (`Partial` in `musics.ebnf`), LilyPond's own literal spelling, not a
   `!`-prefixed Assignment. Walked to a plain `:fixed` value under
   `:Partial`, sampled per leaf in the same batched `c/sample-many` pass
@@ -58,9 +58,10 @@ significant keys are capitals: `Tempo` `T`, `Key` `K` -- also `key`,
 `k` -- and `Meter` `M`; the key's context name is `:Key`) — see
 `doc/md/why/decisions.md`'s Wave 6 entry for why LilyPond's own free-standing
 `\time`/`\tempo`/`\key` spelling was dropped rather than kept as an
-alternative. `VarName`'s own reserved-word exclusion list is just the
-17 ornament names — `time`/`tempo`/`key` don't collide with anything a
-`\name` VarRef could be mistaken for.
+alternative. `VarName`'s own reserved-word exclusion list is the ornament
+names and the command words (`transpose`, `repeat`, `volta`, the grace forms,
+`reverse`; see `VarName` in `musics.ebnf`) — `time`/`tempo`/`key` don't
+collide with anything a `\name` VarRef could be mistaken for.
 
 ### Grammar (`resources/musics/input/musics.ebnf`, instaparse, explicit `ws`, no auto-whitespace)
 
@@ -125,19 +126,18 @@ first when the two files are joined. Order words
 ONE element: it moves, its notes keep their order. Pitch words (`transpose`,
 `inversion`/`mirror` and `[I]`/`[M]`, `+`) reach into it, giving the pitches a flat
 seq gives (`builder/deep`: leaf-f reaches in, order-f does not). `print/show` writes it back as
-`( … )` and `read-text` reads such text as the one element of a seq; and
-`Scope`,
-the transient body of a tuplet (`3:2[ c8 d e ]`), and `OpBody`, the `[ ]` body of `transpose` and the
-row forms (`transpose c g [ c4 d4 e4 ]`) — never a container of its own, always
-spliced/stashed at pop time. (`StructValue`'s own unrelated `( )`, a
+`( … )` and `read-text` reads such text as the one element of a seq. The `[ ]`
+body of a tuplet (`3:2[ c8 d e ]`), of `transpose` and of the row forms
+(`transpose c g [ c4 d4 e4 ]`) is an `OpBody` — never a container of its own,
+always spliced/stashed at pop time. (`StructValue`'s own unrelated `( )`, a
 parenthesized `Value` after `!name:`, is a third, textually-distinct
 use reached only from that one position — see `musics.ebnf` directly
 if you need it, not covered further here.)
 
 No algorithm is invoked inside music: an algorithm is a function called by name
-in mu (see "The algorithms"). `(par ...)` is likewise not this grammar's own spelling for
+in mu (see "The algorithms" in the musics-internals skill). `(par ...)` is likewise not this grammar's own spelling for
 anything — that's tier 3's play-arg mini-language (see "The play-arg
-mini-language" below for `musics.compose/par`, a genuinely different,
+mini-language" in the musics-internals skill for `musics.compose/par`, a genuinely different,
 Clojure-data-side mechanism with its own reasons for existing,
 unrelated to this text grammar's own `{ }` Parallel).
 
@@ -226,8 +226,8 @@ are measured as written (`d/written-duration`).
 zero duration) inline in `:children` — purely a structural marker on disk,
 but no longer inert at playback: `musics.events` emits a `:mark` event
 for each one a voice reaches, which the engine signals to
-`musics.conductor` (see "Conductor"
-above), so `|`/`||`/etc. are exactly how a composer places an extra,
+`musics.conductor` (see "Conductor" in the
+musics-internals skill), so `|`/`||`/etc. are exactly how a composer places an extra,
 author-controlled cue on top of the automatic `:section`/`:bar` signals.
 Reachable only through `Sep`/`EdgeBar` (`Sequence`/`Parallel`'s own
 element-list separator and edge-of-body marker), both built on a shared

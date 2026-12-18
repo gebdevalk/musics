@@ -76,7 +76,7 @@ tier 1 is text, parsed once by instaparse into permanent content; tier
 performance choice rather than the music itself. That's why `:algo`
 tagging (a wall-algorithm assignment) only ever exists on the tier-3
 side, deliberately never reachable from `.mus` text — see "Wall:
-per-voice playback algorithms" below.
+per-voice playback algorithms" in the musics-internals skill.
 
 ## Documentation conventions
 
@@ -135,7 +135,8 @@ than working around it.
 
 Leiningen project (`project.clj`), Clojure 1.12, on JDK 25: `:jvm-opts`
 runs generational ZGC (no GC pauses holding up the sender thread),
-compact object headers (JDK 25 only — JDK 21 refuses to start) and
+compact object headers (JDK 25 only — JDK 21 refuses to start), a heap of
+up to half the memory (parsing a large file needs it) and
 native access for JavaFX, which is pinned to 25.0.4 over cljfx's own
 17.0.2. Dependencies:
 `instaparse` (parsing), `org.clojure/core.async` (MIDI input),
@@ -285,7 +286,7 @@ different way:
   (`:repo`), inherited by every branch it forks. **Committing never
   moves it.** A brand-new voice always starts from whatever's current,
   automatically — but an already-running voice keeps its snapshot until
-  `(schedule-tx! id phase)` (see below) moves it at a chosen boundary.
+  `(schedule-tx! id phase)` (see "Conductor" in the musics-internals skill) moves it at a chosen boundary.
   This is deliberate: it's what lets you prepare an edit mid-performance
   without it glitching whatever's currently sounding — and, since the
   snapshot is per-voice, without one part's cutover glitching a
