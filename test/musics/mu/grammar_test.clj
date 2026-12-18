@@ -142,3 +142,18 @@
   (is (= [[:IdName "a.b.c" "x"]] (items ":a.b.c/x")))
   (is (= [[:IdName "bass"]] (items ":bass")) "a plain name is as it was")
   (is (= [[:IdName "bass" "steps"]] (items ":bass/steps"))))
+
+(deftest every-guarded-first-character-still-parses
+  ;; Element, Part, Leaf and NoteSuffix start with a first-character lookahead
+  ;; (musics.ebnf); one form for each character a guard lets through.
+  (doseq [text ["[ c4 d e16~ r4 r x8 R1*2 R ]"                      ; leaves
+                "[ <c e g>4 <c e g> c:m7 F3/1:7 60.5 ]"              ; chord, chord symbol, midi note
+                "[ c4\\staccato c4-. c4\\trill c4\\f c4\\vol:70 c4:32 c4( d4) c4\\swell c4\\gliss ]" ; suffixes
+                "[ (c4 d) (e f) ]"                                    ; grouping
+                "[ a: c4 { [ b: c4 ] } ^{ !mf } '[1 2] S[ 1 2 ] X{ k x.x. } ]" ; composites
+                "[ !mf !tempo:90 !key:D.major partial 8 c4 ]"        ; instructions
+                "[ transpose 2 [ c d ] retrograde [ c d ] 3:2[ c8 d e ] shuffle [ c d ] rotate 1 [ c d ] choose [ c d ] alternate [ c d ] repeat 2 [ c d ] grace c8 d4 ]"
+                "[ c4 d $ DS DC Fine Coda ./. ]"                      ; jumps
+                "'m [ c4 d ] := [ x: \\m :x ]"                       ; varref, reference
+                "[ c4 | d4 || e4 | | f4 ]"]]                          ; bar lines as separators
+    (is (not (g/failure? (g/parse text))) text)))
