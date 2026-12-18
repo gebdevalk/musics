@@ -870,6 +870,14 @@
                        slots (map vector parts (range)))]
     (mt/from-items x slots')))
 
+(defn pivot
+  "Sections one after another turned into lines side by side, and back:
+   [ {a b} {c d} ] pivot is { [a c] [b d] }. The parts stay whole, names
+   and settings with them, so 0 @ picks a line and ! writes settings into
+   each part of it. A section with another number of parts is left out"
+  [x]
+  (mt/pivoted x))
+
 (declare with)
 
 (defn- voice-with
