@@ -77,6 +77,8 @@
          root    (get-in session [:repo :ROOT])]
      {:repo       (:repo session)
       :stack      [root]
+      :wd         (java.util.IdentityHashMap.)   ; see written-duration
+      :dc         (java.util.IdentityHashMap.)
       :auto-ids   (atom (:auto-ids session))
       :var-map    (atom (or (:var-map session) {}))
       :last-pitch (atom nil)
@@ -121,6 +123,45 @@
   [state]
   (some :context (rseq (:stack state))))
 
+(defn- child-duration
+  "The duration of a child as written; a part referenced by id is remembered
+   by the stored node itself (a node is never changed once stored)."
+  [state child]
+  (let [repo (:repo state) m ^java.util.IdentityHashMap (:dc state)]
+    (if (keyword? child)
+      (let [node (get repo child)]
+        (cond (nil? node) 0
+              (nil? m) (d/duration repo node)
+              :else (or (.get m node) (let [v (d/duration repo node)] (.put m node v) v))))
+      (d/duration repo child))))
+
+(defn- resolved? [state child]
+  (or (not (keyword? child)) (contains? (:repo state) child)))
+
+(defn written-duration
+  "d/written-duration of a container being built, kept as a running sum: it
+   is asked for every ancestor of every leaf, and summing a long seq's
+   children again at each note made a walk quadratic. The sum is held under
+   the children vector itself (an identity map: any other change to the
+   children is simply a vector with no sum yet), and append-child carries it
+   on. A child referenced by an id not stored yet is never counted in."
+  [state container]
+  (let [m ^java.util.IdentityHashMap (:wd state)]
+    (if (and m (d/container? container) (not= :PAR (:type container)))
+      (let [cs (:children container)]
+        (or (.get m cs)
+            (let [s (reduce (fn [a c] (+ a (child-duration state c))) 0 cs)]
+              (when (every? #(resolved? state %) cs) (.put m cs s))
+              s)))
+      (d/written-duration (:repo state) container))))
+
+(defn invalidate-durations!
+  "Forget every remembered duration: a stored node was replaced."
+  [state]
+  (when-let [m (:wd state)] (.clear ^java.util.IdentityHashMap m))
+  (when-let [m (:dc state)] (.clear ^java.util.IdentityHashMap m))
+  state)
+
 (defn current-context-chain
   "The full nearest-first ancestor [context relative-offset] stack,
    right now -- every container on the stack that has a context,
@@ -157,7 +198,7 @@
   [state]
   (into [] (keep (fn [container]
                    (when-let [ctx (:context container)]
-                     [ctx (d/written-duration (:repo state) container)])))
+                     [ctx (written-duration state container)])))
         (rseq (:stack state))))
 
 (defn replay-context!
@@ -212,8 +253,15 @@
   "Append a child to the current parent container on the stack.
    Child can be a leaf map or a container keyword ID."
   [state child]
-  (let [idx (dec (count (:stack state)))]
-    (update-in state [:stack idx :children] conj child)))
+  (let [idx    (dec (count (:stack state)))
+        cs     (get-in state [:stack idx :children])
+        state' (update-in state [:stack idx :children] conj child)
+        m      ^java.util.IdentityHashMap (:wd state)]
+    (when-let [sum (and m (.get m cs))]
+      (.remove m cs)
+      (when (resolved? state child)
+        (.put m (get-in state' [:stack idx :children]) (+ sum (child-duration state child)))))
+    state'))
 
 (defn pop-container
   "Pop the current container from the stack.
@@ -240,7 +288,7 @@
             target-ctx (current-context (assoc state :stack rest-stack))]
         (when (and target-ctx (:context container))
           (replay-context! target-ctx (:context container)
-                            (d/written-duration (:repo state) parent)))
+                            (written-duration state parent)))
         (-> state
             (assoc :stack rest-stack)
             (update-in [:stack (dec (count rest-stack)) :children] into child-ids)))
@@ -264,6 +312,7 @@
       (definition-types (:type container))
       (let [container (ensure-id state container)
             id        (:id container)]
+        (when (contains? (:repo state) id) (invalidate-durations! state))
         (-> state
             (assoc :stack rest-stack)
             (assoc-in [:repo id] container)))
@@ -297,6 +346,7 @@
             container (d/set-container-pitch-stats container stats)
             id        (:id container)
             state'    (assoc-in state [:repo id] container)]
+        (when (contains? (:repo state) id) (invalidate-durations! state))
         (-> state'
             (assoc :stack rest-stack)
             (update-in [:stack (dec (count rest-stack)) :children]
@@ -307,6 +357,7 @@
       :else
       (let [container (ensure-id state container)
             id        (:id container)]
+        (invalidate-durations! state)
         (-> state
             (assoc :stack [])
             (assoc-in [:repo id] container))))))
@@ -340,7 +391,7 @@
                   [st c]
                   (let [[st box'] (box st box-c)
                         id        (if (contains? before c) (next-auto-id st (:type box-c)) c)]
-                    [(assoc-in st [:repo id] (assoc box' :id id)) id])))
+                    [(assoc-in (invalidate-durations! st) [:repo id] (assoc box' :id id)) id])))
 
               (d/iterator? c)
               (let [alt      (get-in c [:params :alternative])
