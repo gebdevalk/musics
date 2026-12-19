@@ -11,7 +11,8 @@ Hear it:    "mus/organum.mus" load   :fragments ->
 [b c]       perms :di    R!! drop
 [b c d]     perms :tri   R!! drop
 [b c d e]   perms :tetra R!! drop
-[b c d e f] perms :penta R!! drop
+[b c d e f] perms :penta R!! drop 
 
 // hexa, the 720 orders of 6 notes, takes about 12 seconds to build:
 // [b c d e f g] perms :hexa R!! drop
+
