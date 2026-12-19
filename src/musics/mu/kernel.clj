@@ -238,6 +238,9 @@
            (pop (pop s)))))
 
 
+(word! "kernel" "to" "( x -- )  inside a word, to $name: keep x in the local $name, made the first time and written again after, also from a quotation of that word; it lasts until the word returns: $piece pivot to $choir"
+       (fn [_] (e/mu-error "to:" "writes a local of a word, 5 to $x -- a value for the session is bound with 'name x :=")))
+
 ;; -- places ---------------------------------------------------------------
 
 (defn- context? [x] (and (v/material? x) (= :CONTEXT (:type (v/node x)))))

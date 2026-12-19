@@ -134,7 +134,7 @@ is a name, `name:` an id. `!` is only ever an instruction (`!mf`).
 : double ( n -- n' )   dup + ;
 : octaved ( $x -- p )  | $x $x 12 + par ;
 : canon ( $a $s -- p ) | $a  $a $s +  par ;
-: echo  ( $m -- l )    [$m $m r4 $m] ;
+: echo  ( $m -- l )    ( $m $m r4 $m ) ;
 ```
 
 - `: name … ;` defines a word. The colon needs a space after it. The
@@ -144,10 +144,17 @@ is a name, `name:` an id. `!` is only ever an instruction (`!mf`).
   input is taken from the stack and stays there, for the stack words
   (`( n -- n' ) dup +`), unless it is written with a **`$`**: `( $a $b -- c )`
   takes `a` and `b` off the stack and binds them as locals, read as `$a`
-  and `$b` in the body and inside literals (`[$m $m r4 $m]` splices it).
+  and `$b` in the body and in a group (`( $m $m r4 $m )` splices it).
   The two mix, `( $m n -- m' )` binds `m` and leaves `n` on the stack. Locals
-  are **constants**, bound once per call; any name may be one, leaf letters
+  are written again only by `to`; any name may be one, leaf letters
   included. A word without a stack effect is plain stack code.
+- **`to $name`** keeps the top of the stack in a local of the word running,
+  Forth's `to`: `$piece pivot to $choir`. It makes the local the first time
+  and writes it again after, an input's local too. A local lasts until the
+  word returns, and the word's quotations read and write the same one, so a
+  loop can keep a total: `0 to $t  $n 0 '( $t i + to $t ) loop  $t`. The
+  `$name` after `to` is not read. Reading a local before it is written is an
+  error, and so is `to` outside a `: … ;`, where `:=` binds a name.
 - **The results are kept**: the word must leave as many values as the
   names after `--`, or its call is refused (`twin: leaves 2 values -- its
   stack effect says 1`), and a result named like an input, `x` for `x`, is
@@ -224,7 +231,7 @@ is a name, `name:` an id. `!` is only ever an instruction (`!mf`).
 
 | Memory | Lives | Holds | Store | Fetch |
 |---|---|---|---|---|
-| local | one call of a word | what the stack effect bound | — (constant) | `$a` |
+| local | one call of a word | a `$` input, or what `to` wrote | `7 to $a` | `$a` |
 | binding | the session | any value | `'shift 7 :=` | `\shift` |
 | repo | shared, saved, playable | material | `R!` | `:id R@` |
 

@@ -4422,3 +4422,17 @@ again beside `\name` is how a part is named where it is used. Not done, delibera
 the structure before it is filled in (pivot's padding and `!` need the parts' lengths and first
 instructions, and a placeholder node every reader would have to know), and a background `load`.
 Josquin load: 38 s, then 23 s with the guards, now 18 s including 12.5 s of startup.
+
+## 2026-12-19: locals are written with Forth's `to`
+
+A word could name only its inputs, so a value made inside it (a pivoted piece
+used several times) needed a helper word taking it as an input, or was made
+again each time. `to $name` follows Forth: the value first, then the word, then
+the name. A local is writable and shared with the word's quotations, so a loop
+can accumulate. The `to` removed on 2026-11-24 wrote a session value under a
+bare name, a second way of doing `:=`; this one takes a `$` name and writes
+only a word's local.
+
+Rejected: `'$name value :=` (the name far from where the value is made, and a
+binding that looks like the global one); a new sign such as `>$name`; constant
+locals only (a loop could not keep a total).
