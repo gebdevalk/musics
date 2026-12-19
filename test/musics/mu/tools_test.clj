@@ -70,6 +70,22 @@
     (is (re-find #"unknown word: value -- it is now written 'name x :=" (top "5 value five")))
     (is (re-find #"to: writes a local of a word.*'name x :=" (top "7 to five")))))
 
+(deftest arrange-pivots-and-sets-each-line
+  (let [piece "[{[s1: c d] [a1: e f]} {[s2: g a] [a2: b c]}] "]
+    (testing "settings in a [ ] or a quotation, the first into the first line"
+      (let [y (top (str piece "[^{ !i:oboe } ^{ !i:cello }] arrange"))]
+        (is (re-find #"^\{\[!i:oboe .*\] \[!i:cello .*\]\}$" y) y)
+        (doseq [settings ["'( ^{ !i:oboe } ^{ !i:cello } )" "[!i:oboe !i:cello]"
+                          "'( !i:oboe !i:cello )" "[!i:oboe ^{ !i:cello }]"]]
+          (is (= y (top (str piece settings " arrange"))) settings))
+        (is (= y (top (str piece "^^{ !i:oboe | !i:cello } arrange")))))
+      (testing "a | between the lines' settings, several in a group"
+        (is (= (top (str piece "[^{ !i:oboe !p } ^{ !i:cello }] arrange"))
+               (top (str piece "^^{ !i:oboe !p | !i:cello } arrange"))))
+        (is (= "^^{ !i:oboe !p | !i:cello }" (top "^^{ !i:oboe !p | !i:cello }")) "shown as written"))))
+  (is (re-find #"arrange: 2 lines and 1 settings" (top "[{[c] [e]} {[d] [f]}] [^{ !i:oboe }] arrange")))
+  (is (re-find #"arrange: takes the settings as" (top "[{[c] [e]} {[d] [f]}] [c d] arrange"))))
+
 (deftest a-tool-in-a-fresh-session
   (with-fresh-registries
     (is (= "repeat 3 [C4/4 D4]" (top "[c d] 3 times")) "no :ROOT stored yet")))

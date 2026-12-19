@@ -4436,3 +4436,17 @@ only a word's local.
 Rejected: `'$name value :=` (the name far from where the value is made, and a
 binding that looks like the global one); a new sign such as `>$name`; constant
 locals only (a loop could not keep a total).
+
+## 2026-12-19: `arrange` is a word
+
+Giving each voice of a pivoted piece its own settings took a user definition
+with a counted loop. `arrange` does it in one word. It is written in Clojure
+because a `^{ }` inside `[ ]` is an instruction, not an element, so no mu word
+can index it; a quotation is taken too. A bare `!` instruction counts as a
+`^{ }` of its own in both, so one setting a voice needs no braces.
+
+`^^{ … | … }` writes all the voices in one, the bars showing which settings go
+together. It is a rule of `mu.ebnf`, not of the musics text: in a `.mus` file's
+`^{ }` a bar has no meaning. Its own sign keeps it apart from a `[ ]` holding
+a `^{ }`, which is musics text. It is held as a quotation that leaves one
+`^{ }` a group.
