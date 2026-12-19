@@ -219,9 +219,8 @@
   (is (parses? (li/ly-text->mus-text "\\header { title = \"Mass\" } v = { c'1 } \\score { \\new Staff { \\v } }"))))
 
 (deftest a-fermata-holds-a-rest-too
-  (is (= "r1*3 r1*3" (re-find #"r1\*3.*r1\*3" (li/ly-text->mus-text "{ R1*3\\fermata c'1 }")))
-      "the rest is written again, as long as a note under a fermata plays")
-  (is (= 1 (count (re-seq #"r2" (li/ly-text->mus-text "{ r2 c'1 }")))) "a plain rest once"))
+  (is (re-find #"r1\*3\\fermata(?!.*r1\*3)" (li/ly-text->mus-text "{ R1*3\\fermata c'1 }"))
+      "the rest keeps its mark, written once"))
 
 (deftest a-variable-s-name-is-its-seq-s-id
   (let [mus (li/ly-text->mus-text "v = { c'1 } \\score { \\new Staff { \\v } }")]

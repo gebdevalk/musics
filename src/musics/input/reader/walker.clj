@@ -1603,10 +1603,12 @@
         chain (flat/current-context-chain state)
         dur   (if (whole-factor? children)
                 (* (extract-duration children) (extract-duration-ratio children))
-                (resolve-duration+ratio! state children))]
+                (resolve-duration+ratio! state children))
+        fermata (some-> (find-child children :Fermata) rest (find-child :FermataName) second)]
     (flat/append-child state
-                       (assoc (d/rest* (or token (str "rest-" dur)) (or ctx (c/context)) dur (has-tie? children))
-                              :ctx-chain chain))))
+                       (cond-> (assoc (d/rest* (or token (str "rest-" dur)) (or ctx (c/context)) dur (has-tie? children))
+                                      :ctx-chain chain)
+                         fermata (assoc :modifiers [["ornament" fermata]])))))
 
 (defn- walk-multi-rest
   "R -- see musics.ebnf's own comment on MultiRest for the full

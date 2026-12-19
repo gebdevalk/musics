@@ -721,7 +721,10 @@ MidiPitch = #'[0-9]{1,3}\.[0-9]+(?:/|(?![0-9.]))'
 
 (* ── Rest ────────────────────────────────────────────────── *)
 
-Rest = 'r' Duration? Tie?
+Rest = 'r' Duration? Fermata? Tie?
+(* a fermata holds a rest as it holds a note; a rest takes no other mark *)
+Fermata = <#'\\'> FermataName
+FermataName = 'shortfermata' | 'fermata' | 'longfermata' | 'verylongfermata'
 
 (* ── MultiRest ───────────────────────────────────────────── *)
 (* R, LilyPond's own multi-measure rest -- superset of real LilyPond in

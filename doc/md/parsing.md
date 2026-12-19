@@ -330,6 +330,9 @@ written: `c8*2/3` is a triplet eighth.
   `shortfermata`, `fermata`, `longfermata`, `verylongfermata`. They're
   expanded into sub-notes at play time (`musics.domain.ornaments`), using
   the active key for scale-relative ones.
+- A rest takes the four fermatas and nothing else (`r1\fermata`,
+  `r4.\longfermata`): it is held 1½, 2, 3 or 4 times its written length, as a
+  note is.
 - A glued dynamic (`d\f`) is that note's own volume, like `d\vol:70`;
   the next note is back at the context's. A crescendo or decrescendo
   spans time, so it is an instruction: `!vol<` (toward whatever level

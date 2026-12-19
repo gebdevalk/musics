@@ -572,10 +572,9 @@
     (set! *last-duration* [*last-duration*]))
   (str "r" (or dur' "")))
 
-(def ^:private held-rests
-  "How many times a rest under this mark is written: a fermata on a note plays it that many
-   times as long, and a rest has no mark of its own in musics text."
-  {"\\fermata" 2, "\\longfermata" 3, "\\verylongfermata" 4})
+(def ^:private rest-marks
+  "The suffixes a rest keeps, the only ones musics text gives a rest."
+  #{"\\shortfermata" "\\fermata" "\\longfermata" "\\verylongfermata"})
 
 (defn- parse-note-head
   "Pull [emitted-text remaining] off the front of a note-chunk string,
@@ -762,12 +761,11 @@
 
    A rest (head starting with \"r\" -- 'r' is reserved for Rest and never
    a real relative-mode pitch letter, see PitchLetterRel in musics.ebnf)
-   drops any accumulated Articulation/NoteSuffix/Tie rather than gluing
-   them on (a fermata writes the rest again, see held-rests): our grammar's Rest rule is just 'r' Duration, with none of a
-   Note's own trailing slots (musics.ebnf) -- unlike LilyPond, which
-   allows e.g. a fermata glued straight onto a rest (`r4\\fermata`, a
-   real, confirmed case: the final bar of bwv-988-v12.ly's own soprano
-   seq). The tokens are still fully consumed either way (peel-suffix's
+   keeps only a fermata (rest-marks; the final bar of bwv-988-v12.ly's own
+   soprano seq has one) and drops any other accumulated
+   Articulation/NoteSuffix/Tie: our grammar's Rest rule takes none of a
+   Note's other trailing slots (musics.ebnf). The tokens are still fully
+   consumed either way (peel-suffix's
    own loop doesn't change), only the ACCUMULATED text gets dropped for
    a rest's own head -- same 'best-effort, drop what has no equivalent'
    philosophy as every other unrepresentable decoration this converter
@@ -776,9 +774,7 @@
   (when-let [[head rest-str] (parse-note-head tok relative?)]
     (loop [s rest-str articulation nil suffixes [] tie nil tokens []]
       (let [finish #(if (str/starts-with? head "r")
-                      ;; held by a fermata: the rest again, so this voice waits as
-                      ;; long as the ones that hold a note
-                      (into tokens (repeat (or (some held-rests suffixes) 1) head))
+                      (conj tokens (str head (some rest-marks suffixes)))
                       (conj tokens (str head articulation (apply str suffixes) tie)))]
         (if (empty? s)
           (finish)

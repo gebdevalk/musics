@@ -552,3 +552,10 @@
 (deftest instruments-in-a-list-go-by-number-or-name
   (parse! "[n: !i:violin,flute c4 c4\\i:40,cello d4\\i:flute,violin]")
   (is (= [[40 73] [40 42] [73 40]] (map :program (notes (ev/events (repo/registry) :n))))))
+
+(deftest a-fermata-holds-a-rest-as-it-holds-a-note
+  (parse! "[n: c4 d4\\fermata e4] [r: c4 r4\\fermata e4] [l: c4 r4\\longfermata r4\\shortfermata e]")
+  (letfn [(onsets [id] (map :onset (filter (comp #{:note :rest} :kind) (ev/events (repo/registry) id))))]
+    (is (= [0 1/4 3/4] (onsets :n) (onsets :r)))
+    (is (= [0 1/4 1 11/8] (onsets :l))))
+  (is (re-find #"r4\\fermata" (compose/display (repo/registry) :r)) "printed with its mark"))

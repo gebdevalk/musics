@@ -397,7 +397,10 @@
                         (apply-wall st chain [part]))
                 chain st k))
 
-    (or (d/rest? part) (d/drum? part) (d/skeleton? part))
+    (d/rest? part)
+    (fire-all (mapcat #(orn/expand % chain) (apply-wall st chain [part])) chain st k)
+
+    (or (d/drum? part) (d/skeleton? part))
     (fire-all (apply-wall st chain [part]) chain st k)
 
     (d/iterator? part)
