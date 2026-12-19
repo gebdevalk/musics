@@ -1,0 +1,19 @@
+! gamelan3.scl, for mus/gamelan3.mus
+! slendro (five equal steps, 240 cents) on C D E G A, the other keys left as they are: no key
+! moves more than 100 cents, so the synth is retuned and no note is bent
+!
+Slendro on C D E G A
+ 12
+!
+100.000
+240.000
+300.000
+480.000
+500.000
+600.000
+720.000
+800.000
+960.000
+1000.000
+1100.000
+2/1

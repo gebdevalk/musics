@@ -20,7 +20,8 @@
    OUT OF SCOPE (dropped silently, not a bug -- matches lilypond_import's
    own \"known gaps documented, not silently mishandled\" precedent):
    lyrics (w: seqs), guitar-chord annotations (\"Cmaj7\"), grace notes
-   ({...}), decorations (!fermata!, .~HLMOPSTuv single-char marks),
+   ({...}), decorations (.~LMOPSTuv single-char marks and every !...! but
+   !fermata!, which with H is carried over as \\fermata),
    multiple voices (V: fields -- only the first/only voice in a tune is
    converted), variant endings ([1 [2), macros (U:), %%formatting
    directives, repeat-bar PLAYBACK semantics (:|/|: convert to plain bar
@@ -248,6 +249,18 @@
                     (/ acc (if n (Long/parseLong n) 2))))
                 whole slash-parts)))))
 
+(defn- hold-fermatas
+  "tokens with each :fermata taken out and marked on the note, chord or rest
+   that follows it."
+  [tokens]
+  (first (reduce (fn [[out held?] t]
+                   (cond
+                     (= :fermata (:type t))             [out true]
+                     (and held? (#{:note :rest :chord} (:type t))) [(conj out (assoc t :fermata true)) false]
+                     :else                              [(conj out t) held?]))
+                 [[] false]
+                 tokens)))
+
 (defn tokenize-body
   "body-text (already stripped of header lines, comments joined across
    any \\-continued seqs) -> a seq of tokens: {:type :note/:rest/:chord/
@@ -258,7 +271,7 @@
   [body-text]
   (loop [s body-text out []]
     (cond
-      (str/blank? s) out
+      (str/blank? s) (hold-fermatas out)
 
       ;; comment to end of seq
       (str/starts-with? s "%")
@@ -277,17 +290,22 @@
 
       ;; guitar chord annotation -- drop
       (str/starts-with? s "\"")
-      (let [[whole] (re-find #"^\"[^\"]*\"" s)]
+      (let [whole (re-find #"^\"[^\"]*\"" s)]
         (recur (subs s (count (or whole "\""))) out))
 
-      ;; decoration in !...! -- drop
+      ;; a fermata, before the note, chord or rest it holds
+      (re-find #"^(!fermata!|H)" s)
+      (let [[whole] (re-find #"^(!fermata!|H)" s)]
+        (recur (subs s (count whole)) (conj out {:type :fermata})))
+
+      ;; any other decoration in !...! -- drop
       (str/starts-with? s "!")
-      (let [[whole] (re-find #"^![^!]*!" s)]
+      (let [whole (re-find #"^![^!]*!" s)]
         (recur (subs s (count (or whole "!"))) out))
 
       ;; grace notes {...} -- drop entirely (content not carried over)
       (str/starts-with? s "{")
-      (let [[whole] (re-find #"^\{[^}]*\}" s)]
+      (let [whole (re-find #"^\{[^}]*\}" s)]
         (recur (subs s (count (or whole "{"))) out))
 
       ;; tuplet marker (n, e.g. (3 -- must be checked before slur-open,
@@ -307,9 +325,11 @@
       (let [[whole inner] (re-find #"^\[([^\]]*)\]" s)
             after (subs s (count whole))
             [_ len] (re-find #"^((?:[0-9]+)?(?:/[0-9]*)*)" after)
-            notes (re-seq note-re-unanchored inner)]
+            ;; a decoration or an annotation in a chord is no tone of it
+            notes (re-seq note-re-unanchored (str/replace inner #"![^!]*!|\"[^\"]*\"" ""))
+            held  (when (str/includes? inner "!fermata!") [{:type :fermata}])]
         (recur (subs after (count len))
-               (conj out {:type :chord :notes notes :length (parse-note-length len)})))
+               (conj (into out held) {:type :chord :notes notes :length (parse-note-length len)})))
 
       ;; bar lines, longest match first
       (re-find #"^(\|\]|\|:|:\||::|\|\|)" s)
@@ -321,7 +341,7 @@
 
       ;; broken rhythm
       (re-find #"^[><]+" s)
-      (let [[whole] (re-find #"^[><]+" s)]
+      (let [whole (re-find #"^[><]+" s)]
         (recur (subs s (count whole)) (conj out {:type :broken :dir (subs whole 0 1) :n (count whole)})))
 
       (str/starts-with? s "-")
@@ -383,6 +403,11 @@
 ;; ============================================================
 ;; Emit -- one tune's own token stream -> musics-DSL body text
 ;; ============================================================
+
+(defn- held
+  "text with the token's fermata, if it has one."
+  [tok text]
+  (cond-> text (:fermata tok) (str "\\fermata")))
 
 (defn- emit-note
   ([tok unit key-sig] (emit-note tok unit key-sig 1))
@@ -481,15 +506,15 @@
             (recur more out unit key-sig {:remaining (:n tok) :factor (/ q (:n tok))} open?))
 
           :note
-          (let [text (open-suffix (emit-note tok unit key-sig factor) open?)
+          (let [text (open-suffix (held tok (emit-note tok unit key-sig factor)) open?)
                 tuplet' (when tuplet
                           (let [r (dec (:remaining tuplet))]
                             (when (pos? r) (assoc tuplet :remaining r))))]
             (recur more (conj out text) unit key-sig tuplet' false))
 
-          :chord (recur more (conj out (open-suffix (emit-chord tok unit key-sig factor) open?))
+          :chord (recur more (conj out (open-suffix (held tok (emit-chord tok unit key-sig factor)) open?))
                         unit key-sig tuplet false)
-          :rest  (recur more (conj out (open-suffix (emit-rest tok unit factor) open?))
+          :rest  (recur more (conj out (open-suffix (held tok (emit-rest tok unit factor)) open?))
                         unit key-sig tuplet false)
           :bar   (recur more (conj out (apply str (repeat (:strength tok) "|")))
                         unit key-sig tuplet open?)

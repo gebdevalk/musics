@@ -60,7 +60,8 @@
    signature (\\key<\"g#d&\">) or any key signature this converter's own
    sharp/flat-count table (see key-signature below, shared logic with
    abc_import.clj's own) doesn't cover; every tag besides meter/key/
-   tempo/tie/slur (clef, dynamics, text, instrument, layout tags, ...);
+   tempo/tie/slur/fermata (clef, dynamics, text, instrument, layout tags,
+   ... -- the notes a tag is over are kept, except under grace and cue);
    $variables (GUIDO's own, unrelated to this DSL's \\name variables);
    compound/complex meter strings (\"3/8+2/8\"); grace notes.
 
@@ -326,6 +327,12 @@
               rest (if (str/starts-with? rest ",") (subs rest 1) rest)]
           (recur rest (conj items {:type :seq :children inner})))
 
+        (str/starts-with? s "\\")
+        (let [[tag rest] (read-tag s)
+              rest (skip-ws-comments rest)
+              rest (if (str/starts-with? rest ",") (subs rest 1) rest)]
+          (recur rest (conj items tag)))
+
         (re-find note-re s)
         (let [[whole letter accs octave dur dots] (re-find note-re s)
               rest (subs s (count whole))
@@ -424,11 +431,17 @@
 
 (declare emit-symbols emit-brace)
 
+(defn- hold-last
+  "text with a fermata on its last note, chord or rest, before the tie or
+   slur marks that end it."
+  [text]
+  (str/replace text #"((?:<[^<>]*>|r|[A-G][#&]*[0-9]/)[0-9.*/]*)(?=[^ ]*(?: \|+)*$)" "$1\\\\fermata"))
+
 (defn- emit-tag
-  "One :tag node -> [text state']. Only meter/key/tempo (standalone,
-   value-setting instructions) and tie/slur (note-suffix-glued ranges)
-   are handled -- every other tag name is dropped silently (see this
-   ns's own header comment)."
+  "One :tag node -> [text state']. meter/key/tempo are instructions, tie,
+   slur and fermata mark the notes of their range; any other tag leaves
+   the notes of its range and nothing of its own, but grace and cue, whose
+   notes are dropped with them."
   [{:keys [name params range]} state]
   (case name
     "meter"
@@ -459,23 +472,36 @@
       [(when bpm (str "!tempo:" bpm)) state])
 
     "tie"
-    (let [[inner _] (emit-symbols range state)]
+    (let [[inner state'] (emit-symbols range state)]
       [(when (seq inner)
          (str (str/join " " (butlast inner))
               (when (> (count inner) 1) " ")
               (some-> (last inner) (str "~"))))
-       state])
+       state'])
 
     "slur"
-    (let [[inner _] (emit-symbols range state)]
+    (let [[inner state'] (emit-symbols range state)]
       [(when (seq inner)
          (str/join " "
                     (-> (vec inner)
                         (update 0 #(str % "("))
                         (update (dec (count inner)) #(str % ")")))))
-       state])
+       state'])
 
-    [nil state]))
+    ;; a fermata over a range holds its last note or rest; alone, the next one
+    "fermata"
+    (if (seq range)
+      (let [[inner state'] (emit-symbols range state)]
+        [(some->> (seq inner) (str/join " ") hold-last) state'])
+      [nil (assoc state :fermata true)])
+
+    ;; grace and cue notes add time the piece does not have: dropped
+    ("grace" "cue")
+    [nil state]
+
+    ;; any other tag: what it is over is kept, the tag itself dropped
+    (let [[inner state'] (emit-symbols range state)]
+      [(some->> (seq inner) (str/join " ")) state'])))
 
 (defn- emit-symbols
   "nodes (from read-symbols) + starting state -> [text-fragments-vec
@@ -485,19 +511,29 @@
     (fn [[out state] node]
       (case (:type node)
         :note (let [[pitch dur state'] (resolve-note node state)]
-                [(conj out (str pitch dur)) state'])
+                [(conj out (cond-> (str pitch dur) (:fermata state') hold-last))
+                 (dissoc state' :fermata)])
         :rest (let [[dur state'] (resolve-rest node state)]
-                [(conj out (str "r" dur)) state'])
+                [(conj out (cond-> (str "r" dur) (:fermata state') hold-last))
+                 (dissoc state' :fermata)])
         :bar  [(conj out "|") state]
         :seq  (let [[inner _] (emit-symbols (:children node) default-state)]
                 [(if (seq inner) (conj out (str "[ " (str/join " " inner) " ]")) out) state])
         :brace (let [text (emit-brace node)]
-                 [(if text (conj out text) out) state])
+                 (if text
+                   [(conj out (cond-> text (:fermata state) hold-last)) (dissoc state :fermata)]
+                   [out state]))
         :tag  (let [[text state'] (emit-tag node state)]
                 [(if (str/blank? text) out (conj out text)) state'])
         [out state]))
     [[] state]
     nodes))
+
+(defn- under-tags
+  "items with each tag replaced by what is over, so a tone written inside a
+   tag stays in its chord."
+  [items]
+  (mapcat #(if (= :tag (:type %)) (under-tags (:range %)) [%]) items))
 
 (defn- emit-brace
   "One :brace node -> musics-DSL text, or nil if it converts to
@@ -520,7 +556,7 @@
                     (let [[pitch this-dur state'] (resolve-note item state)]
                       [(conj pitches pitch) state' (or dur this-dur)]))
                   [[] default-state nil]
-                  (filter #(= (:type %) :note) items))]
+                  (filter #(= (:type %) :note) (under-tags items)))]
       (when (seq pitches)
         (str "<" (str/join " " pitches) ">" dur)))))
 
