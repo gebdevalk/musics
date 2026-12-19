@@ -443,8 +443,9 @@ mu is a stack language, and its core is a short loop in `musics.mu.eval`:
   and a setter closure, used for `variable` and for `T@`/`T!` places),
   `Mark`, `Later`.
 - **The user's own words** (`: name ( $a -- b ) ... ;`) are compiled to a
-  closure over their body; a `$name` input is bound in a locals map in the
-  `env` passed down `run-items`, so a definition is a function of
+  closure over their body; its locals (`$name` inputs, and what `to`
+  writes) are one atom a call in the `env` passed down `run-items`, shared
+  with the quotations made in it, so a definition is a function of
   `(stack, env)` like any word.
 
 ## 10. Words found by reflection

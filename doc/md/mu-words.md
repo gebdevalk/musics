@@ -19,7 +19,7 @@ as plain functions called by name (`pattern/euclid`): see
 | **numbers** | `+` `-` `*` `/` (also on lists of numbers and on music, below) `mod` `negate` `abs` `min` `max` `round`; conversions `int` `float` `rational` |
 | **comparison, flags** | `=` `<>` (any values; music by its notes) `<` `>` `<=` `>=` (numbers, or anything by a key); `true` `false` `and` `or` `xor` `not` |
 | **quotations** | `loop` `+loop` (`i` `j` `k`) `if` `when` `each` `reduce`; `'dup` quotes a word, `execute` runs it (a quoted word, or a quotation or function) |
-| **memory** | `'name` `:=` `\name` `R!` `R!!` `R@` (`store` `overwrite` `fetch`) |
+| **memory** | `'name` `:=` `\name` `to` `$name` `R!` `R!!` `R@` (`store` `overwrite` `fetch`) |
 | **defining, namespaces** | `:` `;` `use` `in` `require` |
 | **playback** | `->` or `play` (stops what plays first), `+>` or `play+` (joins it now), `-\|>` or `play-next` (in its place, from the next boundary), `+\|>` or `play-next+` (joins it, from the next boundary), `stop` (or `:bass stop`, one voice), `pause` (pause, or resume if paused), `resume`, `later` (`1/8 later` before a play word's voice: a start delay in whole notes, for a voice that is a function of onset); voices: `voices` or `<<-`, `playing` or `<-`, `hush`, `solo` |
 | **live** | a play word with a quotation `'( … )` under its voice and context plays live: `x '( 5 + ) :up ->`, `\| '( … ) :riff ->` from nothing (a mark, or nothing, under the quotation); `retree` (`'( 7 + ) :up retree`) gives the voice another quotation, which goes on at its position. A word written with `$` inputs plays live too, its inputs the voice's changeable values: `5 8 'riff :bass ->`, `:bass/onsets T@`, `3 :bass/onsets T!` (an entry of the voice's scope in the tctx, checked against the range of the algo parameter of the same name; it stays when the voice ends), `:bass settings`, `:bass gui` (the settings window scrolled to the bass's section: a control for each input, in its range), `:bass ->` starts it again with the inputs as they are -- `musics.mu.live`, `musics.mu.voice`, `musics.mu.inputs` |
@@ -41,6 +41,7 @@ Stack effects:
 | `rot` | `( a b c -- b c a )` | rotate the top three |
 | `nip` | `( a b -- b )` | discard the second |
 | `tuck` | `( a b -- b a b )` | copy the top under the second |
+| `to` | `( x -- )` | inside a word, `to $name` keeps x in the local `$name`, made the first time and written again after, also from a quotation of the word: `0 to $t  4 0 '( $t i + to $t ) loop  $t` gives `6` |
 | `pick` | `( xn … x0 n -- xn … x0 xn )` | copy the n-th item to the top |
 | `roll` | `( xn xn-1 … x0 n -- xn-1 … x0 xn )` | move the n-th item to the top, the top being 0: `1 roll` is `swap`, `2 roll` is `rot` |
 | `depth` | `( -- n )` | the number of items (what `mu<n>` shows) |

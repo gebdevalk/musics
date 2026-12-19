@@ -37,7 +37,7 @@
    prints the same, and holds no word's locals (a quotation made inside
    a word, its $a gone once written)."
   [x]
-  (when-not (seq (get-in x [:env :locals]))
+  (when-not (some-> x :env :locals deref seq)
     (let [text (try (p/show x) (catch Exception _ nil))]
       (when (and text (= text (try (p/show (peek (e/run-text [] text))) (catch Exception _ nil))))
         text))))

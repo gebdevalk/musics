@@ -131,6 +131,21 @@
   (is (= [1 2 2 1] (:ok (run ": mirror ( $a $b -- a b b a ) $a $b $b $a ; 1 2 mirror"))))
   (is (re-find #"\$q is not a local" (:error (run ": bad $q ; bad")))))
 
+(deftest to-writes-a-local
+  (testing "a local made in the body, and an input written again"
+    (is (= [5 5] (:ok (run ": w ( $a -- x y ) $a to $b $b $a ; 5 w"))))
+    (is (= [6] (:ok (run ": again ( $a -- x ) 6 to $a $a ; 5 again")))))
+  (testing "a quotation of the word writes the same local"
+    (is (= [9] (:ok (run ": w ( $a -- x ) '( 9 to $a ) execute $a ; 1 w"))))
+    (is (= [7] (:ok (run ": maker ( -- q ) 7 to $x '( $x ) ; maker execute")))))
+  (testing "each call has its own"
+    (is (= [1 2] (:ok (run ": keep ( $a -- x ) $a to $k $k ; 1 keep 2 keep")))))
+  (testing "refused"
+    (is (re-find #"\$x is a local of a word.*'x value :=" (:error (run "5 to $x"))))
+    (is (re-find #"to: needs 1 item" (:error (run ": w ( -- ) to $y ; w"))))
+    (is (re-find #"to: writes a local of a word" (:error (run ": w ( -- ) 1 to ; w"))))
+    (is (re-find #"\$z is not a local here" (:error (run ": w ( -- x ) $z 1 to $z ; w"))))))
+
 (deftest quotations
   (is (= [5 5] (:ok (run "5 '( dup ) execute"))))
   (testing "a quotation made in a word keeps that word's locals"

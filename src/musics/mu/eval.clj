@@ -282,7 +282,9 @@
         _      (need stack (count in) name)
         n      (- (count stack) (count in))
         args   (subvec stack n)
-        locals (into {} (for [[s a] (map vector in args) :when (binds? s)] [(plain s) a]))
+        ;; one cell a call: what the effect binds and what to writes, shared
+        ;; with the quotations made in the word
+        locals (atom (into {} (for [[s a] (map vector in args) :when (binds? s)] [(plain s) a])))
         kept   (vec (for [[s a] (map vector in args) :when (not (binds? s))] a))
         result (run-items (into (subvec stack 0 n) kept) (:body entry) {:locals locals :values (:values entry)})]
     (when effect (check-effect! name effect (count stack) args result))
@@ -363,7 +365,8 @@
           (recur (seq more) (conj pairs [k (if (or (v/timed? x) (seq pts)) (v/->Curve points) x)])))))))
 
 (defn- run-item
-  "Run one parse node on stack, in env ({:locals :values}): values maps a
+  "Run one parse node on stack, in env ({:locals :values}): locals an atom of a
+   word call's $names (nil outside a word), values mapping a
    literal node to the value it was read as."
   [stack node env]
   (case (first node)
@@ -385,8 +388,8 @@
                  (conj stack (if input (keyword id input) (keyword id))))
     :PcSet     (conj stack ((requiring-resolve 'musics.mu.pcset/read-node) node))
     :Local     (let [n (second node)]
-                 (if (contains? (:locals env) n)
-                   (conj stack (get (:locals env) n))
+                 (if-let [[_ x] (some-> (:locals env) deref (find n))]
+                   (conj stack x)
                    (mu-error (str "$" n) "is not a local here")))
     :Quotation (conj stack (assoc (v/->Quotation (vec (rest node)) (:source (meta node)))
                                   :env env))
@@ -497,12 +500,33 @@
          (catch Exception e (throw (with-frame e node))))
     (run-item stack node env)))
 
+(defn- local-assigned
+  "When node is to and the next item a $name, that name: to writes the
+   local, the $name after it is not read. Else nil."
+  [node following]
+  (when (and (= :Word (first node)) (= "to" (node-name node))
+             (vector? following) (= :Local (first following)))
+    (second following)))
+
+(defn- assign-local
+  "Take the top of stack into the local called n of the word running."
+  [stack node n env]
+  (try (need stack 1 "to")
+       (when-not (:locals env)
+         (mu-error "to:" (str "$" n) "is a local of a word, written inside : … ; -- at the prompt bind with"
+                   (str "'" n) "value :="))
+       (swap! (:locals env) assoc n (peek stack))
+       (pop stack)
+       (catch clojure.lang.ExceptionInfo e (throw (with-frame e node)))))
+
 (defn run-items [stack nodes env]
   (loop [s stack nodes (seq nodes)]
     (if-let [[node & more] nodes]
-      (if-let [asked (name-asked-for s node (first more))]
-        (recur (run-located (conj s (symbol asked)) node env) (next more))
-        (recur (run-located s node env) more))
+      (if-let [n (local-assigned node (first more))]
+        (recur (assign-local s node n env) (next more))
+        (if-let [asked (name-asked-for s node (first more))]
+          (recur (run-located (conj s (symbol asked)) node env) (next more))
+          (recur (run-located s node env) more)))
       s)))
 
 ;; ------------------------------------------------------------------
@@ -671,7 +695,7 @@
     (loop [stack stack values (vec (repeat (count lits) nil)) segs (segments items)]
       (if-let [seg (first segs)]
         (let [values (read-segment values seg text)]
-          (recur (run-items stack seg {:locals {} :values values}) values (rest segs)))
+          (recur (run-items stack seg {:values values}) values (rest segs)))
         stack))))
 
 (defn run-text

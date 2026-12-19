@@ -66,9 +66,9 @@
   (testing "a value for the session is bound with := and written again to change it"
     (is (= "5 7" (top "'five 5 := \\five 'five 7 := \\five")))
     (is (= "15 17" (top "'n 5 := : addn ( x -- y ) \\n + ; 10 addn 'n 7 := 10 addn")) "a word sees the new value"))
-  (testing "value and to are no more"
+  (testing "value is no more, and to writes a local of a word only"
     (is (re-find #"unknown word: value -- it is now written 'name x :=" (top "5 value five")))
-    (is (re-find #"unknown word: to -- it is now written 'name x :=" (top "7 to five")))))
+    (is (re-find #"to: writes a local of a word.*'name x :=" (top "7 to five")))))
 
 (deftest a-tool-in-a-fresh-session
   (with-fresh-registries
