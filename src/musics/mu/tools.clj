@@ -219,3 +219,28 @@
 
 (word! "music" "alternating" "( x q... -- m ) or ( x -- m )  alternate [ … ]: the alternatives in turn, one each time it plays -- the quotations on top applied to x ([c d e g] '([I]) '([R]) alternating ~ plays I, R, I, …), or without them x's own elements"
        (alternatives-word "alternating" "alternate"))
+
+;; -- arrange (music) ------------------------------------------------------
+
+(defn- settings-of
+  "The contexts arrange is given: what a quotation leaves, or the ^{ } and
+   ! instructions written in a [ ] with nothing else in it, each one a
+   context, in the order written."
+  [x]
+  (let [written (fn [{:keys [type ref raw]}]
+                  (cond ref                  (assoc x :id ref)
+                        (= :assignment type) (mt/read-text (str "^{ " raw " }"))))
+        ctxs (cond (v/quotation? x) (e/call [] x)
+                   (v/material? x)  (map written (:children (v/node x))))]
+    (when-not (and (seq ctxs) (every? #(and (v/material? %) (= :CONTEXT (:type (v/node %)))) ctxs))
+      (e/mu-error "arrange:" "takes the settings as [^{ … } !i:cello …] or '( ^{ … } !i:cello … ), got" (p/show x)))
+    ctxs))
+
+(word! "music" "arrange" "( x settings -- y )  pivot x, sections one after another, into its lines side by side, and write the settings into each as ! does, the first setting into the first line: :piece R@ ^^{ !i:oboe !p | !i:cello } arrange -- a | between the lines' settings; or one ^{ } or ! instruction a line, in a [ ] or a quotation"
+       (fn [s]
+         (need s 2 "arrange")
+         (let [ctxs  (settings-of (peek s))
+               lines (vec (mt/elements (mt/pivoted (peek (pop s)))))]
+           (when-not (= (count lines) (count ctxs))
+             (e/mu-error "arrange:" (count lines) "lines and" (count ctxs) "settings -- give one ^{ } or ! instruction for each line"))
+           (conj (pop (pop s)) (mt/par-of (mapv mt/write-settings lines ctxs))))))

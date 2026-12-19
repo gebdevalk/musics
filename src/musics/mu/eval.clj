@@ -391,8 +391,12 @@
                  (if-let [[_ x] (some-> (:locals env) deref (find n))]
                    (conj stack x)
                    (mu-error (str "$" n) "is not a local here")))
-    :Quotation (conj stack (assoc (v/->Quotation (vec (rest node)) (:source (meta node)))
-                                  :env env))
+    ;; ^^{ a | b } is held like a quotation, each group leaving its own ^{ }
+    (:Quotation :Voices)
+    (conj stack (assoc (v/->Quotation (vec (rest node)) (:source (meta node)))
+                       :env env))
+    :VoiceSettings
+    (conj stack ((requiring-resolve 'musics.mu.material/read-text) (str "^{ " (:source (meta node)) " }")))
     :TopCommand
     (mu-error "a command needs a line: write" (str "[" (:source (meta node)) "]")
               "-- or the word after the music: x c d transpose, x [R]")
