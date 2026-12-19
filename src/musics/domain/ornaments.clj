@@ -139,6 +139,17 @@
      (d/pitched "" ctx d4 (mapv #(upper ks %) p) art dyn nil false)
      (d/pitched "" ctx d4 p art dyn nil false)]))
 
+(def ^:private fermata-factors
+  "How many times its written length a leaf under each fermata sounds."
+  {"shortfermata" 3/2, "fermata" 2, "longfermata" 3, "verylongfermata" 4})
+
+(defn- held-rest
+  "A rest under a fermata as one longer rest; any other rest as it is."
+  [leaf name]
+  (if-let [k (fermata-factors name)]
+    [(-> leaf (dissoc :modifiers) (update :duration * k))]
+    [leaf]))
+
 (defn shortfermata [leaf _]
     [(d/pitched (:id leaf) (:context leaf) (* (:duration leaf) 3/2) (:pitches leaf) (:articulation leaf) (:dynamic leaf) nil false)])
 (defn fermata [leaf _]
@@ -326,9 +337,10 @@
             ;; key+default keeps the exact same "nothing found -> nil"
             ;; contract ctx-value-chain always had.
             ks    (get (c/sample-many chain {"Key" nil} 0.0) "Key")]
-        (if-let [f (get ornament-map name)]
-          (carry-tie (f leaf ks) leaf)
-          [leaf]))
+        (cond
+          (d/rest? leaf)          (held-rest leaf name)
+          (get ornament-map name) (carry-tie ((get ornament-map name) leaf ks) leaf)
+          :else                   [leaf]))
 
       ;; Tremolo: subdivide into repeated sub-notes
       (find-mod "tremolo")

@@ -4450,3 +4450,11 @@ together. It is a rule of `mu.ebnf`, not of the musics text: in a `.mus` file's
 `^{ }` a bar has no meaning. Its own sign keeps it apart from a `[ ]` holding
 a `^{ }`, which is musics text. It is held as a quotation that leaves one
 `^{ }` a group.
+
+## 2026-12-19: a rest takes a fermata
+
+A fermata doubles a note, so a resting voice had to have its rest written twice
+to stay with the others, and removing a fermata then put the voices out of
+step. A rest now carries the mark itself and is held by the same factor, so a
+fermata can be added or removed in every voice alike. Other marks (trills,
+articulations, slurs) mean nothing on a silence and stay refused.

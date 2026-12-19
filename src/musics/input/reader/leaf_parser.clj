@@ -378,7 +378,7 @@
    (when (#{:REST :DRUM :PITCHED :LEAF} (:type part))
     (let [dur (when dur? (duration-text part))]
       (case (:type part)
-        :REST (str "r" dur (when (:tied part) "~"))
+        :REST (str "r" dur (modifiers->mus (:modifiers part)) (when (:tied part) "~"))
         :LEAF (str "p" dur (when (:tied part) "~"))
         :DRUM (str "x" dur (some->> (:program part) value->mus (str "\\"))
                    (some-> (:dynamic part) long drum-accents)
