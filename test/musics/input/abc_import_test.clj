@@ -228,3 +228,13 @@ K:C
              "corpus/abc/03_chords_ties_tuplet.abc" "corpus/abc/04_tunebook.abc"]]
     (testing f
       (is (parses? (abc/abc-text->mus-text (slurp f)))))))
+
+(deftest what-is-dropped-does-not-crash
+  (doseq [body ["\"Am\"C D|" "{g}C D|" "!trill!C D|" "[!trill!\"x\"C] D|"]]
+    (is (re-find #"C3.*D3/4" (abc/abc-text->mus-text (str "X:1\nL:1/4\nK:C\n" body))) body))
+  (is (re-find #"C3/4\. D3/8" (abc/abc-text->mus-text "X:1\nL:1/4\nK:C\nC>D|")) "broken rhythm"))
+
+(deftest a-fermata-is-carried-onto-notes-rests-and-chords
+  (let [mus (abc/abc-text->mus-text "X:1\nL:1/4\nK:C\nHC !fermata!z H[CE]2 !fermata!D-D|")]
+    (is (str/includes? mus "C3/4\\fermata r4\\fermata <C3/ E3/>2\\fermata D3/4\\fermata~ D3/4") mus)
+    (is (parses? mus))))

@@ -171,3 +171,20 @@
              "corpus/guido/03_chords_ties_tuplet.gmn" "corpus/guido/04_two_voices.gmn"]]
     (testing f
       (is (parses? (gi/guido-text->mus-text (slurp f)))))))
+
+(deftest a-tag-keeps-the-notes-it-is-over
+  (testing "a tag the importer has no use for drops only itself"
+    (is (str/includes? (gi/guido-text->mus-text "[ \\accent(c1/4) \\beam(d/8 e) f ]") "C4/4 D4/8 E4/8 F4/8"))
+    (is (str/includes? (gi/guido-text->mus-text "[ {\\accent(c1/4), e} ]") "<C4/ E4/>4")))
+  (testing "grace notes are dropped with their tag"
+    (is (str/includes? (gi/guido-text->mus-text "[ c1/4 \\grace(f/16) g ]") "C4/4 G4/4"))))
+
+(deftest a-fermata-is-carried-onto-notes-rests-and-chords
+  (doseq [[in out] [["[ \\fermata(c1/4) d ]" "C4/4\\fermata D4/4"]
+                    ["[ \\fermata(_/4) d ]" "r4\\fermata D4/4"]
+                    ["[ \\fermata c1/4 d ]" "C4/4\\fermata D4/4"]
+                    ["[ \\fermata({c,e}) f ]" "<C4/ E4/>4\\fermata F4/4"]
+                    ["[ \\fermata(\\slur(c d)) e ]" "C4/4( D4/4\\fermata) E4/4"]]]
+    (let [mus (gi/guido-text->mus-text in)]
+      (is (str/includes? mus out) in)
+      (is (parses? mus) in))))
