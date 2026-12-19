@@ -4458,3 +4458,19 @@ to stay with the others, and removing a fermata then put the voices out of
 step. A rest now carries the mark itself and is held by the same factor, so a
 fermata can be added or removed in every voice alike. Other marks (trills,
 articulations, slurs) mean nothing on a silence and stay refused.
+
+## 2026-12-19: `tolilypond` writes what is heard
+
+A LilyPond file is made from the same event stream as playback and `render`,
+so repeats, shuffles and algorithms are in the score as they sound. Printing
+the stored music instead would keep the repeat signs, but says nothing about
+material made while playing.
+
+A note on paper needs what a sounding event has lost: the length as written,
+and the marks. The stream therefore carries the leaf as written beside the
+event when asked (`:written?`), and counts apart the time a fermata adds, so
+the notes after it keep their place in the bar. LilyPond splits notes over bar
+lines itself (`Completion_heads_engraver`), so the writer keeps no bars.
+
+The word does not sound anything: listening is what `->` is for, and a file
+should not take as long to write as the piece takes to play.

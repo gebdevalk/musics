@@ -1,0 +1,95 @@
+(ns ^:engine musics.lilypond-test
+  (:require [clojure.java.io :as io]
+            [clojure.java.shell :as shell]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
+            [musics.events :as ev]
+            [musics.input.lilypond-import :as ly-import]
+            [musics.lilypond :as ly]
+            [musics.mu.eval :as e]
+            [musics.mu.library]
+            [musics.mu.value :as v]))
+
+(defn- written [mus]
+  (let [{:keys [tree root-id]} (v/read-domain mus)]
+    (ly/->ly (ev/events tree root-id :written? true))))
+
+(defn- body
+  "The music of each staff, in score order, as one line each."
+  [mus]
+  (->> (re-seq #"(?s)\\clef \S+\n(.*?)\s*\\bar" (:text (written mus)))
+       (mapv (fn [[_ music]] (str/join " " (map str/trim (str/split-lines music)))))))
+
+(def ^:private head "\\time 4/4 \\key c \\major \\tempo 4 = 100 ")
+
+(deftest notes-are-written-as-they-were
+  (is (= [(str head "c'4 cis'8. des'16 b4 c''2 r4 <c' e' g'>2.")]
+         (body "[C4/4 C#4/8. D&4/16 B3/4 C5/2 r4 <C4 E4 G4>2.]")))
+  (testing "a length of more than one note value is tied"
+    (is (= [(str head "c'2~ c'8")] (body "[C4/2~ C4/8]"))))
+  (testing "the key spells and is written"
+    (is (= ["\\time 4/4 \\key d \\minor \\tempo 4 = 100 bes4 cis'4"]
+           (body "[!key:D.minor B&3/4 C#4/4]")))))
+
+(deftest marks-stay-marks
+  (is (= [(str head "c'4\\trill d'4-. e'2\\fermata r4\\fermata f'4")]
+         (body "[C4/4\\trill D4/4-. E4/2\\fermata r4\\fermata F4/4]"))))
+
+(deftest a-tuplet-is-grouped
+  (is (= [(str head "\\tuplet 3/2 { c'8 d'8 e'8 } f'4")]
+         (body "[3:2[C4/8 D4/8 E4/8] F4/4]"))))
+
+(deftest a-tie-goes-on-as-the-sound-does
+  (is (= [(str head "c'4~ c'4 d'4")] (body "[C4/4~ D4/4 D4/4]")) "the note after a tie holds its pitch")
+  (is (= [(str head "c'4~ c'4")] (body "[C4/4~ r4]")) "a rest after a tie too")
+  (testing "nothing to go on to: no tie"
+    (is (= [(str head "r4 d'4") "\\time 4/4 \\key c \\major c'4 r4"]
+           (body "[[C4/4~] {[D4/4]}]")))))
+
+(deftest each-voice-has-a-staff-the-highest-first
+  (let [[top low :as all] (body "{[C3/1] [C5/2 D5/2]}")]
+    (is (= 2 (count all)))
+    (is (str/ends-with? top "c''2 d''2"))
+    (is (str/ends-with? low "c1")))
+  (testing "a shorter voice is filled with rests"
+    (is (str/ends-with? (second (body "{[C5/1 D5/1] [C3/1]}")) "c1 r1"))))
+
+(deftest a-fermata-does-not-push-the-notes-after-it
+  (is (= ["c''1\\fermata d''4" "c1\\fermata d4"]
+         (mapv #(str/replace % #".*= 100 |.*major " "")
+               (body "{[C5/1\\fermata D5/4] [C3/1\\fermata D3/4]}")))))
+
+(deftest a-repeat-is-written-out
+  (is (= [(str head "c'4 d'4 c'4 d'4")] (body "[repeat 2 [C4/4 D4/4]]"))))
+
+(deftest drums-are-left-out-with-a-word
+  (is (= ["drums are left out"] (:warnings (written "{[C4/4] [x4\\36]}")))))
+
+(defn- sounded
+  "[onset pitches length] of every note mus plays."
+  [mus]
+  (let [{:keys [tree root-id]} (v/read-domain mus)]
+    (set (for [ev (ev/events tree root-id) :when (= :note (:kind ev))]
+           [(:onset ev) (:pitches ev)]))))
+
+(deftest the-file-reads-back-as-the-same-music
+  (let [mus  "{[!key:D.major C#5/4 D5/8 E5/8 3:2[F#5/8 G5 A5] B5/1\\fermata] [D3/2 A2/2 D3/1\\fermata]}"
+        back (ly-import/ly-text->mus-text (:text (written mus)))]
+    (is (= (sounded mus) (sounded back)) back)))
+
+(deftest lilypond-takes-it
+  (when (.canExecute (io/file "/usr/bin/lilypond"))
+    (let [dir  (.toFile (java.nio.file.Files/createTempDirectory "ly" (make-array java.nio.file.attribute.FileAttribute 0)))
+          file (io/file dir "t.ly")]
+      (spit file (:text (written "{[!key:E&.minor !i:oboe C4/4\\trill:16 3:2[D4/8 E4 F4] G4/2~ G4/8 r8\\fermata] [C3/1 C3/1]}")))
+      (let [{:keys [exit err]} (shell/sh "/usr/bin/lilypond" "--loglevel=WARNING" "-o" (str dir "/t") (str file))]
+        (is (zero? exit) err)
+        (is (str/blank? err) err))
+      (run! io/delete-file (reverse (file-seq dir))))))
+
+(deftest the-word-writes-a-file
+  (let [file (java.io.File/createTempFile "mus" ".ly")]
+    (is (:ok (e/eval-input (str "[C4/4 D4/4] \"" file "\" tolilypond"))))
+    (is (str/includes? (slurp file) "c'4 d'4"))
+    (is (:error (e/eval-input (str "[C4/4] [~] \"" file "\" tolilypond"))))
+    (.delete file)))

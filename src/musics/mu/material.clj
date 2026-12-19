@@ -743,9 +743,9 @@
 (defn events
   "What playing x would perform, as musics.events gives it: a lazy seq
    of timed events, read against what is stored plus x's own nodes."
-  [x]
+  [x & opts]
   (let [mat (->material x)]
-    (ev/events (merge (into {} @(repo/registry)) (v/own-nodes mat)) (:id mat))))
+    (apply ev/events (merge (into {} @(repo/registry)) (v/own-nodes mat)) (:id mat) opts)))
 
 (defn- prepared
   "[engine form mat] for playing x, under a context if given, without

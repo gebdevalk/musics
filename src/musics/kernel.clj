@@ -13,6 +13,7 @@
             [musics.input.abc-import :as abc]
             [musics.input.guido-import :as guido]
             [musics.input.lilypond-import :as ly]
+            [musics.lilypond :as lilypond]
             [musics.midi.file :as midi-file]
             [musics.mu.eval :as e]
             [musics.mu.about :as about]
@@ -383,3 +384,20 @@
      (midi-file/write-events (take-while #(< (:t %) (or seconds 3600)) (mt/events x)) ; an hour at most
                              path :seed 0)
      (println "written" path))))
+
+(defn tolilypond!
+  "Write what playing the music would sound as to a LilyPond file, a staff
+   for each voice, without playing it: x \"x.ly\" tolilypond; an endless one
+   needs the seconds to write, x \"x.ly\" 60 tolilypond"
+  {:mu {:optional {:seconds number?}}}
+  ([x file] (tolilypond! x file nil))
+  ([x file seconds]
+   (let [path (name-of file)]
+     (mt/sounding! "tolilypond" x)
+     (when (and (nil? seconds) (or (mt/endless? x) (mt/loop? x)))
+       (fail "the music is endless -- give the seconds to write: x \"x.ly\" 60 tolilypond"))
+     (let [{:keys [text warnings]} (lilypond/->ly (take-while #(< (:t %) (or seconds 3600))
+                                                              (mt/events x :written? true)))]
+       (spit path text)
+       (doseq [w warnings] (println "tolilypond:" w))
+       (println "written" path)))))

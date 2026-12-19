@@ -355,7 +355,13 @@ followed by nothing, a duration or `*n`.
   and stores the music it leaves, each part under its name or an auto
   id (`musics.mu.store`), unlike a literal at the prompt, which waits
   for `R!`; its bindings and definitions stay. `.ly`, `.abc` and `.gmn`
-  are converted first. `x "x.mid" render` writes a MIDI file.
+  are converted first. `x "x.mid" render` writes a MIDI file,
+and `x "x.ly" tolilypond` the same performance as a LilyPond score, without
+playing it: a staff for each voice, the highest first, repeats written out,
+pitches as they sound and lengths as written (a fermata or a trill stays a
+mark). Endless music takes the seconds to write before the word. Left out:
+drums, dynamics, slurs, slides, swells and repeat signs, and a pitch between
+the keys is written as the nearest one.
 - **A session is saved whole**: `"piece.edn" save-session` writes what is
   stored, mu's words and its bindings, the latter two as mu text (the
   namespaces required and in use, each `: … ;` with its literals written
