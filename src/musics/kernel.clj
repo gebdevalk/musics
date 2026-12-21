@@ -277,7 +277,7 @@
          (remove #(str/ends-with? % "-test"))   ; the tests share the classpath under lein
          distinct sort)))
 
-(def ^:private algo-modes #{"flat" "tree" "list" "names"})
+(def ^:private algo-modes #{"flat" "tree" "list" "categories"})
 
 (defn- algo-mode? [x] (and (or (string? x) (symbol? x)) (contains? algo-modes (str x))))
 
@@ -285,7 +285,7 @@
   "List the algorithms, the namespaces reqalgo takes, as the mode says: tree
    (the default) groups them by prefix, two spaces a level, each with its
    functions after it; flat writes the full names one to a line; list puts each
-   function on a line of its own; names leaves the functions out (and loads
+   function on a line of its own; categories leaves the functions out (and loads
    nothing -- the others load a namespace not loaded yet to read its
    functions): algos, 'flat algos, 'list algos"
   {:mu {:optional {:mode algo-mode?}}}
@@ -300,7 +300,7 @@
                    depth (if (= mode "flat") 0 (dec (count parts)))
                    label (if (= mode "flat") n (last parts))
                    sym   (symbol (str "musics.algo." n))
-                   fns   (when (not= mode "names")
+                   fns   (when (not= mode "categories")
                            (try (core/require sym)
                                 (->> (ns-publics sym) (filter (fn [[_ v]] (fn? @v))) (map key) sort)
                                 (catch Throwable _ ::fails)))
@@ -312,7 +312,7 @@
            (vswap! shown conj group)
            (println (str (indent i) (last group)))))
        (vswap! shown conj parts)
-       (cond (= mode "names") (println (str (indent depth) label as))
+       (cond (= mode "categories") (println (str (indent depth) label as))
              (= fns ::fails)  (println (str (indent depth) label as ": does not load"))
              (= mode "list")  (do (println (str (indent depth) label as ":"))
                                   (doseq [f fns] (println (str (indent (inc depth)) f))))

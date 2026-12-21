@@ -236,7 +236,7 @@
     (is (re-find #"(?m)^    intervals: " t) "a group inside a group goes one level deeper")
     (is (re-find #"(?m)^rhythmic\.pattern.*: .*euclid" (out "'flat algos")) "flat: the full name, a line each")
     (is (re-find #"(?m)^  pattern:\n    bits\n(    .*\n)*    euclid\n" (out "'list algos")) "list: a function to a line, below its namespace")
-    (let [nm (out "'names algos")]
+    (let [nm (out "'categories algos")]
       (is (re-find #"(?m)^  pattern\n" nm) "names: the namespaces alone")
       (is (not (re-find #"euclid" nm))))
     (is (not (re-find #"-test:" t)) "the test namespaces are not algorithms"))
