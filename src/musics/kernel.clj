@@ -281,21 +281,43 @@
 
 (defn- algo-mode? [x] (and (or (string? x) (symbol? x)) (contains? algo-modes (str x))))
 
+(defn- algos-arity
+  "How many arguments algos takes from the stack: a branch below a mode (2),
+   a name alone, a mode or a branch (1), or nothing (0)."
+  [stack]
+  (let [name? #(or (string? %) (symbol? %))
+        top   (peek stack)
+        below (when (> (count stack) 1) (peek (pop stack)))]
+    (cond (and (name? top) (algo-mode? top) (name? below) (core/not (algo-mode? below))) 2
+          (name? top) 1
+          :else 0)))
+
+(defn- on-branch?
+  "Is algorithm name n (rhythmic.pattern) on the branch, a group or namespace
+   name or several joined by dots (rhythmic, pattern, numeric.chaos)?"
+  [branch n]
+  (str/includes? (str "." n ".") (str "." branch ".")))
+
 (defn algos!
   "List the algorithms, the namespaces reqalgo takes, as the mode says: tree
    (the default) groups them by prefix, two spaces a level, each with its
    functions after it; flat writes the full names one to a line; list puts each
    function on a line of its own; categories leaves the functions out (and loads
    nothing -- the others load a namespace not loaded yet to read its
-   functions): algos, 'flat algos, 'list algos"
-  {:mu {:optional {:mode algo-mode?}}}
+   functions). A branch, the name of a group or a namespace, shows only what is
+   under it: algos, 'flat algos, 'jeppesen algos, 'counterpoint 'list algos"
+  {:mu {:optional {:mode algo-mode?} :arity algos-arity}}
   ([] (algos! "tree"))
-  ([mode]
+  ([x] (if (algo-mode? x) (algos! nil x) (algos! x "tree")))
+  ([branch mode]
    (let [mode    (str mode)
+         names   (cond->> (algo-names) branch (filter #(on-branch? (str branch) %)))
          aliases (into {} (map (fn [[a s]] [s a])) (:required @e/state))
          shown   (volatile! #{})
          indent  (fn [n] (apply str (repeat (* 2 n) " ")))]
-     (doseq [n (algo-names)
+     (when (empty? names)
+       (fail "no group or namespace of algorithms called" (str branch) "-- 'categories algos lists them"))
+     (doseq [n names
              :let [parts (str/split n #"\.")
                    depth (if (= mode "flat") 0 (dec (count parts)))
                    label (if (= mode "flat") n (last parts))

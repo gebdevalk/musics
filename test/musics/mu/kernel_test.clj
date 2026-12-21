@@ -240,6 +240,15 @@
       (is (re-find #"(?m)^  pattern\n" nm) "names: the namespaces alone")
       (is (not (re-find #"euclid" nm))))
     (is (not (re-find #"-test:" t)) "the test namespaces are not algorithms"))
+  (testing "a branch shows only what is under it, with its groups above"
+    (let [j (out "'jeppesen algos")]
+      (is (re-find #"(?m)^counterpoint\n  jeppesen: " j))
+      (is (re-find #"(?m)^    intervals: " j) "the namespaces below it too")
+      (is (not (re-find #"(?m)imitation|^rhythmic" j))))
+    (is (re-find #"(?m)^counterpoint\.imitation: " (out "'counterpoint 'flat algos")) "a branch, then a mode")
+    (is (not (re-find #"(?m)^\s*[\w.-]+:" (out "'counterpoint 'categories algos"))) "categories has no functions, so no colons")
+    (is (re-find #"(?m)^  jeppesen:\n    ->mus\n" (out "'jeppesen 'list algos")))
+    (is (re-find #"no group or namespace of algorithms called nothing" (:error (run "'nothing algos")))))
   (let [f (java.io.File/createTempFile "mu-test" ".mus")]
     (spit f "[loaded: c4 d e]")
     (is (str/includes? (out (pr-str (.getPath f)) " load") ":loaded"))
