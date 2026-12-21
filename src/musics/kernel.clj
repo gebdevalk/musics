@@ -281,15 +281,24 @@
   "List the algorithms: each namespace of musics.algo as reqalgo takes it, with
    its functions (a namespace not loaded yet is loaded to read them)"
   []
-  (let [aliases (into {} (map (fn [[a s]] [s a])) (:required @e/state))]
+  (let [aliases (into {} (map (fn [[a s]] [s a])) (:required @e/state))
+        shown   (volatile! #{})]
     (doseq [n (algo-names)
-            :let [sym (symbol (str "musics.algo." n))
-                  fns (try (core/require sym)
-                           (->> (ns-publics sym) (filter (fn [[_ v]] (fn? @v))) (map key) sort)
-                           (catch Throwable _ ::fails))]]
-      (println (str n (when-let [a (aliases sym)] (str " (as " a "/)")) ":")
+            :let [parts (str/split n #"\.")
+                  sym   (symbol (str "musics.algo." n))
+                  fns   (try (core/require sym)
+                             (->> (ns-publics sym) (filter (fn [[_ v]] (fn? @v))) (map key) sort)
+                             (catch Throwable _ ::fails))]]
+      (doseq [i (range (dec (count parts)))
+              :let [group (take (inc i) parts)]
+              :when (core/not (@shown group))]
+        (vswap! shown conj group)
+        (println (str (apply str (repeat (* 2 i) " ")) (last group))))
+      (vswap! shown conj parts)
+      (println (str (apply str (repeat (* 2 (dec (count parts))) " ")) (last parts)
+                    (when-let [a (aliases sym)] (str " (as " a "/)")) ":")
                (if (= fns ::fails) "does not load" (str/join " " fns)))))
-  (println "\"name\" reqalgo makes one's functions words; \"name\" see after that says what one takes"))
+  (println "the full name makes a namespace's functions words: \"rhythmic.pattern\" reqalgo"))
 
 (defn see!
   "Show a word: its stack effect and what it does -- see dup, or
