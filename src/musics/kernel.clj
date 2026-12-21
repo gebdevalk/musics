@@ -277,28 +277,47 @@
          (remove #(str/ends-with? % "-test"))   ; the tests share the classpath under lein
          distinct sort)))
 
+(def ^:private algo-modes #{"flat" "tree" "list" "names"})
+
+(defn- algo-mode? [x] (and (or (string? x) (symbol? x)) (contains? algo-modes (str x))))
+
 (defn algos!
-  "List the algorithms: each namespace of musics.algo as reqalgo takes it, with
-   its functions (a namespace not loaded yet is loaded to read them)"
-  []
-  (let [aliases (into {} (map (fn [[a s]] [s a])) (:required @e/state))
-        shown   (volatile! #{})]
-    (doseq [n (algo-names)
-            :let [parts (str/split n #"\.")
-                  sym   (symbol (str "musics.algo." n))
-                  fns   (try (core/require sym)
-                             (->> (ns-publics sym) (filter (fn [[_ v]] (fn? @v))) (map key) sort)
-                             (catch Throwable _ ::fails))]]
-      (doseq [i (range (dec (count parts)))
-              :let [group (take (inc i) parts)]
-              :when (core/not (@shown group))]
-        (vswap! shown conj group)
-        (println (str (apply str (repeat (* 2 i) " ")) (last group))))
-      (vswap! shown conj parts)
-      (println (str (apply str (repeat (* 2 (dec (count parts))) " ")) (last parts)
-                    (when-let [a (aliases sym)] (str " (as " a "/)")) ":")
-               (if (= fns ::fails) "does not load" (str/join " " fns)))))
-  (println "the full name makes a namespace's functions words: \"rhythmic.pattern\" reqalgo"))
+  "List the algorithms, the namespaces reqalgo takes, as the mode says: tree
+   (the default) groups them by prefix, two spaces a level, each with its
+   functions after it; flat writes the full names one to a line; list puts each
+   function on a line of its own; names leaves the functions out (and loads
+   nothing -- the others load a namespace not loaded yet to read its
+   functions): algos, 'flat algos, 'list algos"
+  {:mu {:optional {:mode algo-mode?}}}
+  ([] (algos! "tree"))
+  ([mode]
+   (let [mode    (str mode)
+         aliases (into {} (map (fn [[a s]] [s a])) (:required @e/state))
+         shown   (volatile! #{})
+         indent  (fn [n] (apply str (repeat (* 2 n) " ")))]
+     (doseq [n (algo-names)
+             :let [parts (str/split n #"\.")
+                   depth (if (= mode "flat") 0 (dec (count parts)))
+                   label (if (= mode "flat") n (last parts))
+                   sym   (symbol (str "musics.algo." n))
+                   fns   (when (not= mode "names")
+                           (try (core/require sym)
+                                (->> (ns-publics sym) (filter (fn [[_ v]] (fn? @v))) (map key) sort)
+                                (catch Throwable _ ::fails)))
+                   as    (when-let [a (aliases sym)] (str " (as " a "/)"))]]
+       (when (not= mode "flat")
+         (doseq [i (range depth)
+                 :let [group (take (inc i) parts)]
+                 :when (core/not (@shown group))]
+           (vswap! shown conj group)
+           (println (str (indent i) (last group)))))
+       (vswap! shown conj parts)
+       (cond (= mode "names") (println (str (indent depth) label as))
+             (= fns ::fails)  (println (str (indent depth) label as ": does not load"))
+             (= mode "list")  (do (println (str (indent depth) label as ":"))
+                                  (doseq [f fns] (println (str (indent (inc depth)) f))))
+             :else            (println (str (indent depth) label as ":") (str/join " " fns)))))
+   (println "the full name makes a namespace's functions words: \"rhythmic.pattern\" reqalgo")))
 
 (defn see!
   "Show a word: its stack effect and what it does -- see dup, or
