@@ -118,3 +118,50 @@
         "every note parses and plays"))
   (is (= 2 (count (cp/species dorian 2 1 :auto :auto 1))))
   (is (= [] (cp/species [60 61] 2 1 :auto :auto 1)) "no solution: no layers"))
+
+;; ---------------------------------------------------------------------------
+;; Live: a bar at a time
+;; ---------------------------------------------------------------------------
+
+(defn- live
+  "The bars live-bar gives for the dorian cantus, the last two closing."
+  [voices kind]
+  (cp/live-start ::t 62 :dorian voices kind 1)
+  (vec (for [[i m] (map-indexed vector dorian)]
+         (cp/live-bar ::t m (>= i (- (count dorian) 2))))))
+
+(deftest live-writes-a-bar-as-each-cantus-note-comes
+  (doseq [[voices kind] [[2 1] [3 5] [4 3]]]
+    (testing [voices kind]
+      (let [bars (live voices kind)]
+        (is (every? #(= voices (count %)) bars))
+        (is (every? (fn [bar] (every? #(= 1 (reduce + (map :duration %))) bar)) bars)
+            "every voice fills every bar")
+        (is (some #{(map vector dorian)}
+                  (for [p (range voices)] (map #(-> % (nth p) first :pitches) bars)))
+            "one voice is the cantus as it was given")
+        (is (= 2 (mod (-> bars last last last :pitches first) 12)) "the bass ends on the final")
+        (is (every? #(and (:rule %) (:bar %)) (cp/live-broken ::t)))
+        (is (= [] (cp/live-bar ::t 62 true)) "nothing after the last bar")))))
+
+(deftest live-leaves-are-the-bars-voice-by-voice
+  (let [bars   (live 3 1)
+        _      (cp/live-start ::t 62 :dorian 3 1 1)
+        ask    (fn [part onset]
+                 (cp/live-leaf ::t part onset (nth dorian onset) (if (>= onset 9) 1 0)))
+        leaves (vec (for [o (range (count dorian))]
+                      (vec (for [p (range 3)] (ask p o)))))]
+    (is (= (map #(map (comp :pitches first) %) bars)
+           (map #(map :pitches %) leaves)))
+    (is (= [] (cp/live-leaf ::t 0 (count dorian) 62 1)) "[] ends the voice")
+    (testing "a voice back at onset 0 starts the piece over"
+      (is (= (ask 0 0) (first (first leaves))))
+      (is (= (ask 0 0) (first (first leaves))) "and may ask twice as it starts"))))
+
+(deftest live-refuses-what-it-cannot-do
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"kind is 1, 2, 3 or 5"
+                        (cp/live-start ::t 62 :dorian 2 4 1)))
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no live counterpoint"
+                        (cp/live-bar ::nobody 62 false)))
+  (cp/live-start ::t 62 :dorian 2 1 1)
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"MIDI number" (cp/live-bar ::t nil false))))

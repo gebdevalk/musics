@@ -215,6 +215,56 @@ followed by a step, broken ties in the 4th kind, perfect consonances on
 downbeats, more than three parallel thirds or sixths in a row. The
 penalty only chooses among solutions; it never rejects one.
 
+## Live: a bar at a time
+
+`counterpoint` needs the whole cantus: it can go back to any bar. The live
+version writes each bar as its cantus note arrives, and what is written has
+sounded, so it cannot go back.
+
+```clojure
+(cp/live-start :lc 62 :dorian 3 1 1)  ; name final mode voices kind seed
+(cp/live-bar :lc 62 false)            ; a seq of leaves for each voice
+(cp/live-bar :lc 65 false)
+(cp/live-bar :lc 64 true)             ; closing: the cadence
+(cp/live-bar :lc 62 true)             ; the final: the last bar
+(cp/live-broken :lc)                  ; [{:rule :final-chord :bar 3} …]
+```
+
+In mu a voice that is a function of onset asks for one leaf at a time
+(`live-leaf`), and the cantus and the closing are settings, changed while it
+plays:
+
+```
+"counterpoint.jeppesen" reqalgo
+62 :cantus T!  0 :ending T!
+:lc 62 :dorian 3 1 1 jeppesen/live-start drop
+: cp ( $onset $part -- leaf ) :lc $part $onset :cantus :ending jeppesen/live-leaf ;
+!tempo:120 1 drop
+0 'cp :sop ->  1 'cp :ten ->  2 'cp :bass ->
+65 :cantus T!                  // the note of the next bar, and so on
+1 :ending T!  64 :cantus T!    // the bar before the final
+62 :cantus T!
+```
+
+A bar is written when the engine asks for it, a lookahead before it sounds: a
+note set later than that is heard a bar on. A cantus note that is not changed
+is repeated. `[]` after the final ends the voices.
+
+For each bar a few solutions are searched, some on their own and some together
+with a next bar for the two likeliest next cantus notes (a step down, a step
+up). The one most of those notes can follow is taken, then the one with the
+fewest penalties; the bar before the last is searched together with the last.
+When no bar keeps every rule, each voice takes the note that breaks fewest, and
+`live-broken` says which.
+
+What this costs, against the whole-cantus search, which keeps every rule: over
+24 runs on the dorian cantus of the tests (2 to 4 voices, kinds 1, 2, 3, 5) a
+run of eleven bars breaks one rule on average, mostly a dissonance or the
+final chord. A bar takes about 20 ms, the slowest a quarter of a second. The
+4th kind is refused: its tie into a bar has to be made before that bar is
+asked for. The voices lie for a cantus from a step below its final to a fifth
+above; with 2 voices the cantus is the lower one, with 3 or 4 the tenor.
+
 ## Limits
 
 - Voices never cross (Jeppesen allows it briefly); this also keeps "the

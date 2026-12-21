@@ -114,7 +114,9 @@
            (= k 5)  (if first?
                       (rand/shuffle rng [[[4 :rest] [4]] [[4 :rest] [2] [2]]])
                       (rand/shuffle rng florid-bars)))
-         (filter #(ties-ok? st p b %)))))
+         (filter #(ties-ok? st p b %))
+         ;; live, a note that has sounded can't be tied to the next bar any more
+         (remove #(and (:live? ctx) (= :tied (second (first %))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Search
@@ -453,3 +455,185 @@
         (:voices (counterpoint {:cantus (vec cantus) :voices voices :kind kind :seed seed
                                 :cantus-in (when (not= :auto cantus-in) cantus-in)
                                 :mode (when (not= :auto mode) mode)}))))
+;; ---------------------------------------------------------------------------
+;; Live: a bar at a time
+;; ---------------------------------------------------------------------------
+
+(def ^:private sessions
+  "Name -> a live counterpoint (live-start), an atom."
+  (atom {}))
+
+(def ^:private live-tries 4)
+(def ^:private live-budget 600)
+
+(defn- fresh [{:keys [final mode voices kind seed]}]
+  (let [;; the compass a cantus on this final is taken to move in, for the voices' ranges
+        span [(- final 2) (+ final 7) final]
+        ctx  (context {:cantus span :voices voices :kind kind :mode mode
+                       :cantus-in (when (< 2 voices) :tenor)})]
+    {:ctx (assoc ctx :live? true :budget live-budget)
+     :st {} :bars 0 :done? false :broken [] :reached {} :seed seed}))
+
+(defn live-start
+  "Start (or start over) the live counterpoint `name`, written a bar at a time
+   as its cantus comes: `final` the MIDI note the cantus will end on, `mode`
+   (:dorian ...), `voices` 2-4 with the cantus, `kind` 1, 2, 3 or 5 for the
+   top added voice (the 4th kind needs the next bar before this one sounds),
+   `seed`."
+  [name final mode voices kind seed]
+  (when-not (#{1 2 3 5} kind)
+    (throw (ex-info "counterpoint: live, the kind is 1, 2, 3 or 5" {:kind kind})))
+  (let [opts {:final final :mode mode :voices voices :kind kind :seed seed}]
+    (swap! sessions assoc name (atom (assoc (fresh opts) :opts opts)))
+    name))
+
+(defn- session [name]
+  (or (@sessions name)
+      (throw (ex-info (str "counterpoint: no live counterpoint " name ", start it with live-start") {}))))
+
+(defn- cantus-event [ctx b m]
+  (let [cands (iv/candidates (:m (:final ctx)) (:mode ctx) [m m])]
+    {:n (or (first cands) {:m m :d (:d (iv/note (:ks ctx) (dec m)))})
+     :on (* 8 b) :len 8 :bar b}))
+
+(defn- solve-bars
+  "st with bars bs of the added voices filled without breaking a rule, or nil."
+  [ctx st bs budget seed]
+  (let [ctx (assoc ctx :budget budget :steps (atom 0) :rng (doto (atom nil) (rcore/seed! seed)))]
+    (some-> (first (run 1 [q] (searcho ctx st (for [b bs p (order (:parts ctx))] [b p]) q))) deref)))
+
+(defn- neighbours
+  "The cantus notes likeliest to follow m: a step down and a step up in the mode."
+  [ctx m]
+  (let [ms (map :m (iv/candidates (:m (:final ctx)) (:mode ctx) [(- m 2) (+ m 2)]))]
+    (remove nil? [(first (sort > (filter #(< % m) ms))) (first (sort (filter #(> % m) ms)))])))
+
+(defn- with-bar
+  "st plus bar b of from, placed again so that what each note still has to
+   do is judged against st alone."
+  [ctx st from b]
+  (reduce (fn [st p]
+            (reduce (fn [st e] (second (r/violations ctx st p (dissoc e :dis) false)))
+                    st
+                    (filter #(= b (:bar %)) (get from p))))
+          st
+          (order (:parts ctx))))
+
+(defn- candidates
+  "[solutions for bar b, the cantus notes that may follow]. Some are found on
+   their own, some together with a next bar for each of those notes, so the
+   search can go back into bar b to make the next one possible; the bar
+   before the last is found with the last, on the final."
+  [ctx ci st b m seed]
+  (let [nexts (if (= (+ b 2) (:n ctx)) [(:m (:final ctx))] (when (> (:n ctx) (inc b)) (neighbours ctx m)))
+        with  (fn [m'] (update st ci conj (cantus-event ctx (inc b) m')))
+        alone (keep #(solve-bars ctx st [b] live-budget (+ seed %)) (range live-tries))
+        ;; the cadence is where a search most often finds nothing: try harder there
+        [tries budget] (if (= (+ b 2) (:n ctx)) [3 4000] [1 (* 3 live-budget)])
+        pairs (for [m' nexts
+                    i  (range tries)
+                    :let [both (solve-bars ctx (with m') [b (inc b)] budget (+ seed i))]
+                    :when both]
+                (with-bar ctx st both b))]
+    [(distinct (concat alone pairs)) nexts]))
+
+(defn- ahead
+  "How many of nexts leave st a next bar."
+  [ctx ci st b nexts seed]
+  (count (for [m' nexts
+               :when (solve-bars ctx (update st ci conj (cantus-event ctx (inc b) m')) [(inc b)]
+                                 ;; the last bar is worth the longest look
+                                 (if (= (+ b 2) (:n ctx)) 2000 live-budget) seed)]
+           m')))
+
+(defn- forced-bar
+  "A bar that breaks as few rules as it can, a whole note a voice, and the
+   rules it breaks -- for when no bar keeps them all."
+  [ctx st b]
+  (reduce (fn [[st broken] p]
+            (let [prev  (some-> (r/last-attack st p) :n :m)
+                  tried (for [n (get-in ctx [:parts p :cands])
+                              :let [ctx' (assoc ctx :steps (atom 0))
+                                    [vs st'] (r/violations ctx' st p {:n n :on (* 8 b) :len 8 :bar b})]]
+                          [(count vs) (if prev (abs (- (:m n) prev)) 0) st' vs])
+                  [_ _ st' vs] (first (sort-by (fn [[c d]] [c d]) tried))]
+              [st' (into broken (map #(assoc % :bar b) vs))]))
+          [st []]
+          (order (:parts ctx))))
+
+(defn- next-bar
+  "session with one more bar: the cantus note m, and against it the best of a
+   few solutions -- one the likely next notes can follow, then the fewest
+   penalties. ending? says the cantus is closing: the bar with m the final is
+   the last, the one before it the cadence."
+  [{:keys [ctx st bars seed] :as s} m ending?]
+  (let [b    bars
+        last? (and ending? (= (mod m 12) (mod (:m (:final ctx)) 12)))
+        ctx  (assoc ctx :n (cond last? (inc b) ending? (+ b 2) :else (+ b 1000)))
+        ci   (first (keep-indexed #(when (:cantus? %2) %1) (:parts ctx)))
+        st   (update st ci (fnil conj []) (cantus-event ctx b m))
+        [found nexts] (candidates ctx ci st b m (+ seed (* 100 b)))
+        best (first (sort-by (fn [st'] [(- (ahead ctx ci st' b nexts seed))
+                                        (r/penalty ctx st')])
+                             found))
+        [st' broken] (if best [best []] (forced-bar ctx st b))]
+    (assoc s :st st' :bars (inc b) :done? (boolean last?) :broken (into (:broken s) broken))))
+
+(defn- leaf [e]
+  (let [dur (/ (:len e) 8)]
+    (if (:n e)
+      (d/pitched nil nil dur [(:m (:n e))])
+      (d/rest* nil nil dur))))
+
+(defn- heed
+  "ending as mu gives it: a flag or a number, a key nobody set being no."
+  [ending]
+  (not (contains? #{nil false 0} (if (keyword? ending) nil ending))))
+
+(defn- note-of [m]
+  (when-not (number? m)
+    (throw (ex-info (str "counterpoint: the cantus note is a MIDI number, got " m " -- 62 :cantus T! sets it") {})))
+  (long m))
+
+(defn live-bar
+  "The next bar of the live counterpoint `name` against the cantus note `note`:
+   a seq of leaves for each voice, top to bottom -- or [] after the last bar.
+   `ending` true (or 1) once the cantus closes: its final is then the last bar."
+  [name note ending]
+  (let [a (session name)]
+    (locking a
+      (if (:done? @a)
+        []
+        (let [s (reset! a (next-bar @a (note-of note) (heed ending)))
+              b (dec (:bars s))]
+          (vec (for [p (range (:nv (:ctx s)))]
+                 (mapv leaf (filter #(= b (:bar %)) (get (:st s) p))))))))))
+
+(defn live-leaf
+  "For a voice that is a function of onset: the leaf of voice `part` (0 the
+   top) at `onset`, the bar it is in written when the first voice reaches it,
+   against the cantus note `note` as it is then; [] after the last bar, which
+   ends the voice. A voice that asks for onset 0 again after playing on starts
+   the piece over.
+
+     : cp ( $onset $part -- leaf ) :lc $part $onset :cantus :ending jeppesen/live-leaf ;"
+  [name part onset note ending]
+  (let [a (session name)]
+    (locking a
+      ;; a voice asks for onset 0 twice as it starts, so only one that got
+      ;; further and is back at 0 has been started again
+      (when (and (zero? onset) (pos? (get (:reached @a) part 0)))
+        (reset! a (assoc (fresh (:opts @a)) :opts (:opts @a))))
+      (swap! a update-in [:reached part] (fnil max 0) onset)
+      (let [b (long onset)]
+        (while (and (<= (:bars @a) b) (not (:done? @a)))
+          (reset! a (next-bar @a (note-of note) (heed ending))))
+        ;; = and not ==, which here is core.logic's unification
+        (if-let [e (first (filter #(= (* 8 b) (:on %)) (get (:st @a) part)))]
+          (leaf e)
+          [])))))
+
+(defn live-broken
+  "The rules the live counterpoint `name` had to break so far, with their bars."
+  [name]
+  (mapv #(select-keys % [:rule :bar]) (:broken @(session name))))

@@ -4474,3 +4474,13 @@ lines itself (`Completion_heads_engraver`), so the writer keeps no bars.
 
 The word does not sound anything: listening is what `->` is for, and a file
 should not take as long to write as the piece takes to play.
+
+## 2026-12-20: live counterpoint is its own entry, one bar at a time
+
+`live-bar` and `live-leaf` sit beside `counterpoint` and share its rules and
+search; `counterpoint` is unchanged, because with the whole cantus it can go
+back, and keeps every rule. Live, a sounded bar is fixed, so the search looks
+one bar ahead over guessed cantus notes and, when nothing keeps every rule,
+breaks as few as it can rather than stopping: a silent voice is worse than a
+dissonance. Waiting a bar (writing bar n when n+1 is known) would break fewer,
+but then the accompaniment trails the cantus.
