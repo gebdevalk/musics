@@ -324,7 +324,7 @@
                    sym   (symbol (str "musics.algo." n))
                    fns   (when (not= mode "categories")
                            (try (core/require sym)
-                                (->> (ns-publics sym) (filter (fn [[_ v]] (fn? @v))) (map key) sort)
+                                (->> (ns-publics sym) (filter (fn [[_ v]] (and (fn? @v) (core/not (:macro (meta v)))))) (map key) sort)
                                 (catch Throwable _ ::fails)))
                    as    (when-let [a (aliases sym)] (str " (as " a "/)"))]]
        (when (not= mode "flat")

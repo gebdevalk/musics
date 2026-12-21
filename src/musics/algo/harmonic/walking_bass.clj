@@ -216,7 +216,7 @@
                                   (when (and (integer? at) (< at total)) ["|"])))
                           notes lens (rest (reductions + 0 lens))))))
 
-(defn flats?
+(defn- flats?
   "Were chords written with flats and no sharps?"
   [chords]
   (let [t (str/join (keep :token chords))]

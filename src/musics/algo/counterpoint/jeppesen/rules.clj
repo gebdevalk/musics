@@ -24,7 +24,7 @@
 ;; Reading the score
 ;; ---------------------------------------------------------------------------
 
-(defn sounding
+(defn- sounding
   "The event of part p sounding at time t, or nil."
   [st p t]
   (let [evs (get st p)]
@@ -35,9 +35,9 @@
                 (< (+ (:on e) (:len e)) t) nil
                 :else (recur (dec i))))))))
 
-(defn note-at [st p t] (:n (sounding st p t)))
+(defn- note-at [st p t] (:n (sounding st p t)))
 
-(defn attack? [e] (and (:n e) (not (:tied? e))))
+(defn- attack? [e] (and (:n e) (not (:tied? e))))
 
 (defn last-attack
   "The last event of p that struck a note (a tie's start), or nil."
@@ -47,10 +47,10 @@
       (when (>= i 0)
         (let [e (nth evs i)] (if (attack? e) e (recur (dec i))))))))
 
-(defn attacks [st p] (filterv attack? (get st p)))
+(defn- attacks [st p] (filterv attack? (get st p)))
 
 (defn- kind [ctx p] (get-in ctx [:parts p :kind]))
-(defn cantus? [ctx p] (= :cantus (kind ctx p)))
+(defn- cantus? [ctx p] (= :cantus (kind ctx p)))
 
 (defn- resting?
   "Part p rests at t: a rest event, or (not placed yet) the half rest a
@@ -156,7 +156,7 @@
 
 (defn- v [rule e & {:as more}] (merge {:rule rule :bar (inc (:bar e)) :on (:on e)} more))
 
-(defn melodic-violations
+(defn- melodic-violations
   "Rules of a single seq, for attack e of added part p."
   [ctx st p e]
   (let [prev  (attacks st p)

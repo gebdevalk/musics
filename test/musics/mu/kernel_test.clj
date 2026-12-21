@@ -248,6 +248,11 @@
     (is (re-find #"(?m)^counterpoint\.imitation: " (out "'counterpoint 'flat algos")) "a branch, then a mode")
     (is (not (re-find #"(?m)^\s*[\w.-]+:" (out "'counterpoint 'categories algos"))) "categories has no functions, so no colons")
     (is (re-find #"(?m)^  jeppesen:\n    ->mus\n" (out "'jeppesen 'list algos")))
+    (let [l (out "'rng 'list algos")]
+      (is (re-find #"(?m)^    seed!\n" l))
+      (is (not (re-find #"with-seed" l)) "a macro is not a function to call"))
+    (let [l (out "'jeppesen 'flat algos")]
+      (is (not (re-find #"ficta-rules|imperfect\?|melodic-violations|sounding" l)) "helpers are private, so not listed"))
     (is (re-find #"no group or namespace of algorithms called nothing" (:error (run "'nothing algos")))))
   (let [f (java.io.File/createTempFile "mu-test" ".mus")]
     (spit f "[loaded: c4 d e]")
