@@ -254,6 +254,43 @@
     (when (seq others)
       (println "also, qualified (pitch/lorenz) or after \"pitch\" use:" (str/join " " others)))))
 
+(defn- algo-names
+  "The names reqalgo takes, one for each namespace under musics/algo on the
+   classpath (a directory or a jar), sorted: rhythmic.pattern, bridge, …"
+  []
+  (let [root "musics/algo/"
+        urls (enumeration-seq (.getResources (.getContextClassLoader (Thread/currentThread)) "musics/algo"))
+        paths (mapcat (fn [^java.net.URL u]
+                        (case (.getProtocol u)
+                          "file" (let [dir (io/file u)]
+                                   (for [^java.io.File f (file-seq dir) :when (str/ends-with? (.getName f) ".clj")]
+                                     (str/replace (str (.relativize (.toPath dir) (.toPath f))) java.io.File/separator "/")))
+                          "jar"  (let [jar (.getJarFile ^java.net.JarURLConnection (.openConnection u))]
+                                   (for [en (enumeration-seq (.entries jar))
+                                         :let [n (.getName ^java.util.jar.JarEntry en)]
+                                         :when (and (str/starts-with? n root) (str/ends-with? n ".clj"))]
+                                     (subs n (count root))))
+                          nil))
+                      urls)]
+    (->> paths
+         (map #(-> % (str/replace #"\.clj$" "") (str/replace "/" ".") (str/replace "_" "-")))
+         (remove #(str/ends-with? % "-test"))   ; the tests share the classpath under lein
+         distinct sort)))
+
+(defn algos!
+  "List the algorithms: each namespace of musics.algo as reqalgo takes it, with
+   its functions (a namespace not loaded yet is loaded to read them)"
+  []
+  (let [aliases (into {} (map (fn [[a s]] [s a])) (:required @e/state))]
+    (doseq [n (algo-names)
+            :let [sym (symbol (str "musics.algo." n))
+                  fns (try (core/require sym)
+                           (->> (ns-publics sym) (filter (fn [[_ v]] (fn? @v))) (map key) sort)
+                           (catch Throwable _ ::fails))]]
+      (println (str n (when-let [a (aliases sym)] (str " (as " a "/)")) ":")
+               (if (= fns ::fails) "does not load" (str/join " " fns)))))
+  (println "\"name\" reqalgo makes one's functions words; \"name\" see after that says what one takes"))
+
 (defn see!
   "Show a word: its stack effect and what it does -- see dup, or
    \"dup\" see, 'dup see, '[R] see"

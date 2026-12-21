@@ -231,6 +231,9 @@
   (is (= [1] (:ok (run "\"song\" use" "tune"))))
   (is (str/includes? (out "\"tune\" see") ": tune 1 ;"))
   (is (str/includes? (out "words") "kernel:"))
+  (let [t (out "algos")]
+    (is (re-find #"(?m)^rhythmic\.pattern.*: .*euclid" t) "every algo namespace with its functions")
+    (is (not (re-find #"-test:" t)) "the test namespaces are not algorithms"))
   (let [f (java.io.File/createTempFile "mu-test" ".mus")]
     (spit f "[loaded: c4 d e]")
     (is (str/includes? (out (pr-str (.getPath f)) " load") ":loaded"))
