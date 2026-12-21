@@ -8,6 +8,7 @@
             [musics.lilypond :as ly]
             [musics.mu.eval :as e]
             [musics.mu.library]
+            [musics.mu.material :as mat]
             [musics.mu.value :as v]))
 
 (defn- written [mus]
@@ -78,10 +79,28 @@
     (set (for [ev (ev/events tree root-id) :when (= :note (:kind ev))]
            [(:onset ev) (:pitches ev)]))))
 
+(defn- sounded-by-mu
+  "sounded, for text that is mu input (a converted file's variables are `:=`
+   bindings, which only mu runs)."
+  [text]
+  (swap! e/state assoc :stack [])
+  (let [{:keys [ok error]} (e/eval-input text)]
+    (is (nil? error) (str error))
+    (set (for [ev (mat/events (first ok)) :when (= :note (:kind ev))]
+           [(:onset ev) (:pitches ev)]))))
+
 (deftest the-file-reads-back-as-the-same-music
   (let [mus  "{[!key:D.major C#5/4 D5/8 E5/8 3:2[F#5/8 G5 A5] B5/1\\fermata] [D3/2 A2/2 D3/1\\fermata]}"
         back (ly-import/ly-text->mus-text (:text (written mus)))]
-    (is (= (sounded mus) (sounded back)) back)))
+    (is (= (sounded mus) (sounded-by-mu back)) back)))
+
+(deftest each-voice-is-a-variable-of-its-own
+  (let [text (:text (written "{[C5/1] [C4/1] [C3/1]}"))]
+    (is (= ["voiceA" "voiceB" "voiceC"] (map second (re-seq #"(?m)^(voice[A-Z]+) = \{" text)))
+        "defined before the score, in score order")
+    (is (= ["voiceA" "voiceB" "voiceC"] (map second (re-seq #"\\new Staff \\(voice[A-Z]+)" text)))
+        "and the staves use them")
+    (is (< (.indexOf ^String text "voiceC = {") (.indexOf ^String text "\\score")))))
 
 (deftest lilypond-takes-it
   (when (.canExecute (io/file "/usr/bin/lilypond"))

@@ -253,15 +253,29 @@
                 (conj (or out []) w))))
           nil words))
 
-(defn- staff [events end holds tempo? warn!]
-  (str "    \\new Staff"
-       (some->> (instrument events) (format " \\with { instrumentName = \"%s\" }"))
-       " {\n"
-       "      \\clef " (clef (mean-pitch events)) "\n"
-       (str/join (map #(str "      " % "\n")
-                      (lines (tuplet-groups (voice-items events end holds tempo? warn!)))))
-       "      \\bar \"|.\"\n"
-       "    }\n"))
+(defn- var-name
+  "The LilyPond variable of the i-th voice: voiceA, voiceB … voiceZ, voiceAA …
+   (a variable's name is letters only)."
+  [i]
+  (str "voice" (loop [i i out ()]
+                 (let [out (cons (char (+ 65 (mod i 26))) out)]
+                   (if (< i 26) (apply str out) (recur (dec (quot i 26)) out))))))
+
+(defn- staff
+  "[definition use] of one voice: its music is a variable of its own, set
+   before the score, so that a reader finds each voice as a block of its own
+   (mu loads a .ly file part by part when the parts are separate)."
+  [var path events end holds tempo? warn!]
+  [(str "% " (pr-str path) "\n"
+        var " = {\n"
+        "  \\clef " (clef (mean-pitch events)) "\n"
+        (str/join (map #(str "  " % "\n")
+                       (lines (tuplet-groups (voice-items events end holds tempo? warn!)))))
+        "  \\bar \"|.\"\n"
+        "}\n\n")
+   (str "    \\new Staff"
+        (some->> (instrument events) (format " \\with { instrumentName = \"%s\" }"))
+        " \\" var "\n")])
 
 (defn ->ly
   "{:text :warnings} for events read with :written? true: the LilyPond text of
@@ -279,13 +293,15 @@
                       (sort-by (fn [[path es]] [(- (mean-pitch es)) path])))
         end      (reduce max 0 (map #(+ (:at %) (d/part-duration (:written %))) noted))]
     (when (empty? voices) (warn! "there is no note to write"))
-    {:text (str "\\version \"2.24.0\"\n\n"
-                "\\score {\n  <<\n"
-                (str/join (map-indexed (fn [i [_ es]] (staff es end (holds noted) (zero? i) warn!)) voices))
-                "  >>\n"
-                ;; LilyPond splits a note over a bar line itself
-                "  \\layout {\n    \\context {\n      \\Voice\n"
-                "      \\remove Note_heads_engraver \\consists Completion_heads_engraver\n"
-                "      \\remove Rest_engraver \\consists Completion_rest_engraver\n"
-                "    }\n  }\n}\n")
-     :warnings @warnings}))
+    (let [staves (vec (map-indexed (fn [i [path es]] (staff (var-name i) path es end (holds noted) (zero? i) warn!)) voices))]
+      {:text (str "\\version \"2.24.0\"\n\n"
+                  (str/join (map first staves))
+                  "\\score {\n  <<\n"
+                  (str/join (map second staves))
+                  "  >>\n"
+                  ;; LilyPond splits a note over a bar line itself
+                  "  \\layout {\n    \\context {\n      \\Voice\n"
+                  "      \\remove Note_heads_engraver \\consists Completion_heads_engraver\n"
+                  "      \\remove Rest_engraver \\consists Completion_rest_engraver\n"
+                  "    }\n  }\n}\n")
+       :warnings @warnings})))

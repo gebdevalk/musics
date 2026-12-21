@@ -357,7 +357,7 @@ followed by nothing, a duration or `*n`.
   for `R!`; its bindings and definitions stay. `.ly`, `.abc` and `.gmn`
   are converted first. `x "x.mid" render` writes a MIDI file,
 and `x "x.ly" tolilypond` the same performance as a LilyPond score, without
-playing it: a staff for each voice, the highest first, repeats written out,
+playing it: a staff for each voice, the highest first, each voice a variable of its own (`voiceA` …) so the file loads back in parts, repeats written out,
 pitches as they sound and lengths as written (a fermata or a trill stays a
 mark). A finite piece is written whole (`render` stops
 at an hour). Endless music takes the seconds to write before the word. Left out:
