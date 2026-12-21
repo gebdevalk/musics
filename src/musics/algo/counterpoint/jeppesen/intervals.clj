@@ -63,7 +63,7 @@
   [ks n]
   (mod (nth (el/key-pitches ks) n) 12))
 
-(defn ficta-rules
+(defn- ficta-rules
   "[degree semitones where] for each alteration mode allows on the key
    ks: the raised leading tone in a cadence (dorian, mixolydian,
    aeolian, minor), the lowered sixth of dorian and fourth of lydian
@@ -124,7 +124,7 @@
 (def imperfect #{:m3 :M3 :m6 :M6})
 
 (defn perfect?    [a b] (contains? perfect (quality a b)))
-(defn imperfect?  [a b] (contains? imperfect (quality a b)))
+(defn- imperfect?  [a b] (contains? imperfect (quality a b)))
 (defn consonant?
   "Consonant over the bass: perfect or imperfect (the fourth is not)."
   [a b]

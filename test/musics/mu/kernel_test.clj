@@ -231,6 +231,29 @@
   (is (= [1] (:ok (run "\"song\" use" "tune"))))
   (is (str/includes? (out "\"tune\" see") ": tune 1 ;"))
   (is (str/includes? (out "words") "kernel:"))
+  (let [t (out "algos")]
+    (is (re-find #"(?m)^rhythmic\n(  .*\n)*  pattern.*: .*euclid" t) "a namespace and its functions under its group, indented by two")
+    (is (re-find #"(?m)^    intervals: " t) "a group inside a group goes one level deeper")
+    (is (re-find #"(?m)^rhythmic\.pattern.*: .*euclid" (out "'flat algos")) "flat: the full name, a line each")
+    (is (re-find #"(?m)^  pattern:\n    bits\n(    .*\n)*    euclid\n" (out "'list algos")) "list: a function to a line, below its namespace")
+    (let [nm (out "'categories algos")]
+      (is (re-find #"(?m)^  pattern\n" nm) "names: the namespaces alone")
+      (is (not (re-find #"euclid" nm))))
+    (is (not (re-find #"-test:" t)) "the test namespaces are not algorithms"))
+  (testing "a branch shows only what is under it, with its groups above"
+    (let [j (out "'jeppesen algos")]
+      (is (re-find #"(?m)^counterpoint\n  jeppesen: " j))
+      (is (re-find #"(?m)^    intervals: " j) "the namespaces below it too")
+      (is (not (re-find #"(?m)imitation|^rhythmic" j))))
+    (is (re-find #"(?m)^counterpoint\.imitation: " (out "'counterpoint 'flat algos")) "a branch, then a mode")
+    (is (not (re-find #"(?m)^\s*[\w.-]+:" (out "'counterpoint 'categories algos"))) "categories has no functions, so no colons")
+    (is (re-find #"(?m)^  jeppesen:\n    ->mus\n" (out "'jeppesen 'list algos")))
+    (let [l (out "'rng 'list algos")]
+      (is (re-find #"(?m)^    seed!\n" l))
+      (is (not (re-find #"with-seed" l)) "a macro is not a function to call"))
+    (let [l (out "'jeppesen 'flat algos")]
+      (is (not (re-find #"ficta-rules|imperfect\?|melodic-violations|sounding" l)) "helpers are private, so not listed"))
+    (is (re-find #"no group or namespace of algorithms called nothing" (:error (run "'nothing algos")))))
   (let [f (java.io.File/createTempFile "mu-test" ".mus")]
     (spit f "[loaded: c4 d e]")
     (is (str/includes? (out (pr-str (.getPath f)) " load") ":loaded"))

@@ -52,7 +52,7 @@
 
 ;; A voice's state -- musics.engine's per-voice atoms, as one map:
 ;; {:repo :path :algo :t :onset :bar :bar-pos :marks :partial-pending?
-;;  :cutover}
+;;  :cutover :written? :extra}
 ;; Every walk fn takes it plus a continuation k (state -> seq of what
 ;; comes after) and returns a lazy seq, so a long piece never grows the
 ;; stack and an endless one is never walked past what is read.
@@ -179,17 +179,54 @@
   [midi pos dur]
   (-> midi (swung pos dur) (grooved pos dur) (accented pos dur)))
 
+;; A voice read for notation has its onset moved on by the time its fermatas add,
+;; but a mark written after them (a meter, a key, a tempo) stands at the place
+;; it was written: the context is sampled there, not at the onset.
+(defn- written-place [st] (- (:onset st) (:extra st 0)))
+
+(defn- as-written
+  "parts, what orn/expand made of leaf, the first marked with leaf as it was
+   written and the time the expansion adds (a fermata), the others as parts of
+   it -- only when the voice is read for notation (:written?)."
+  [parts leaf st]
+  (if-not (:written? st)
+    parts
+    (let [[p & more] parts
+          extra (- (reduce + 0 (map d/part-duration parts)) (d/part-duration leaf))]
+      (when p
+        (cons (assoc p :written {:leaf leaf :extra extra})
+              (map #(assoc % :written :more) more))))))
+
+(defn- note-down
+  "[st' event] with what notation needs of part: the leaf as written, :at its
+   onset without the time fermatas added before it, the key and tempo there,
+   and :shift, the semitones its pitch plays from the written one."
+  [event part chain st]
+  (let [w (:written part)]
+    (cond
+      (not (:written? st)) [st event]
+      (= :more w)          [st event]
+      :else
+      (let [{:keys [leaf extra] :or {leaf part extra 0}} w
+            {:keys [key tempo]} (r/notation-context part chain (written-place st))]
+        [(update st :extra (fnil + 0) extra)
+         (assoc event :written leaf :at (- (:onset st) (:extra st 0))
+                :key key :tempo tempo
+                :shift (if-let [p (first (:pitches part))] (- (first (:pitches event)) p) 0))]))))
+
 (defn- fire
   "One leaf/rest/drum: its event, the voice moved past it, its bars."
   [part chain st k]
-  (if-let [midi (r/resolve-event {:part part :ctx-chain chain} nil (:t st) (:onset st))]
+  (if-let [midi (r/resolve-event {:part part :ctx-chain chain} nil (:t st) (written-place st))]
     (let [dur       (d/part-duration part)
           pos       (cond-> (:bar-pos st)
                       (and (:partial-pending? st) (:partial midi))
                       (+ (- (el/meter-bar-length (:meter midi)) (:partial midi))))
-          [st' bars] (advance-bar (-> st (update :t + (:dur-secs midi)) (update :onset + dur))
+          [noted event] (note-down (merge (felt midi pos dur) (at st (cond (d/pitched? part) :note (and (d/drum? part) (not (:held part))) :drum :else :rest)))
+                                   part chain st)
+          [st' bars] (advance-bar (-> noted (update :t + (:dur-secs midi)) (update :onset + dur))
                                   dur (:meter midi) (:partial midi))]
-      (cons (merge (felt midi pos dur) (at st (cond (d/pitched? part) :note (and (d/drum? part) (not (:held part))) :drum :else :rest)))
+      (cons event
             (lazy-seq (concat bars (lazy-seq (k (reduce #(boundary %1 (:n %2) :enter) st' bars)))))))
     (k st)))
 
@@ -204,7 +241,7 @@
   [parts chain st k]
   (if-let [parts (seq parts)]
     (concat (keep (fn [p]
-                    (when-let [midi (r/resolve-event {:part p :ctx-chain chain} nil (:t st) (:onset st))]
+                    (when-let [midi (r/resolve-event {:part p :ctx-chain chain} nil (:t st) (written-place st))]
                       (merge (felt midi (:bar-pos st) (d/part-duration p)) (at st :drum))))
                   (butlast parts))
             (fire (last parts) chain st k))
@@ -213,9 +250,11 @@
 (defn- merge-branches
   "The branches' streams (each ending in one ::end event carrying its
    final state), merged by :t -- ties go to the earlier branch -- then
-   (k st) with st moved to where the branch that ends last stopped."
+   (k st) with st moved to where the branch that ends last stopped. Its
+   written place (:onset less :extra) is the furthest any branch wrote, so
+   no voice is written over itself after them."
   [st streams k]
-  (letfn [(step [ss last-out]
+  (letfn [(step [ss last-out written]
             (lazy-seq
              (let [ss (mapv seq ss)
                    i  (reduce (fn [best i]
@@ -225,16 +264,20 @@
                (cond
                  (nil? i)
                  (k (if last-out
-                      (merge st (select-keys last-out [:t :onset :bar :bar-pos :marks :partial-pending?]))
+                      (cond-> (merge st (select-keys last-out [:t :onset :bar :bar-pos :marks :partial-pending?]))
+                        written (assoc :extra (- (:onset last-out) written)))
                       st))
 
                  (= ::end (:kind (first (ss i))))
                  (let [out (:state (first (ss i)))]
                    (step (assoc ss i nil)
-                         (if (or (nil? last-out) (> (:t out) (:t last-out))) out last-out)))
+                         (if (or (nil? last-out) (> (:t out) (:t last-out))) out last-out)
+                         (if (:written? st)
+                           (max (or written 0) (- (:onset out) (:extra out 0)))
+                           written)))
 
-                 :else (cons (first (ss i)) (step (update ss i rest) last-out))))))]
-    (step (vec streams) nil)))
+                 :else (cons (first (ss i)) (step (update ss i rest) last-out written))))))]
+    (step (vec streams) nil nil)))
 
 (declare walk-node walk-form)
 
@@ -391,14 +434,15 @@
   (cond
     (d/pitched? part)
     (let [part (r/rekey part chain (:onset st))]
-      (fire-all (mapcat #(if (:slide-to %)
-                           (orn/slide % (r/key-at % chain (:onset st)))
-                           (orn/expand % chain))
+      (fire-all (mapcat #(as-written (if (:slide-to %)
+                                       (orn/slide % (r/key-at % chain (:onset st)))
+                                       (orn/expand % chain))
+                                     % st)
                         (apply-wall st chain [part]))
                 chain st k))
 
     (d/rest? part)
-    (fire-all (mapcat #(orn/expand % chain) (apply-wall st chain [part])) chain st k)
+    (fire-all (mapcat #(as-written (orn/expand % chain) % st) (apply-wall st chain [part])) chain st k)
 
     (or (d/drum? part) (d/skeleton? part))
     (fire-all (apply-wall st chain [part]) chain st k)
@@ -519,10 +563,10 @@
    included. cutover (st id phase) -> st', if given, sees every
    boundary as it is computed: a section's :enter/:exit (id its id), a
    bar (id its number, :enter), a mark (id [:mark count n], :enter)."
-  [repo form & {:keys [path algo cutover] :or {path [:TA]}}]
+  [repo form & {:keys [path algo cutover written?] :or {path [:TA]}}]
   (let [repo  (compose/live-repo repo)
         chain (if-let [root (:context (get repo :ROOT))] [root] [])
-        st    {:repo repo :path path :algo algo :cutover cutover
+        st    {:repo repo :path path :algo algo :cutover cutover :written? written?
                :t 0.0 :onset 0 :bar 1 :bar-pos 0 :marks {} :partial-pending? true}]
     (cons (voice-event st :start)
           (lazy-seq (walk-form form chain st (fn [st'] (list (voice-event st' :end))))))))
@@ -531,10 +575,10 @@
   "The lazy, time-ordered events (play form) or (play form :algo name)
    would perform against repo (a map, or an atom such as
    (musics.repo/registry)) -- see the ns docstring."
-  [repo form & {:keys [algo]}]
+  [repo form & {:keys [algo written?]}]
   (let [repo (compose/live-repo repo)]
     (merge-branches {:t 0.0}
-                    (map (fn [id [f a]] (voice-events repo f :path [id] :algo a))
+                    (map (fn [id [f a]] (voice-events repo f :path [id] :algo a :written? written?))
                          (compose/track-ids)
                          (compose/top-level-voices repo form algo))
                     (constantly nil))))

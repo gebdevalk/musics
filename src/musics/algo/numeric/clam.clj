@@ -45,7 +45,7 @@
 ;; Search — every attempt passed to on-try
 ;; ============================================================
 
-(defn search
+(defn- search
   [x y R R0 t0 on-try & {:keys [max-jumps max-time]
                          :or {max-jumps default-max-jumps
                               max-time default-max-time}}]

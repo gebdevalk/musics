@@ -13,6 +13,7 @@
             [musics.input.abc-import :as abc]
             [musics.input.guido-import :as guido]
             [musics.input.lilypond-import :as ly]
+            [musics.lilypond :as lilypond]
             [musics.midi.file :as midi-file]
             [musics.mu.eval :as e]
             [musics.mu.about :as about]
@@ -253,6 +254,93 @@
     (when (seq others)
       (println "also, qualified (pitch/lorenz) or after \"pitch\" use:" (str/join " " others)))))
 
+(defn- algo-names
+  "The names reqalgo takes, one for each namespace under musics/algo on the
+   classpath (a directory or a jar), sorted: rhythmic.pattern, bridge, …"
+  []
+  (let [root "musics/algo/"
+        urls (enumeration-seq (.getResources (.getContextClassLoader (Thread/currentThread)) "musics/algo"))
+        paths (mapcat (fn [^java.net.URL u]
+                        (case (.getProtocol u)
+                          "file" (let [dir (io/file u)]
+                                   (for [^java.io.File f (file-seq dir) :when (str/ends-with? (.getName f) ".clj")]
+                                     (str/replace (str (.relativize (.toPath dir) (.toPath f))) java.io.File/separator "/")))
+                          "jar"  (let [jar (.getJarFile ^java.net.JarURLConnection (.openConnection u))]
+                                   (for [en (enumeration-seq (.entries jar))
+                                         :let [n (.getName ^java.util.jar.JarEntry en)]
+                                         :when (and (str/starts-with? n root) (str/ends-with? n ".clj"))]
+                                     (subs n (count root))))
+                          nil))
+                      urls)]
+    (->> paths
+         (map #(-> % (str/replace #"\.clj$" "") (str/replace "/" ".") (str/replace "_" "-")))
+         (remove #(str/ends-with? % "-test"))   ; the tests share the classpath under lein
+         distinct sort)))
+
+(def ^:private algo-modes #{"flat" "tree" "list" "categories"})
+
+(defn- algo-mode? [x] (and (or (string? x) (symbol? x)) (contains? algo-modes (str x))))
+
+(defn- algos-arity
+  "How many arguments algos takes from the stack: a branch below a mode (2),
+   a name alone, a mode or a branch (1), or nothing (0)."
+  [stack]
+  (let [name? #(or (string? %) (symbol? %))
+        top   (peek stack)
+        below (when (> (count stack) 1) (peek (pop stack)))]
+    (cond (and (name? top) (algo-mode? top) (name? below) (core/not (algo-mode? below))) 2
+          (name? top) 1
+          :else 0)))
+
+(defn- on-branch?
+  "Is algorithm name n (rhythmic.pattern) on the branch, a group or namespace
+   name or several joined by dots (rhythmic, pattern, numeric.chaos)?"
+  [branch n]
+  (str/includes? (str "." n ".") (str "." branch ".")))
+
+(defn algos!
+  "List the algorithms, the namespaces reqalgo takes, as the mode says: tree
+   (the default) groups them by prefix, two spaces a level, each with its
+   functions after it; flat writes the full names one to a line; list puts each
+   function on a line of its own; categories leaves the functions out (and loads
+   nothing -- the others load a namespace not loaded yet to read its
+   functions). A branch, the name of a group or a namespace, shows only what is
+   under it: algos, 'flat algos, 'jeppesen algos, 'counterpoint 'list algos"
+  {:mu {:optional {:mode algo-mode?} :arity algos-arity}}
+  ([] (algos! "tree"))
+  ([x] (if (algo-mode? x) (algos! nil x) (algos! x "tree")))
+  ([branch mode]
+   (let [mode    (str mode)
+         names   (cond->> (algo-names) branch (filter #(on-branch? (str branch) %)))
+         aliases (into {} (map (fn [[a s]] [s a])) (:required @e/state))
+         shown   (volatile! #{})
+         indent  (fn [n] (apply str (repeat (* 2 n) " ")))]
+     (when (empty? names)
+       (fail "no group or namespace of algorithms called" (str branch) "-- 'categories algos lists them"))
+     (doseq [n names
+             :let [parts (str/split n #"\.")
+                   depth (if (= mode "flat") 0 (dec (count parts)))
+                   label (if (= mode "flat") n (last parts))
+                   sym   (symbol (str "musics.algo." n))
+                   fns   (when (not= mode "categories")
+                           (try (core/require sym)
+                                (->> (ns-publics sym) (filter (fn [[_ v]] (and (fn? @v) (core/not (:macro (meta v)))))) (map key) sort)
+                                (catch Throwable _ ::fails)))
+                   as    (when-let [a (aliases sym)] (str " (as " a "/)"))]]
+       (when (not= mode "flat")
+         (doseq [i (range depth)
+                 :let [group (take (inc i) parts)]
+                 :when (core/not (@shown group))]
+           (vswap! shown conj group)
+           (println (str (indent i) (last group)))))
+       (vswap! shown conj parts)
+       (cond (= mode "categories") (println (str (indent depth) label as))
+             (= fns ::fails)  (println (str (indent depth) label as ": does not load"))
+             (= mode "list")  (do (println (str (indent depth) label as ":"))
+                                  (doseq [f fns] (println (str (indent (inc depth)) f))))
+             :else            (println (str (indent depth) label as ":") (str/join " " fns)))))
+   (println "the full name makes a namespace's functions words: \"rhythmic.pattern\" reqalgo")))
+
 (defn see!
   "Show a word: its stack effect and what it does -- see dup, or
    \"dup\" see, 'dup see, '[R] see"
@@ -383,3 +471,21 @@
      (midi-file/write-events (take-while #(< (:t %) (or seconds 3600)) (mt/events x)) ; an hour at most
                              path :seed 0)
      (println "written" path))))
+
+(defn tolilypond!
+  "Write what playing the music would sound as to a LilyPond file, a staff
+   for each voice, without playing it: x \"x.ly\" tolilypond; an endless one
+   needs the seconds to write, x \"x.ly\" 60 tolilypond"
+  {:mu {:optional {:seconds number?}}}
+  ([x file] (tolilypond! x file nil))
+  ([x file seconds]
+   (let [path (name-of file)]
+     (mt/sounding! "tolilypond" x)
+     (when (and (nil? seconds) (or (mt/endless? x) (mt/loop? x)))
+       (fail "the music is endless -- give the seconds to write: x \"x.ly\" 60 tolilypond"))
+     ;; the whole piece: a score has no hour to stop at, as a sound file has
+     (let [{:keys [text warnings]} (lilypond/->ly (cond->> (mt/events x :written? true)
+                                                    seconds (take-while #(< (:t %) seconds))))]
+       (spit path text)
+       (doseq [w warnings] (println "tolilypond:" w))
+       (println "written" path)))))

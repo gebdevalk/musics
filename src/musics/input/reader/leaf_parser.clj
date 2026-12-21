@@ -297,6 +297,14 @@
           steps (mapv marks (tone-tokens part))]
       (when (some (complement zero?) steps) steps))))
 
+(defn pitch-texts
+  "pitches as text for part's tones, spelled as part wrote them, else as the key
+   ks implies (spell-pitch)."
+  [part pitches ks]
+  (let [toks (tone-tokens part) flat? (flat-written? part)]
+    (map-indexed (fn [i p] (spell-pitch p (if (= 1 (count pitches)) (:id part) (get toks i)) ks flat?))
+                 pitches)))
+
 (def drum-accents
   "A drum's :dynamic -> its articulation (musics.common.music-data/articulations)."
   {5 "->" 10 "-^" -20 "\\ghost"})

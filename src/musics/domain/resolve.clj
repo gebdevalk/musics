@@ -546,6 +546,13 @@
      :accent        accent
      :accent-depth  accentDepth}))
 
+(defn notation-context
+  "{:key :tempo} in force for part at structural-time -- what notation writes
+   beside the note (musics.lilypond)."
+  [part ctx-chain structural-time]
+  (let [s (c/sample-many (chain-links part ctx-chain structural-time) {"Key" nil "Tempo" nil} structural-time)]
+    {:key (get s "Key") :tempo (get s "Tempo")}))
+
 (defn- resolve-rest
   [{:keys [part chain-links]} onset structural-time]
   (let [{:keys [dur-secs dur-played meter partial timing humanize Pedal Sostenuto]}
