@@ -359,7 +359,8 @@ followed by nothing, a duration or `*n`.
 and `x "x.ly" tolilypond` the same performance as a LilyPond score, without
 playing it: a staff for each voice, the highest first, repeats written out,
 pitches as they sound and lengths as written (a fermata or a trill stays a
-mark). Endless music takes the seconds to write before the word. Left out:
+mark). A finite piece is written whole (`render` stops
+at an hour). Endless music takes the seconds to write before the word. Left out:
 drums, dynamics, slurs, slides, swells and repeat signs, and a pitch between
 the keys is written as the nearest one.
 - **A session is saved whole**: `"piece.edn" save-session` writes what is

@@ -59,6 +59,12 @@
          (mapv #(str/replace % #".*= 100 |.*major " "")
                (body "{[C5/1\\fermata D5/4] [C3/1\\fermata D3/4]}")))))
 
+(deftest a-voice-that-waits-pauses-with-the-others
+  (testing "a late voice's rests carry the fermatas of those playing"
+    (let [late (first (filter #(str/includes? % "r1\\fermata")
+                              (body "[{[C5/1\\fermata] [C4/1\\fermata]} {[D5/1] [D4/1] [D3/1]}]")))]
+      (is (some-> late (str/ends-with? "r1\\fermata d''1"))))))
+
 (deftest a-repeat-is-written-out
   (is (= [(str head "c'4 d'4 c'4 d'4")] (body "[repeat 2 [C4/4 D4/4]]"))))
 
@@ -86,6 +92,12 @@
         (is (zero? exit) err)
         (is (str/blank? err) err))
       (run! io/delete-file (reverse (file-seq dir))))))
+
+(deftest a-piece-longer-than-an-hour-is-written-whole
+  (let [file (java.io.File/createTempFile "mus" ".ly")]
+    (is (:ok (e/eval-input (str "[!tempo:30 repeat 500 [C4/1] D4/4] \"" file "\" tolilypond"))))
+    (is (str/includes? (slurp file) "d'4"))
+    (.delete file)))
 
 (deftest the-word-writes-a-file
   (let [file (java.io.File/createTempFile "mus" ".ly")]

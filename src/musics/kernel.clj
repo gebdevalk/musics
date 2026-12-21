@@ -483,8 +483,9 @@
      (mt/sounding! "tolilypond" x)
      (when (and (nil? seconds) (or (mt/endless? x) (mt/loop? x)))
        (fail "the music is endless -- give the seconds to write: x \"x.ly\" 60 tolilypond"))
-     (let [{:keys [text warnings]} (lilypond/->ly (take-while #(< (:t %) (or seconds 3600))
-                                                              (mt/events x :written? true)))]
+     ;; the whole piece: a score has no hour to stop at, as a sound file has
+     (let [{:keys [text warnings]} (lilypond/->ly (cond->> (mt/events x :written? true)
+                                                    seconds (take-while #(< (:t %) seconds))))]
        (spit path text)
        (doseq [w warnings] (println "tolilypond:" w))
        (println "written" path)))))

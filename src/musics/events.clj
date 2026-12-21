@@ -245,9 +245,11 @@
 (defn- merge-branches
   "The branches' streams (each ending in one ::end event carrying its
    final state), merged by :t -- ties go to the earlier branch -- then
-   (k st) with st moved to where the branch that ends last stopped."
+   (k st) with st moved to where the branch that ends last stopped. Its
+   written place (:onset less :extra) is the furthest any branch wrote, so
+   no voice is written over itself after them."
   [st streams k]
-  (letfn [(step [ss last-out]
+  (letfn [(step [ss last-out written]
             (lazy-seq
              (let [ss (mapv seq ss)
                    i  (reduce (fn [best i]
@@ -257,16 +259,20 @@
                (cond
                  (nil? i)
                  (k (if last-out
-                      (merge st (select-keys last-out [:t :onset :bar :bar-pos :marks :partial-pending? :extra]))
+                      (cond-> (merge st (select-keys last-out [:t :onset :bar :bar-pos :marks :partial-pending?]))
+                        written (assoc :extra (- (:onset last-out) written)))
                       st))
 
                  (= ::end (:kind (first (ss i))))
                  (let [out (:state (first (ss i)))]
                    (step (assoc ss i nil)
-                         (if (or (nil? last-out) (> (:t out) (:t last-out))) out last-out)))
+                         (if (or (nil? last-out) (> (:t out) (:t last-out))) out last-out)
+                         (if (:written? st)
+                           (max (or written 0) (- (:onset out) (:extra out 0)))
+                           written)))
 
-                 :else (cons (first (ss i)) (step (update ss i rest) last-out))))))]
-    (step (vec streams) nil)))
+                 :else (cons (first (ss i)) (step (update ss i rest) last-out written))))))]
+    (step (vec streams) nil nil)))
 
 (declare walk-node walk-form)
 

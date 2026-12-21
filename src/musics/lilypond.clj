@@ -116,12 +116,39 @@
 ;; One voice
 ;; ============================================================
 
-(defn- rest-item [dur] {:dur dur :k nil :real dur})
-
 (defn- timed [dur]
   (if-let [k (tuplet-of dur)]
     {:dur (/ dur k) :k k :real dur}
     {:dur dur :k nil :real dur}))
+
+(defn- holds
+  "Where the score pauses: written onset -> [length mark] of the longest note
+   or rest with a fermata there, in any voice."
+  [noted]
+  (reduce (fn [out {:keys [at written]}]
+            (let [[_ post] (marks written)
+                  mark (re-find #"\\[a-z]*fermata" post)
+                  dur  (d/part-duration written)]
+              (if (and mark (> dur (first (get out at [0]))))
+                (assoc out at [dur mark])
+                out)))
+          (sorted-map)
+          noted))
+
+(defn- silence
+  "Rests from from to to; where the others have a fermata, a rest of that
+   length with it, so a voice that waits waits as long as they play."
+  [holds from to]
+  (let [[out pos] (reduce (fn [[out pos] [at [dur mark]]]
+                            (if (and (>= at pos) (<= (+ at dur) to))
+                              [(-> out
+                                   (cond-> (< pos at) (conj (timed (- at pos))))
+                                   (conj (assoc (timed dur) :marks ["" mark])))
+                               (+ at dur)]
+                              [out pos]))
+                          [[] from]
+                          (subseq holds >= from < to))]
+    (cond-> out (< pos to) (conj (timed (- to pos))))))
 
 (defn- untie
   "items with no tie on the last one: nothing follows that it could go on to."
@@ -133,11 +160,11 @@
    :tie? :pre}, the gaps between them filled with rests, up to end. :pre is
    what is written before the item: the meter, key and tempo where they
    change. A tie ends with the voice (a :voice event), as the sound does."
-  [events end tempo? warn!]
+  [events end holds tempo? warn!]
   (loop [[e & more :as es] events, pos 0, out [], held nil, meter nil, ks nil, tempo nil]
     (cond
       (empty? es)
-      (cond-> (untie out) (< pos end) (conj (rest-item (- end pos))))
+      (cond-> (untie out) (< pos end) (into (silence holds pos end)))
 
       (= :voice (:kind e))
       (recur more pos (untie out) nil meter ks tempo)
@@ -145,7 +172,8 @@
       :else
       (let [{:keys [written at kind shift]} e
             dur    (d/part-duration written)
-            out    (cond-> out (< pos at) (conj (rest-item (- at pos))))
+            n      (count out)
+            out    (cond-> out (< pos at) (into (silence holds pos at)))
             m      (some-> (:meter e) (select-keys [:num :den]))
             k'     (ly-key (:key e))
             bpm    (when (and tempo? (:tempo e)) (Math/round (double (:tempo e))))
@@ -161,7 +189,7 @@
                           (ly-pitches written shift (or (:key written) (:key e)) warn!)))
             tie?   (boolean (:tied written))
             ;; a voice that comes in late has its meter and key before its first rest
-            late?  (and (= 1 (count out)) (zero? pos) (pos? at))
+            late?  (and (zero? n) (zero? pos) (pos? at))
             out    (cond-> out late? (assoc-in [0 :pre] pre))
             item   (assoc (timed dur)
                           :pitches pitches
@@ -225,16 +253,13 @@
                 (conj (or out []) w))))
           nil words))
 
-(defn- staff [events end tempo? warn!]
+(defn- staff [events end holds tempo? warn!]
   (str "    \\new Staff"
        (some->> (instrument events) (format " \\with { instrumentName = \"%s\" }"))
-       " \\new Voice \\with {\n"
-       "      \\remove Note_heads_engraver \\consists Completion_heads_engraver\n"
-       "      \\remove Rest_engraver \\consists Completion_rest_engraver\n"
-       "    } {\n"
+       " {\n"
        "      \\clef " (clef (mean-pitch events)) "\n"
        (str/join (map #(str "      " % "\n")
-                      (lines (tuplet-groups (voice-items events end tempo? warn!)))))
+                      (lines (tuplet-groups (voice-items events end holds tempo? warn!)))))
        "      \\bar \"|.\"\n"
        "    }\n"))
 
@@ -256,6 +281,11 @@
     (when (empty? voices) (warn! "there is no note to write"))
     {:text (str "\\version \"2.24.0\"\n\n"
                 "\\score {\n  <<\n"
-                (str/join (map-indexed (fn [i [_ es]] (staff es end (zero? i) warn!)) voices))
-                "  >>\n  \\layout { }\n}\n")
+                (str/join (map-indexed (fn [i [_ es]] (staff es end (holds noted) (zero? i) warn!)) voices))
+                "  >>\n"
+                ;; LilyPond splits a note over a bar line itself
+                "  \\layout {\n    \\context {\n      \\Voice\n"
+                "      \\remove Note_heads_engraver \\consists Completion_heads_engraver\n"
+                "      \\remove Rest_engraver \\consists Completion_rest_engraver\n"
+                "    }\n  }\n}\n")
      :warnings @warnings}))
