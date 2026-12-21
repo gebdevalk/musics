@@ -179,6 +179,11 @@
   [midi pos dur]
   (-> midi (swung pos dur) (grooved pos dur) (accented pos dur)))
 
+;; A voice read for notation has its onset moved on by the time its fermatas add,
+;; but a mark written after them (a meter, a key, a tempo) stands at the place
+;; it was written: the context is sampled there, not at the onset.
+(defn- written-place [st] (- (:onset st) (:extra st 0)))
+
 (defn- as-written
   "parts, what orn/expand made of leaf, the first marked with leaf as it was
    written and the time the expansion adds (a fermata), the others as parts of
@@ -203,7 +208,7 @@
       (= :more w)          [st event]
       :else
       (let [{:keys [leaf extra] :or {leaf part extra 0}} w
-            {:keys [key tempo]} (r/notation-context part chain (:onset st))]
+            {:keys [key tempo]} (r/notation-context part chain (written-place st))]
         [(update st :extra (fnil + 0) extra)
          (assoc event :written leaf :at (- (:onset st) (:extra st 0))
                 :key key :tempo tempo
@@ -212,7 +217,7 @@
 (defn- fire
   "One leaf/rest/drum: its event, the voice moved past it, its bars."
   [part chain st k]
-  (if-let [midi (r/resolve-event {:part part :ctx-chain chain} nil (:t st) (:onset st))]
+  (if-let [midi (r/resolve-event {:part part :ctx-chain chain} nil (:t st) (written-place st))]
     (let [dur       (d/part-duration part)
           pos       (cond-> (:bar-pos st)
                       (and (:partial-pending? st) (:partial midi))
@@ -236,7 +241,7 @@
   [parts chain st k]
   (if-let [parts (seq parts)]
     (concat (keep (fn [p]
-                    (when-let [midi (r/resolve-event {:part p :ctx-chain chain} nil (:t st) (:onset st))]
+                    (when-let [midi (r/resolve-event {:part p :ctx-chain chain} nil (:t st) (written-place st))]
                       (merge (felt midi (:bar-pos st) (d/part-duration p)) (at st :drum))))
                   (butlast parts))
             (fire (last parts) chain st k))

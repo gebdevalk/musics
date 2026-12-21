@@ -66,6 +66,23 @@
                               (body "[{[C5/1\\fermata] [C4/1\\fermata]} {[D5/1] [D4/1] [D3/1]}]")))]
       (is (some-> late (str/ends-with? "r1\\fermata d''1"))))))
 
+(deftest a-meter-after-a-fermata-stays-where-it-was-written
+  (testing "the time a fermata adds does not move the marks written after it"
+    (is (= ["\\key c \\major \\tempo 4 = 100 c'2\\fermata c'2 c'2 e'2 \\time 3/1 e'2\\fermata a1"]
+           (mapv #(str/replace % #"\\time 2/1 " "")
+                 (body "[!Meter:2/1 C4/2\\fermata C4/2 C4/2 E4/2 !Meter:3/1 E4/2\\fermata A3/1]"))))))
+
+(deftest the-file-goes-round-as-the-same-file
+  (testing "ly -> mu -> ly: what mu writes from a file it read is the file"
+    (let [text (fn [mus] (:text (written mus)))
+          ly1  (text "{[!Meter:2/1 C5/2\\fermata C5/2 D5/2 E5/2 !Meter:3/1 E5/2\\fermata A4/1 B4/1] [!Meter:2/1 C3/2\\fermata C3/2 D3/2 E3/2~ !Meter:3/1 E3/2\\fermata A2/1 B2/1]}")
+          ly2  (do (swap! e/state assoc :stack [])
+                   (let [{:keys [ok error]} (e/eval-input (ly-import/ly-text->mus-text ly1))]
+                     (is (nil? error) (str error))
+                     (:text (ly/->ly (mat/events (first ok) :written? true)))))
+          bare (fn [t] (str/replace t #"(?m)^% .*\n" ""))]
+      (is (= (bare ly1) (bare ly2))))))
+
 (deftest a-repeat-is-written-out
   (is (= [(str head "c'4 d'4 c'4 d'4")] (body "[repeat 2 [C4/4 D4/4]]"))))
 
